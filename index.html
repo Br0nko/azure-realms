@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121216">
+<title>Azure Realms – Idle</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="row">
+      <div class="who" data-act="swap" title="Charakter wechseln"><b id="cname">–</b> <span id="clvl" class="muted"></span> <span class="swap">⇄</span></div>
+      <div class="topr"><div id="money"></div><button class="ico" id="evbtn" data-act="events" title="Ereignisse">📜</button><button class="ico" data-act="tab" data-v="settings" title="Einstellungen">⚙️</button></div>
+    </div>
+    <div class="xpbar" data-act="rest" title="Erfahrung und Erholung"><div id="xpfill"></div><span id="xptext"></span></div>
+  </header>
+  <main id="view"></main>
+  <nav id="tabs">
+    <button data-act="tab" data-v="combat" class="on"><i>⚔️</i><span>Kampf</span></button>
+    <button data-act="tab" data-v="hero"><i>🧍</i><span>Held</span></button>
+    <button data-act="tab" data-v="bags"><i>🎒</i><span>Taschen</span></button>
+    <button data-act="tab" data-v="map"><i>🗺️</i><span>Karte</span></button>
+    <button data-act="tab" data-v="profs"><i>⚒️</i><span>Berufe</span></button>
+    <button data-act="tab" data-v="fame"><i>🏆</i><span>Ruhm</span></button>
+  </nav>
+</div>
+<div id="modal" class="hidden"><div class="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="js/core.js"></script>
+<script src="js/data_classes.js"></script>
+<script src="js/data_talents.js"></script>
+<script src="js/data_content.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/items.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/data_endgame.js"></script>
+<script src="js/data_world.js"></script>
+<script src="js/data_adv.js"></script>
+<script src="js/ui/base.js"></script>
+<script src="js/ui/combat.js"></script>
+<script src="js/ui/hero.js"></script>
+<script src="js/ui/talents.js"></script>
+<script src="js/ui/bags.js"></script>
+<script src="js/ui/map.js"></script>
+<script src="js/ui/profs.js"></script>
+<script src="js/ui/fame.js"></script>
+<script src="js/ui/chars.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/ui/actions.js"></script>
+<script src="js/ui/adv.js"></script>
+<script src="js/ui/report.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

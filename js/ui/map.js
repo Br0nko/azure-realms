@@ -1,0 +1,114 @@
+// Fenster Karte
+const CAT_I = { ring: '💍', waist: '🎗️', wrist: '🔗', back: '🧣', feet: '👢', hands: '🧤', neck: '📿', shoulder: '🦺', trinket: '🔮', legs: '👖', head: '🪖', off: '🛡️', chest: '👕', weapon: '⚔️' };
+// ---------- Karte ----------
+function viewMap(ch) {
+  const L = ch.level;
+  // Karte eines Ortes: Name, Stufe mit Schwierigkeit, Fortschritt, Besonderheiten, Kopfgelder
+  const DIFF_N = { 'lv-red': 'Sehr schwer', 'lv-orange': 'Schwer', 'lv-yellow': 'Passend', 'lv-green': 'Leicht', 'lv-grey': 'Zu leicht' };
+  const goalD = L >= G.MAX_LEVEL ? G.endPath(ch).next : G.nextDungeon(ch);
+  const best = G.bestZone(ch), bl = (ch.bounty && ch.bounty.list) || [];
+  const row = (type, d) => {
+    const cur = ch.loc.id === d.id, mid = (d.lv[0] + d.lv[1]) / 2, lc = lvClass(mid - L, L);
+    const lvTxt = d.lv[0] === d.lv[1] ? d.lv[0] : d.lv[0] + '–' + d.lv[1];
+    const locked = type !== 'zone' && L < d.lv[0] - 2;
+    const badges = [cur ? '<span class="pill gold">📍 Du bist hier</span>' : '', !cur && (type === 'zone' ? best && best.id === d.id : goalD && goalD.id === d.id) ? '<span class="pill good">★ Empfohlen</span>' : ''];
+    const lines = [];
+    if (type === 'zone') {
+      // Eine Zeile: Quests mit Balken, darunter der seltene Gegner (🎯 in Gold, wenn ein Kopfgeld auf ihn ausgesetzt ist)
+      const st = ch.q[d.id] || { i: 0 }, n = G.zoneQuests(d).length, done = Math.min(st.i, n), wanted = bl.some(b => b.k === 'rare' && b.id === d.id);
+      lines.push(`<div class="qprog"><span class="small ${done >= n ? 'good' : 'muted'}">${done >= n ? '✓ Alle Quests erledigt' : `Quests ${done}/${n}`}</span><div class="fill"><div style="width:${done / Math.max(1, n) * 100}%"></div></div></div>`);
+      // Rohstoffe des Gebiets und der seltene Gegner in einer Zeile
+      const t = G.zoneTiers(d), R = ['I', 'II', 'III', 'IV', 'V'], sp = G.ZONE_SPEC[d.id];
+      const mt = `<span title="Stufe der Rohstoffe, die du hier sammelst">⛏️ Rohstoffe ${R[Math.min(t.main, t.alt || 9) - 1]}${t.alt ? '–' + R[Math.max(t.main, t.alt) - 1] : ''}</span>${sp ? ` · <span class="gold" title="Hier findest du doppelt so viel davon">${G.MSPEC_N[sp]} ×2</span>` : ''}`;
+      lines.push(`<span class="small muted">${mt}</span>`);
+      if (d.rare) lines.push(`<span class="small ${wanted ? 'gold' : 'muted'}">${wanted ? `🎯 Gesucht: ${G.esc(d.rare)}` : `⭐ Selten: ${G.esc(d.rare)}`}</span>`);
+    } else {
+      // Bosse: im laufenden Durchgang mit ✓ für die besiegten, gesuchte mit 🎯
+      const cl = (ch.clears || {})[d.id], run = cur && G.C && G.C.run && G.C.run.d.id === d.id ? G.C.run : null;
+      const down = run ? new Set(run.steps.slice(0, run.i).filter(s => s.type === 'boss').map(s => s.b)) : new Set();
+      const hunted = new Set(bl.filter(b => b.k === 'boss' && b.id.split('|')[0] === d.id).map(b => +b.id.split('|')[1]));
+      lines.push(`<span class="small muted">👑 ${d.bosses.map((b, i) => down.has(i) ? `<span class="good">✓ ${G.esc(b)}</span>` : hunted.has(i) ? `<span class="gold">🎯 ${G.esc(b)}</span>` : G.esc(b)).join(' · ')}</span>`);
+      if (run) lines.push(`<div class="qprog"><span class="small gold">Durchgang: ${down.size} von ${d.bosses.length} Bossen</span><div class="fill"><div style="width:${down.size / d.bosses.length * 100}%"></div></div></div>`);
+      const is = G.ISET_MAP[d.id], isn = is ? Object.keys(G.isetOwned(ch, is.id)).length : 0;
+      lines.push(`<span class="small muted">${cl ? `✓ ${cl}× geschafft` : 'Noch nicht geschafft'}${G.SET_SRC[d.id] !== undefined ? ' · <span class="gold">◆ Set-Teile</span>' : ''}${is ? ` · <span class="${isn >= is.size ? 'good' : 'gold'}">◇ Rüstzeug ${isn}/${is.size}</span>` : ''}</span>`);
+
+      // Offener erster Abschluss ersetzt die Zeile „Noch nicht geschafft“
+      // Set-Teile und Rüstzeug bleiben in ihrer eigenen Zeile, die Belohnung steht kurz neben dem Knopf
+      if (!d.raid && !locked && !(ch.dfirst || {})[d.id]) {
+        if (!cl) { lines.pop(); const ex = [G.SET_SRC[d.id] !== undefined ? '<span class="gold">◆ Set-Teile</span>' : '', is ? `<span class="${isn >= is.size ? 'good' : 'gold'}">◇ Rüstzeug ${isn}/${is.size}</span>` : ''].filter(Boolean).join(' · '); if (ex) lines.push(`<span class="small muted">${ex}</span>`); }
+        lines.push(`<span class="small gold">🎁 Erstes Mal: +${G.fmt(G.firstXp(G.runLevel(ch, d)))} EP, blaues Teil</span>`);
+      }
+      if (locked) badges.push(`<span class="pill">🔒 ab Stufe ${d.lv[0] - 2}</span>`);
+      if (L >= G.MAX_LEVEL) {
+        const N = ch.htier[d.id] || 0, mx = ch.hmax[d.id] || 0;
+        lines.push(`<span class="hero"><button class="sm" data-act="hero" data-v="${d.id}|-1" ${N <= 0 ? 'disabled' : ''} aria-label="Stufe senken">−</button><b class="${N ? 'gold' : ''}">${N ? 'Heroisch +' + N : 'Normal'}</b><button class="sm" data-act="hero" data-v="${d.id}|1" ${N >= mx ? 'disabled' : ''} aria-label="Stufe erhöhen">+</button><span class="small muted">${mx ? `bis +${mx} frei` : 'Heroisch nach 1. Abschluss'}</span></span>`);
+      }
+    }
+    if (d.f) badges.push(`<span class="pill" style="color:${G.FACTIONS[d.f].c}">${G.esc(G.FACTIONS[d.f].n)}</span>`);
+    const bad = badges.filter(Boolean).join('');
+    return `<div class="zcard ${cur ? 'cur' : ''}${locked ? ' locked' : ''}" ${locked ? '' : `data-act="travel" data-v="${type}:${d.id}"`}>
+      <div class="zhead"><b>${G.esc(d.n)}</b><span class="zlv ${lc}"><b>${lvTxt}</b><span>${DIFF_N[lc]}</span></span></div>
+      ${bad ? `<div class="eqb">${bad}</div>` : ''}${lines.map(x => `<div class="zl">${x}</div>`).join('')}
+      ${!cur && !locked ? `<button class="sm zgo" data-act="travel" data-v="${type}:${d.id}">Hinreisen</button>` : ''}</div>`;
+  };
+  // Standard-Unterreiter: dort, wo der Charakter gerade ist
+  if (!UI.sub.map) UI.sub.map = ch.loc.type === 'zone' ? 'zone' : 'dungeon';
+  G.bountyFill(ch);
+  const head = subTabs('map', [['zone', '📜 Gebiete'], ['dungeon', '🏰 Dungeons']]);
+  const bounty = () => {
+    const B = ch.bounty, cost = G.bountySwapCost(ch);
+    const card = b => {
+      const r = G.bountyReward(ch, b), [did] = b.id.split('|'), here = b.k === 'rare' ? ch.loc.id === b.id : ch.loc.id === did;
+      const go = b.k === 'rare' ? `zone:${b.id}` : `${b.raid ? 'raid' : 'dungeon'}:${did}`;
+      return line(b.k === 'rare' ? '⭐' : '👑', `<b>${G.esc(b.n)}</b> <span class="small muted">Stufe ${b.L}</span><br>
+        <span class="small muted">${b.k === 'rare' ? 'Seltener Gegner' : b.raid ? 'Schlachtzug-Boss' : 'Dungeon-Boss'} · ${G.esc(b.where)}</span><br>
+        <span class="small">${G.money(r.gold)} · ${G.fmt(r.xp)} EP · +${r.rep} Ruf</span>`,
+        `${here ? '<span class="good">✓ Du bist dort</span>' : `<button class="sm pri" data-act="travel" data-v="${go}">Hinreisen</button>`}<button class="sm" data-act="bountySwap" data-v="${b.id}" ${G.acc.money < cost ? 'disabled' : ''} title="Gegen einen anderen Steckbrief tauschen">↻ ${G.money(cost)}</button>`);
+    };
+    const nextItem = 3 - ((B.done || 0) % 3);
+    return `<div class="panel">${h3('🎯 Kopfgelder', `${B.list.length} offen · ${B.done || 0} erfüllt`)}
+      ${B.list.length ? B.list.map(card).join('') : '<div class="small muted">Gerade keine passenden Ziele.</div>'}
+      <div class="offnote">🎁 Noch ${nextItem} Kopfgeld${nextItem > 1 ? 'er' : ''} bis zu einem Bonus-Gegenstand.</div></div>`;
+  };
+  const bountyHelp = ['Kopfgelder', `Steckbriefe passend zu deiner Stufe. Gesuchte seltene Gegner zeigen sich ${G.BOUNTY_RARE_X}× so oft. Jedes dritte Kopfgeld bringt ein blaues Teil, auf Stufe ${G.MAX_LEVEL} mit Glück ein episches. ↻ tauscht einen Steckbrief gegen Gold.`];
+  // Questgebiete: passende zuerst, zu niedrige/zu hohe eingeklappt
+  if (UI.sub.map === 'zone') {
+    const fit = z => z.lv[1] >= L - 3 && z.lv[0] <= L + 3;
+    const main = G.ZONES.filter(z => fit(z) || z.id === ch.loc.id), other = G.ZONES.filter(z => !main.includes(z));
+    const low = other.filter(z => z.lv[1] < L), high = other.filter(z => z.lv[1] >= L);
+    // Stufe 60: frühere Gebiete in einer schweren Fassung
+    const hard = L >= G.MAX_LEVEL ? `<div class="panel">${h3('Schwere Gebiete', 'mit bevorzugter Beute')}<div class="hzs">${G.HARD_ZONES.map(z => {
+      const st = ch.q[z.id] || { i: 0 }, n = G.zoneQuests(z).length, here = ch.loc.id === z.id;
+      return `<button class="${here ? 'on' : ''}" data-act="travel" data-v="zone:${z.id}" title="Hinreisen"><span class="hi">${CAT_I[z.cat]}</span><span class="ht"><b>${G.esc(G.ZONE_MAP[z.base].n)}</b><span class="small muted">${G.CAT_N[z.cat]} · ${here ? '<span class="gold">📍 hier</span>' : st.i >= n ? '✓' : `${st.i}/${n}`}</span></span></button>`;
+    }).join('')}</div><div class="small muted" style="margin-top:6px">Antippen reist sofort dorthin. Die Zahl zeigt erledigte Quests.</div></div>` : '';
+    // Höhere und niedrigere Gebiete stehen in einem eigenen Fenster, nichts klappt in der Seite auf
+    const otherZ = other.length && ['Andere Gebiete', `<div class="panel">${h3('Andere Gebiete', `${other.length} weitere`)}${high.length ? `<div class="kvh">Höher</div>${high.map(z => row('zone', z)).join('')}` : ''}${low.length ? `<div class="kvh">Niedriger</div>${low.map(z => row('zone', z)).join('')}` : ''}</div>`, [high.length && `${high.length} höher`, low.length && `${low.length} niedriger`].filter(Boolean).join(' · ')];
+    return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen · ${3 - ((ch.bounty.done || 0) % 3)} bis Bonus`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${swZone()}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], bountyHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Stufen, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
+  }
+  // Stollen, Turm und Schlachtzüge öffnen sich über die Felder oben
+  const raidP = L >= G.MAX_LEVEL - 10 && ['Schlachtzüge', `<div class="panel">${h3('🐉 Schlachtzüge', L < G.MAX_LEVEL ? `ab Stufe ${G.MAX_LEVEL - 2}` : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`)}${G.RAIDS.map(d => row('raid', d)).join('')}</div>`, ch.loc.type === 'raid' ? '📍 du bist hier' : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`];
+  const raidHelp = ['Schlachtzüge', 'Allein gegen die Mächtigsten der Welt, um epische Beute und Set-Teile. Fürs Flammenherz genügt blaue Ausrüstung, der Sturmthron verlangt epische. Wer scheitert, findet den Boss beim nächsten Mal geschwächt.'];
+  const dLow = d => d.lv[1] < L - 8 && ch.loc.id !== d.id;
+  const dHigh = d => d.lv[0] > L + 5 && ch.loc.id !== d.id, dMain = G.DUNGEONS.filter(d => !dLow(d) && !dHigh(d)), dOld = G.DUNGEONS.filter(dLow), dNew = G.DUNGEONS.filter(dHigh);
+  dMain.sort((a, b) => a.lv[0] - b.lv[0]); // feste Reihenfolge nach Stufe, das Ziel trägt „★ Empfohlen“
+  const dv = delveSecs(ch), at = { delve: 'Stollen', tower: 'Turm', raid: 'Schlachtzüge' }[ch.loc.type];
+  const extra = [...dv.list, raidP].filter(Boolean).map(s => (s[0] === at && s[0] !== 'Schlachtzüge' ? [s[0], s[1], '📍 du bist hier'] : s));
+  const otherD = (dNew.length || dOld.length) && ['Andere Dungeons', `<div class="panel">${h3('Andere Dungeons', `${dNew.length + dOld.length} weitere`)}${dNew.length ? `<div class="kvh">Höher</div>${dNew.map(d => row('dungeon', d)).join('')}` : ''}${dOld.length ? `<div class="kvh">Niedriger</div>${dOld.map(d => row('dungeon', d)).join('')}` : ''}</div>`, [dNew.length && `${dNew.length} höher`, dOld.length && `${dOld.length} niedriger`].filter(Boolean).join(' · ')];
+  return head + secs('dungeon', [...extra, otherD, ['Dungeons', `<div class="panel">${h3('Dungeons', `passend für Stufe ${L}`)}<div class="zgrid">${dMain.map(d => row('dungeon', d)).join('') || '<div class="small muted">Auf deiner Stufe gibt es noch keinen.</div>'}</div></div>`]]) + `${help([
+      ['Dungeons', 'Der erste Sieg in jedem Dungeon bringt viel Erfahrung und ein blaues Teil deiner Wahl. Drinnen warten Elite-Gruppen und Bosse mit Wutanfall und Flächenschaden, fang ihn mit einer Schutz- oder Volksfähigkeit ab. Fällst du, geht es hinter dem letzten Boss weiter. Jeder Dungeon hütet sein eigenes Rüstzeug.'],
+      L >= G.MAX_LEVEL && ['Heroisch', `Jede Stufe: härtere Gegner, +${G.HERO_ILVL} Gegenstandsstufen, mehr Gold und öfter epische Beute. Ein Sieg öffnet die nächste Stufe, neue Rekorde bringen Prestige.`],
+      ...dv.help, raidP && raidHelp
+    ])}`;
+}
+// Turm: Herausforderung neben dem Hauptweg, zu finden bei den Stollen (ab Stufe 60)
+const towerHelp = () => ['Turm',  `Jede Etage ein einzelner Gegner, stärker als der vorige, jede 5. mit Flächenschaden, jede 10. mit zweiter Phase. Neue Rekorde bringen Gold und Paragon-Erfahrung. Du beginnst bei der Hälfte deines Rekords.`];
+function towerPanel(ch) {
+  const t = G.tower(ch), here = ch.loc.type === 'tower', f = here ? t.f : G.towerStart(ch), fl = G.towerFloor(f), ok = ch.level >= G.MAX_LEVEL;
+  return `<div class="panel">${h3('🗼 Turm der Prüfungen', `Rekord: Etage ${t.best}`)}
+    <div class="srow"><span>${here ? 'Aktuelle Etage' : 'Startetage'}</span><b>${f}</b></div>
+    <div class="srow"><span>Gegner</span><b>${G.esc(fl.n)}</b></div>
+    <div class="srow"><span>Gesundheit</span><b>${G.fmt(G.mobHp(60) * fl.hp * G.prMult(ch))}</b></div>
+    <div class="srow"><span>Wutanfall</span><b>nach ${G.TOWER.enrage} Sek.</b></div>
+    <div class="srow"><span>Belohnung für Etage ${t.best + 1}</span><span style="text-align:right">${G.money(Math.round(G.mobMoney(60) * (4 + (t.best + 1) * 0.6)))} · Paragon-EP${(t.best + 1) % 5 === 0 ? ' · Edelstein' : ''}</span></div>
+    ${here ? '<div class="small good" style="margin-top:8px">✓ Du bist im Turm.</div>' : `<button class="pri wide" data-act="towerGo" ${ok ? '' : 'disabled'}>Turm betreten${ok ? '' : ` (ab Stufe ${G.MAX_LEVEL})`}</button>`}</div>`;
+}
