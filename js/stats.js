@@ -69,6 +69,8 @@
     // Ruf- und Erfolgsboni (accountweit)
     if (G.repFx) add(G.repFx(), 1);
     if (G.achFx) add(G.achFx(), 1);
+    if (G.sagaFx) add(G.sagaFx(), 1);
+    if (G.curioFx) add(G.curioFx(), 1);
     const cons = G.consumableStats(ch, mod);
     for (const k in cons) flat[k] = (flat[k] || 0) + cons[k];
     if (buffs) for (const id in buffs) if (buffs[id].mods) add(buffs[id].mods, 1);

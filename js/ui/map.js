@@ -20,7 +20,8 @@ function viewMap(ch) {
       // Rohstoffe des Gebiets und der seltene Gegner in einer Zeile
       const t = G.zoneTiers(d), R = ['I', 'II', 'III', 'IV', 'V'], sp = G.ZONE_SPEC[d.id];
       const mt = `<span title="Stufe der Rohstoffe, die du hier sammelst">⛏️ Rohstoffe ${R[Math.min(t.main, t.alt || 9) - 1]}${t.alt ? '–' + R[Math.max(t.main, t.alt) - 1] : ''}</span>${sp ? ` · <span class="gold" title="Hier findest du doppelt so viel davon">${G.MSPEC_N[sp]} ×2</span>` : ''}`;
-      lines.push(`<span class="small muted">${mt}</span>`);
+      const cz = G.curiosAt(d.base || d.id), ck = cz.filter(c => G.curioHas(c.id)).length;
+      lines.push(`<span class="small muted">${mt}${cz.length ? ` · <span class="${ck >= cz.length ? 'good' : ''}" title="Sammelstücke aus Truhen dieses Gebiets">🏺 ${ck}/${cz.length}</span>` : ''}</span>`);
       if (d.rare) lines.push(`<span class="small ${wanted ? 'gold' : 'muted'}">${wanted ? `🎯 Gesucht: ${G.esc(d.rare)}` : `⭐ Selten: ${G.esc(d.rare)}`}</span>`);
     } else {
       // Bosse: im laufenden Durchgang mit ✓ für die besiegten, gesuchte mit 🎯
@@ -30,7 +31,8 @@ function viewMap(ch) {
       lines.push(`<span class="small muted">👑 ${d.bosses.map((b, i) => down.has(i) ? `<span class="good">✓ ${G.esc(b)}</span>` : hunted.has(i) ? `<span class="gold">🎯 ${G.esc(b)}</span>` : G.esc(b)).join(' · ')}</span>`);
       if (run) lines.push(`<div class="qprog"><span class="small gold">Durchgang: ${down.size} von ${d.bosses.length} Bossen</span><div class="fill"><div style="width:${down.size / d.bosses.length * 100}%"></div></div></div>`);
       const is = G.ISET_MAP[d.id], isn = is ? Object.keys(G.isetOwned(ch, is.id)).length : 0;
-      lines.push(`<span class="small muted">${cl ? `✓ ${cl}× geschafft` : 'Noch nicht geschafft'}${G.SET_SRC[d.id] !== undefined ? ' · <span class="gold">◆ Set-Teile</span>' : ''}${is ? ` · <span class="${isn >= is.size ? 'good' : 'gold'}">◇ Rüstzeug ${isn}/${is.size}</span>` : ''}</span>`);
+      const tr = G.curiosAt(d.id)[0], trh = tr && G.curioHas(tr.id);
+      lines.push(`<span class="small muted">${cl ? `✓ ${cl}× geschafft` : 'Noch nicht geschafft'}${G.SET_SRC[d.id] !== undefined ? ' · <span class="gold">◆ Set-Teile</span>' : ''}${is ? ` · <span class="${isn >= is.size ? 'good' : 'gold'}">◇ Rüstzeug ${isn}/${is.size}</span>` : ''}${tr && cl ? ` · <span class="${trh ? 'good' : ''}" title="Trophäe aus der Truhe im Schatzraum">🏺 ${trh ? '✓' : '0/1'}</span>` : ''}</span>`);
 
       // Offener erster Abschluss ersetzt die Zeile „Noch nicht geschafft“
       // Set-Teile und Rüstzeug bleiben in ihrer eigenen Zeile, die Belohnung steht kurz neben dem Knopf
@@ -54,7 +56,8 @@ function viewMap(ch) {
   // Standard-Unterreiter: dort, wo der Charakter gerade ist
   if (!UI.sub.map) UI.sub.map = ch.loc.type === 'zone' ? 'zone' : 'dungeon';
   G.bountyFill(ch);
-  const head = subTabs('map', [['zone', '📜 Gebiete'], ['dungeon', '🏰 Dungeons']]);
+  const head = subTabs('map', [['zone', '📜 Gebiete'], ['dungeon', '🏰 Dungeons'], ['saga', '📖 Sagen' + (UI.sub.map !== 'saga' && G.sagaReady(ch) ? '<span class="dot"></span>' : '')]]);
+  if (UI.sub.map === 'saga') return head + viewSaga(ch);
   const bounty = () => {
     const B = ch.bounty, cost = G.bountySwapCost(ch);
     const card = b => {

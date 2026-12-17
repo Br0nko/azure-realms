@@ -1,15 +1,31 @@
 // Fenster Ruhm: Wiedergeburt, Ruf, Erfolge mit Statistik
 function viewFame(ch) {
-  const tabs = [['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL ? '<span class="dot"></span>' : '')], ['rep', '🤝 Ruf'], ['ach', '🏅 Erfolge']];
-  return subTabs('fame', tabs) + { prestige: viewPrestige, rep: viewRep, ach: viewAch }[UI.sub.fame](ch);
+  const tabs = [['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL ? '<span class="dot"></span>' : '')], ['rep', '🤝 Ruf'], ['ach', '🏅 Erfolge'], ['curio', '🏺 Sammlung']];
+  return subTabs('fame', tabs) + { prestige: viewPrestige, rep: viewRep, ach: viewAch, curio: viewCurio }[UI.sub.fame](ch);
+}
+// Sammlung: Stücke aus Truhen, volle Sammlungen geben Dauerboni
+function viewCurio() {
+  const have = Object.keys(G.curios()).filter(id => G.CURIO[id]).length, fx = G.curioFx(), full = G.CURIO_SETS.filter(G.curioDone).length;
+  const top = `<div class="panel">${h3('Sammlung', `${have} von ${G.CURIO_N} Stücken`)}${fillBar(have, G.CURIO_N)}
+    <div class="small ${Object.keys(fx).length ? 'good' : 'muted'}">${Object.keys(fx).length ? `Aktiv für alle Helden: ${G.fxDesc(fx)}` : 'Eine volle Sammlung stärkt alle Helden für immer.'}</div></div>`;
+  const rows = G.CURIO_SETS.map(S => {
+    const k = G.curioCount(S), n = S.items.length, ok = k >= n, where = S.z ? G.chestPlace(S.z) : S.id === 'heimat' ? 'Startgebiete' : 'Dungeons und Schlachtzüge';
+    return `<div class="curow" data-act="curioSet" data-v="${S.id}">${line(S.i, `<b>${S.n}</b> <span class="${ok ? 'good' : 'muted'}">${k}/${n}</span><br><span class="small ${ok ? 'good' : 'gold'}">${ok ? '✓ ' : ''}${G.fxDesc(S.fx)}</span><br><span class="small muted">📍 ${where}</span>`, '<span class="muted">›</span>')}</div>`;
+  }).join('');
+  return top + `<div class="panel">${h3('Sammlungen', `${full} von ${G.CURIO_SETS.length} vollständig`)}${rows}</div>` + help([
+    ['Woher', 'Sammelstücke stecken in Truhen. Jede Truhe stammt aus dem Gebiet oder Dungeon, in dem du sie findest, und enthält nur Stücke von dort.'],
+    ['Truhen', 'Holztruhen enthalten selten ein Stück, Silbertruhen oft, Goldtruhen fast immer. Fehlende Stücke kommen bevorzugt. Doppelte kauft ein Sammler gegen Gold.'],
+    ['Dungeons', 'Nach einem vollständigen Durchgang steht manchmal eine Truhe im Schatzraum, mit Beute des Dungeons und seiner Trophäe. Auf höheren heroischen Stufen öfter, im Schlachtzug immer.'],
+    ['Für immer', 'Die Sammlung gehört allen Helden und bleibt nach einer Wiedergeburt.']
+  ]);
 }
 // Ahnenbaum: Symbole und Gruppen
 const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: '🍀', power: '⚔️', vigor: '❤️', offline: '🌙', stats: '💪', bags: '🎒', start: '🚀', craft: '⚒️', ride: '🐎', tower: '🗼', heir2: '🏺', offline2: '💤', bags2: '👜', power2: '🔥' };
 const PT_GROUP = [['Kampf', ['power', 'vigor', 'stats', 'power2', 'tower']], ['Fortschritt', ['xp', 'start', 'heir2', 'rest', 'ride', 'offline', 'offline2']], ['Beute & Besitz', ['gold', 'drop', 'gather', 'craft', 'bags', 'bags2']]];
 const HEIR_ICON = { shoulder: '🦺', chest: '👕', weapon: '⚔️', trinket: '🔮' };
 // Was bei der Wiedergeburt bleibt und was verloren geht (Ansicht und Bestätigung)
-const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Berufe und Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Waffenfertigkeit, Truhen</span></div>
-    <div><b class="bad">✕ Wird zurückgesetzt</b><span>Stufe und alle Talente</span><span>Angelegte Ausrüstung</span><span>Taschen samt Inhalt</span><span>Quests und offene Belohnungen</span><span>Ränge beim Lehrer</span></div></div>`;
+const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Berufe und Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Waffenfertigkeit, Truhen</span><span>Sammlung</span><span>Dauerboni der Sagen</span></div>
+    <div><b class="bad">✕ Wird zurückgesetzt</b><span>Stufe und alle Talente</span><span>Angelegte Ausrüstung</span><span>Taschen samt Inhalt</span><span>Quests und Sagen</span><span>Offene Belohnungen</span><span>Ränge beim Lehrer</span></div></div>`;
 function rebirthNext(ch) {
   const n = (ch.prestige || 0) + 1;
   return `<div class="small muted">Auf Rang ${n}: Gegner haben insgesamt +${Math.round(G.PR_STEP * 100 * n)} % Gesundheit und +${Math.round(G.PR_STEP_DMG * 100 * n)} % Schaden, Beute hat +${2 * n} Gegenstandsstufen (in Dungeons +${3 * n}).</div>`;

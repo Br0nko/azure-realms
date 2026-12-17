@@ -211,6 +211,7 @@
       s += dps * (ranged ? (w.rdps || 0) : (w.mdps || 0)) * (slot === 'off' ? 0.5 : 1) * (it.slot === '2h' ? 0.8 : 1);
     }
     if (it.set) s *= 1.15;
+    if (it.uniq) s *= 1.25; // einzigartige Wirkung aus einer Saga
     const pr = [it.proc, it.ench && it.ench.proc].filter(Boolean);
     if (pr.length && it.k === 'weapon') s += pr.length * it.ilvl * 0.35;
     if (it.heir && ch.level < G.MAX_LEVEL) s *= 1.4; // EP-Bonus beim Leveln höher bewerten
@@ -532,6 +533,7 @@
     const free = (it.sock || []).filter(g => !g).length;
     (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `💠 ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + (g.cut ? ' ★' : '') + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
     if (free) L.push(`<span class="muted">○ ${free > 1 ? free + ' leere' : 'Leerer'} Sockel</span>`);
+    if (it.uniq && G.SAGA_MAP && G.SAGA_MAP[it.uniq]) L.push(`<span class="gold">📖 Einzigartig${ch ? `: Lohn der Saga „${G.esc(G.SAGA_MAP[it.uniq].n)}“` : ''}</span>`);
     if (it.fx) L.push(G.fxDesc(it.fx));
     if (it.rf) L.push(`<span class="gold">Umgeschmiedet: ${statName(it.rf.from)} → ${statName(it.rf.to)}</span>`);
     if (it.up) L.push(`<span class="gold">Aufgewertet +${it.up}</span>`);

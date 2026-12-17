@@ -207,6 +207,7 @@
       G.bountyHit && G.bountyHit(ch, 'boss', d.id + '|' + m.bossIdx);
     } else G.gainRep(rid, ch.loc.type === 'zone' ? 5 : ch.loc.type === 'raid' ? 20 : 10);
     questProgress(ch, m);
+    G.sagaKill(ch, m);
     G.wskGain(ch, 1);
     G.findChest(ch, m.L);
     G.gather(ch, m.L);
@@ -220,11 +221,11 @@
   G.travel = (type, id) => {
     const ch = G.char();
     if (type === 'zone' && G.ZONE_MAP[id].hard && ch.level < G.MAX_LEVEL) return G.toast(`Öffnet sich ab Stufe ${G.MAX_LEVEL}.`);
-    G.C.qx = null; G.C.enc = null; G.C.encFoe = null;
+    G.C.qx = null; G.C.enc = null; G.C.encFoe = null; G.C.sagaFoe = null;
     if (type !== 'zone' && ch.level < G.DUNGEON_MAP[id].lv[0] - 2) return G.toast(`Benötigt mindestens Stufe ${G.DUNGEON_MAP[id].lv[0] - 2}.`);
     G.delveLeave(ch);
     delete ch.stay;
-    if (type === 'zone') { ch.loc = { type: 'zone', id }; G.C.run = null; }
+    if (type === 'zone') { ch.loc = { type: 'zone', id }; G.C.run = null; G.sagaArrive(ch); }
     else {
       const d = G.DUNGEON_MAP[id];
       ch.loc = { type: d.raid ? 'raid' : 'dungeon', id };
@@ -261,6 +262,7 @@
   // Prüft nach jedem Sieg, ob es anderswo weitergeht
   G.checkZone = ch => {
     if (ch.loc.type !== 'zone') return;
+    const sc = G.sagaCur(ch); if (sc && G.sagaHere(ch, sc.x)) return; // die Saga hält den Helden hier
     const z = G.ZONE_MAP[ch.loc.id], b = G.zoneAdvice(ch);
     if (!b) return;
     if (G.acc.settings.autoZone && ch.stay !== z.id) { G.travel('zone', b.id); G.toast(`Weitergezogen: ${b.n}`); }
@@ -924,7 +926,7 @@
     ch.prestige = (ch.prestige || 0) + 1;
     ch.level = 1 + (G.acc.ptree.start || 0) * 2; ch.xp = 0;
     ch.eq = {}; ch.inv = []; ch.bags = [null, null, null, null];
-    G.specRebirth(ch); ch.q = {}; ch.runBosses = {}; ch.dfirst = {}; ch.respecs = 0; ch.train = {}; ch.htier = {};
+    G.specRebirth(ch); ch.q = {}; ch.saga = null; ch.runBosses = {}; ch.dfirst = {}; ch.respecs = 0; ch.train = {}; ch.htier = {};
     ch.elix = null; ch.stone = null; ch.food = null; ch.qrew = [];
     // Alte Ausrüstung ist fort: gespeicherte Plätze und Rückkauf leeren
     ch.gsets = [null, null]; ch.buyback = []; delete ch.stay;

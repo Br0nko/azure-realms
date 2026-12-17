@@ -119,16 +119,19 @@
 
   // ---------- Schatztruhen (für alle Charaktere) ----------
   G.CHESTS = {
-    wood: { n: 'Holztruhe', i: '📦', q: 1, w: 75, gold: 12, mats: 4, gem: 0, item: 0.3, blue: 0 },
-    silver: { n: 'Silbertruhe', i: '🧰', q: 2, w: 21, gold: 32, mats: 8, gem: 0.35, item: 1, blue: 0.4 },
-    gold: { n: 'Goldtruhe', i: '👑', q: 3, w: 4, gold: 90, mats: 14, gem: 1, item: 1, blue: 1 }
+    wood: { n: 'Holztruhe', i: '📦', q: 1, w: 50, gold: 16, mats: 6, gem: 0.1, item: 0.6, blue: 0.15, curio: 0.2 },
+    silver: { n: 'Silbertruhe', i: '🧰', q: 2, w: 35, gold: 40, mats: 10, gem: 0.5, item: 1, blue: 0.6, curio: 0.45 },
+    gold: { n: 'Goldtruhe', i: '👑', q: 3, w: 15, gold: 110, mats: 16, gem: 1, item: 1, blue: 1, curio: 0.9, epic: 0.2 }
   };
-  G.CHEST_MAX = 40; G.CHEST_P = 0.015;
-  G.addChest = (t, L, sum) => {
+  G.CHEST_MAX = 40; G.CHEST_P = 0.008;
+  // z: Herkunft (Gebiet oder Dungeon). Ohne Angabe der Ort des Helden
+  G.addChest = (t, L, sum, z) => {
     const A = G.acc.chests; if (A.length >= G.CHEST_MAX) return false;
-    A.push({ t, L });
+    z = z || G.chestOrigin(G.char(), L);
+    A.push({ t, L, z });
+    const nm = `<span class="q${G.CHESTS[t].q}">${G.CHESTS[t].n}</span> aus ${G.esc(G.chestPlace(z))}`;
     if (sum) sum.chests = (sum.chests || 0) + 1;
-    else { G.log(`${G.CHESTS[t].i} Am Wegesrand gefunden: <span class="q${G.CHESTS[t].q}">${G.CHESTS[t].n}</span> (in den Taschen öffnen)`, 'loot', 'imp'); G.sfx && t !== 'wood' && G.sfx('epic'); }
+    else { G.log(`${G.CHESTS[t].i} ${G.chestIsDungeon(z) ? 'Im Schatzraum gefunden' : 'Am Wegesrand gefunden'}: ${nm} (in den Taschen öffnen)`, 'loot', 'imp'); G.sfx && t !== 'wood' && G.sfx('epic'); }
     G.dirty(); return true;
   };
   const rollChest = () => G.pickW({ wood: G.CHESTS.wood.w, silver: G.CHESTS.silver.w, gold: G.CHESTS.gold.w });
@@ -136,21 +139,27 @@
   G.findChest = (ch, L) => { if (G.chance(G.CHEST_P * (1 + mod('dropPct')))) G.addChest(rollChest(), L); };
   // Öffnet Truhen einer Art (oder alle). Gibt den Inhalt zurück
   G.openChests = (ch, t, all) => {
-    const out = { n: 0, gold: 0, mats: {}, items: [], full: false };
+    const out = { n: 0, gold: 0, mats: {}, items: [], curios: [], from: {}, full: false };
     for (let i = 0; i < G.acc.chests.length;) {
       const c = G.acc.chests[i], d = G.CHESTS[c.t];
       if (t && c.t !== t) { i++; continue; }
       if (ch.inv.length >= G.capacity(ch)) { out.full = true; break; }
       G.acc.chests.splice(i, 1); out.n++;
+      if (!c.z) c.z = G.zoneForLevel(ch, c.L);
+      out.from[c.z] = (out.from[c.z] || 0) + 1;
       const gold = Math.round(G.mobMoney(c.L) * d.gold * G.rnd(0.8, 1.25) * (1 + mod('goldPct')));
       G.acc.money += gold; out.gold += gold; G.stat('gold', gold);
       const tier = G.tier(c.L), give = (id, n) => { G.addMat(id, n); out.mats[id] = (out.mats[id] || 0) + n; };
-      for (let k = 0; k < 2; k++) give(G.pick(['ore', 'herb', 'cloth', 'fish', 'meat']) + tier, Math.max(1, Math.round(d.mats / 2 * G.rnd(0.7, 1.3))));
+      // Erst der Rohstoff des Ortes (reichlich), dann ein zufälliger
+      const sp = G.ZONE_SPEC[c.z], amt = () => Math.max(1, Math.round(d.mats / 2 * G.rnd(0.7, 1.3)));
+      give((sp || G.pick(['ore', 'herb', 'cloth', 'fish', 'meat'])) + tier, Math.round(amt() * (sp ? 1.5 : 1)));
+      give(G.pick(['ore', 'herb', 'cloth', 'fish', 'meat']) + tier, amt());
       if (c.t !== 'wood') give((c.t === 'gold' ? 'shard' : 'ess') + tier, 1);
       if (c.L >= 20 && G.chance(d.gem)) give('gem_' + G.gemFor(ch) + (c.L >= 58 ? 3 : c.L >= 40 ? 2 : 1), 1);
+      G.chestCurio(ch, c, out);
       if (G.chance(d.item) || !G.acc.stats.chests) {
-        const q = c.t === 'gold' && c.L >= 58 && G.chance(0.15) ? 4 : G.chance(d.blue) ? 3 : 2;
-        const it = G.fitItem(ch, { ilvl: Math.min(c.L, ch.level) + (q >= 3 ? 4 : 1), q });
+        const q = d.epic && c.L >= 40 && G.chance(d.epic) ? 4 : G.chance(d.blue) ? 3 : 2;
+        const it = G.chestItem(ch, c, q);
         const m0 = G.acc.money; G.gainItem(ch, it);
         out.items.push({ it, s: G.SLOTS.some(s => ch.eq[s] === it) ? 'angelegt' : ch.inv.includes(it) ? 'in den Taschen' : G.acc.money > m0 ? 'verkauft' : 'entzaubert' });
       }
@@ -216,7 +225,7 @@
     if (o.k === 'item' && ch.inv.length >= G.capacity(ch)) return 'Taschen sind voll.';
     if (o.k === 'chest' && G.acc.chests.length >= G.CHEST_MAX) return 'Öffne erst deine anderen Truhen.';
     G.acc.money -= o.price; o.sold = 1;
-    if (o.k === 'mat') G.addMat(o.id, o.n); else if (o.k === 'chest') G.acc.chests.push({ t: o.id, L: o.L }); else { o.s = G.takeItem(ch, o.it); delete o.it.lock; }
+    if (o.k === 'mat') G.addMat(o.id, o.n); else if (o.k === 'chest') G.acc.chests.push({ t: o.id, L: o.L, z: G.zoneForLevel(ch, o.L) }); else { o.s = G.takeItem(ch, o.it); delete o.it.lock; }
     G.save(); G.dirty(); return null;
   };
 

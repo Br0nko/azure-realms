@@ -125,14 +125,27 @@ const ACT = {
   // Schatztruhen, Händler, Questbelohnung, Meilensteine
   chestOpen: (v, el, all) => {
     const r = G.openChests(G.char(), v, all); if (!r.n) return UI.toast(r.full ? 'Schaffe erst Platz in den Taschen.' : 'Keine Truhe da.');
-    const left = G.acc.chests.length;
-    UI.modal(`${mHead(v ? G.CHESTS[v].i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : G.CHESTS[v || 'wood'].n, 'Inhalt', '', { tc: v ? 'q' + G.CHESTS[v].q : '' })}
+    const left = G.acc.chests.length, from = Object.keys(r.from);
+    const sub = from.length === 1 ? `aus ${G.esc(G.chestPlace(from[0]))}` : `aus ${from.length} Orten`;
+    // Sammelstücke zuerst: neue in Gold, doppelte gehen an einen Sammler
+    const cur = r.curios.map(x => { const S = G.CURIO_SET_MAP[x.c.set]; return line(x.c.i, x.dup ? `<b>${G.esc(x.c.n)}</b><br><span class="small muted">Schon in der Sammlung, an einen Sammler verkauft</span>` : `<b class="gold">${G.esc(x.c.n)}</b><br><span class="small ${x.done ? 'good' : 'gold'}">${x.done ? `✓ ${S.n} vollständig: ${G.fxDesc(S.fx)} für alle Helden` : `Neues Sammelstück · ${S.n} ${x.n}/${x.of}`}</span>`); }).join('');
+    UI.modal(`${mHead(v ? G.CHESTS[v].i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : G.CHESTS[v || 'wood'].n, sub, '', { tc: v ? 'q' + G.CHESTS[v].q : '' })}
+      ${cur}
       ${r.items.sort((a, b) => b.it.q - a.it.q).map(({ it, s }) => `<div class="shoprow">${itemTile(it)}${itemText(G.char(), it, G.weights(G.char()), { r: `<span class="small nw ${s === 'angelegt' ? 'good' : 'muted'}">${s}</span>` })}</div>`).join('')}
       <div class="srow"><span>Gold</span><b>+${G.money(r.gold)}</b></div>${Object.entries(r.mats).map(([k, n]) => `<div class="srow"><span>${G.esc(G.MATS[k].n)}</span><b>+${n}</b></div>`).join('')}
       ${r.full ? '<div class="offnote">Taschen voll. Schaffe Platz für die übrigen Truhen.</div>' : ''}
       <div class="btns">${left && !r.full ? `<button class="pri" data-act="${v && G.acc.chests.some(c => c.t === v) ? 'chestOpen' : 'chestAll'}" data-v="${v || ''}">${v && G.acc.chests.some(c => c.t === v) ? 'Nächste öffnen' : 'Übrige öffnen'}</button>` : ''}<button data-act="close">Schließen</button></div>`);
   },
   chestAll: () => ACT.chestOpen('', null, true),
+  // Eine Sammlung mit ihren Stücken
+  curioSet: v => {
+    const S = G.CURIO_SET_MAP[v]; if (!S) return;
+    UI.modal(`${mHead(S.i, S.n, `${G.curioCount(S)} von ${S.items.length} gefunden`)}
+      ${S.items.map(c => { const h = G.curioHas(c.id); return line(h ? c.i : '❔', h ? `<b class="gold">${G.esc(c.n)}</b>` : `<span class="muted">${G.esc(c.n)}</span><br><span class="small muted">Noch nicht gefunden</span>`, `<span class="small muted">${G.esc(G.chestPlace(c.z))}</span>`, h ? '' : 'dim'); }).join('')}
+      <div class="srow"><span>Bonus für alle Helden</span><b class="${G.curioDone(S) ? 'good' : ''}">${G.curioDone(S) ? '✓ ' : ''}${G.fxDesc(S.fx)}</b></div>
+      <div class="small muted">${S.z ? `Die Stücke liegen in Truhen aus ${G.esc(G.chestPlace(S.z))}, auch im schweren Gebiet auf Stufe 60.` : S.id === 'tief' ? 'Jede Trophäe liegt in der Truhe ihres Dungeons oder Schlachtzugs. Sie steht manchmal nach einem vollständigen Durchgang bereit.' : 'Jedes Stück liegt in Truhen aus seinem Startgebiet, auch im schweren Gebiet auf Stufe 60.'} Gold- und Silbertruhen enthalten öfter eines.</div>
+      <div class="btns"><button data-act="close">Schließen</button></div>`);
+  },
   trBuy: v => { const ch = G.char(), o = G.trader(ch).off[+v], e = G.traderBuy(ch, +v); UI.toast(e || (o.s === 'angelegt' ? 'Gekauft und angelegt!' : 'Gekauft!')); UI.close(); },
   trRoll: () => { const e = G.traderRoll(G.char()); UI.toast(e || 'Der Händler zeigt dir andere Waren.'); },
   bbAll: () => { UI.bbAll = !UI.bbAll; },

@@ -767,6 +767,7 @@
     const quests = G.zoneQuests(z);
     const q = quests[qs.i], hz = z.hard ? G.HARD : { hp: 1, dmg: 1, xp: 1, money: 1 };
     if (C.encFoe) { C.mob = G.makeMob(C.encFoe.n, L + 1, { elite: 1, hp: 2.4 * hz.hp, dmg: 1.15 * hz.dmg, xp: 4 * hz.xp, money: 5 * hz.money }); C.mob.enc = C.encFoe; C.encFoe = null; return; }
+    if (C.sagaFoe) { C.mob = G.sagaFoeMob(ch, z); return; }
     if (q && q.type === 'boss' && (C.callBoss || (!(qs.w > 0) && !G.bossWaits(qs) && G.chance(0.25)))) {
       const b = G.zoneBoss(z); C.callBoss = 0;
       C.mob = G.makeMob(z.boss, G.clamp(ch.level + 1, z.lv[0], z.lv[1]), { elite: 1, hp: b.hp * hz.hp, dmg: b.dmg * hz.dmg, xp: 3 * hz.xp, money: 4 * hz.money, questBoss: 1, mech: b.mech }); return;
@@ -778,7 +779,7 @@
       G.notify && G.notify('Seltener Gegner', z.rare);
       return;
     }
-    const name = q && q.mob && G.chance(0.5) ? q.mob : G.pick(z.mobs);
+    const sm = G.sagaMob(ch), name = sm && G.chance(0.4) ? sm : q && q.mob && G.chance(0.5) ? q.mob : G.pick(z.mobs);
     C.mob = G.makeMob(name, L, z.hard ? { elite: 1, hp: hz.hp, dmg: hz.dmg, xp: hz.xp, money: hz.money } : undefined);
   }
   // Gebietsboss: im Startgebiet harmlos, danach ein Prüfstein für Talente, Ausrüstung und Abwehr
@@ -844,6 +845,7 @@
       const x = bm.mech || {};
       C.review = { t: Date.now(), n: bm.n, left: Math.max(1, Math.round(bm.hp / bm.max * 100)), age: Math.round(bm.age || 0), enrage: x.enrage || 0, enraged: !!bm.enraged, aoe: !!x.aoe,
         waves: bm.aoeN || 0, ok: bm.aoeOk || 0, aoeIn: bm.aoeIn || 0, fin, tp: G.talentPoints(ch), run: !!C.run && !C.run.N };
+      if (bm.saga) G.sagaLost(ch, bm);
       if (bm.questBoss) { const s = ch.q[ch.loc.id]; if (s) { s.l = (s.l || 0) + 1; s.w = 15 * s.l; } G.UI && !G.quiet && G.UI.toast(`Besiegt. ${tip}`); }
     }
     C.want = null; C.callBoss = 0;
@@ -1202,6 +1204,7 @@
         if (r.sum) C.lastRun = Object.assign({}, r.sum, { t: Date.now(), n: r.d.n, N: r.N, raid: !!r.d.raid, bonus, deaths: r.deaths || 0, real: (Date.now() - r.sum.t0) / 1000 });
         ch.clears = ch.clears || {}; ch.clears[r.d.id] = (ch.clears[r.d.id] || 0) + 1;
         G.firstClear(ch, r);
+        G.dungeonChest(ch, r);
         C.failStreak = 0;
         if (ch.level >= G.MAX_LEVEL && r.N >= (ch.hmax[r.d.id] || 0)) {
           ch.hmax[r.d.id] = r.N + 1;

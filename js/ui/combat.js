@@ -151,6 +151,8 @@ G.nextGoal = ch => {
   const adv = G.zoneAdvice(ch);
   if (adv && (!G.acc.settings.autoZone || ch.stay === ch.loc.id)) return { t: G.questsDone(ch, G.ZONE_MAP[ch.loc.id]) && G.ZONE_MAP[ch.loc.id].lv[1] >= ch.level - 2 ? `Aufträge erfüllt: neue Quests in ${G.esc(adv.n)}` : `${G.esc(G.locName(ch))} ist zu leicht: weiter nach ${G.esc(adv.n)}`, act: 'travel', v: 'zone:' + adv.id };
   if ((ch.qrew || []).length) return { t: `Belohnung für ${G.esc(ch.qrew[0].b)} wählen`, act: 'rewOpen', v: '' };
+  const sr = G.sagaReady(ch);
+  if (sr) return { t: `Saga: ${G.esc(sr)}`, act: 'goSub', v: 'map|saga', i: '📖' };
   const nc = G.acc.chests.length;
   if (nc) return { t: `${nc} ${nc === 1 ? 'Schatztruhe' : 'Schatztruhen'} öffnen`, act: 'goSub', v: 'bags|inv' };
   const ord = G.acc.orders && G.acc.orders.list.find(o => (G.acc.mats[o.mat] || 0) >= o.n);
@@ -276,6 +278,13 @@ function placeHtml(ch, C) {
     const next = r.steps.slice(at).find(s => s.type === 'boss');
     h = `<div class="pips">${r.steps.map((s, i) => `<i class="${s.type === 'boss' ? 'boss' : ''}${i < r.i ? ' done' : i === at ? ' cur' : ''}"${s.type === 'boss' ? ` title="${G.esc(r.d.bosses[s.b])}"` : ''}>${s.type === 'boss' ? '👑' : ''}</i>`).join('')}</div>`
       + line(next ? `${cur.type === 'boss' ? 'Boss' : 'Nächster Boss'}: ${G.esc(r.d.bosses[next.b])}` : '', `${at + 1}/${r.steps.length}`);
+  }
+  // Laufende Saga: eine Zeile, antippen öffnet sie
+  const sc = G.sagaCur(ch);
+  if (sc) {
+    const x = sc.x, need = G.sagaNeed(x), on = G.sagaHere(ch, x) || x.k === 'pick' || x.k === 'mats';
+    const pr = x.k === 'kill' || x.k === 'drop' ? `${sc.st.p}/${need}` : x.k === 'mats' ? `${Math.min(G.sagaHave(x), need)}/${need}` : '';
+    h += `<div class="unit small pline qrow" data-act="goSub" data-v="map|saga"><span>📖 <span class="${on ? 'quest' : 'muted'}">${G.esc(x.d)}</span>${on ? '' : ` <span class="muted">(${G.esc(G.sagaWhere(x))})</span>`}</span>${pr ? `<b>${pr}</b>` : ''}</div>`;
   }
   const bh = (ch.bounty ? ch.bounty.list : []).filter(b => (b.k === 'rare' ? b.id : b.id.split('|')[0]) === ch.loc.id);
   if (bh.length) h += `<div class="small gold pnote">📌 Kopfgeld: ${bh.map(b => G.esc(b.n)).join(', ')}</div>`;

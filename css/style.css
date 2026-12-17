@@ -781,6 +781,10 @@ body:has(.ccbar) #toast{bottom:165px}
 .ictab small{font-size:9px;margin-right:4px;vertical-align:1px}
 .ictab b.good{color:#3ddc5a}.ictab b.bad{color:#ff5a4a}
 .ictn{margin-top:4px}
+.sgstory{margin:2px 0 10px;font-style:italic}
+.sgtask .fill{margin:-2px 0 4px 40px}
+.sgmat{margin-left:40px}
+.curow{cursor:pointer}
 .pinfo{display:flex;align-items:baseline;gap:10px;margin-top:3px}.pinfo>span{flex:1;min-width:0}.pinfo .linkbtn{flex:none}
 .tt .iperks{margin-top:6px}
 .keystats.icsum{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 0}
