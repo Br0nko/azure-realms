@@ -154,10 +154,10 @@
     smith: { n: 'Schmiedekunst', i: '⚒️', d: 'Stellt aus Erz Waffen, Rüstungen und Wetzsteine her. Wertet mit Erz auf (+4 % statt +3 % je Stufe, weniger Gold, Chance auf ein Meisterwerk), schmiedet günstiger um, bohrt Sockel und flickt die eigene Rüstung zum halben Preis. Hilft auch deinen anderen Helden.' },
     alch: { n: 'Alchemie', i: '⚗️', d: 'Braut aus Kräutern Tränke und Elixiere, die automatisch genutzt werden.' },
     ench: { n: 'Verzauberkunst', i: '✨', d: 'Entzaubert Gegenstände, verzaubert mit Materialien in voller Stärke (gekauft nur 70 %), auch für deine anderen Helden, und stellt Zauberöl für Zauberer her.' },
-    tailor: { n: 'Schneiderei', i: '🧵', d: 'Näht aus Stoff Taschen, Stoffrüstung, Zauberfaden und Rüstungsbesatz in voller Stärke (gekauft nur 70 %). Stoff erbeutet jeder Charakter.' },
+    tailor: { n: 'Schneiderei', i: '🧵', d: 'Näht aus Stoff Taschen, Stoffrüstung, Zauberfaden und Rüstungsbesatz in voller Stärke (gekauft nur 70 %). Stoff erbeutet jeder Held.' },
     // Nebenberufe: zählen nicht zum Limit von 2
     fish: { n: 'Angeln', i: '🎣', sec: 1, gather: 'fish', d: 'Nebenberuf: Angelt beim Reisen und Rasten nebenbei Fische.' },
-    cook: { n: 'Kochkunst', i: '🍳', sec: 1, d: 'Nebenberuf: Kocht aus Fisch und Fleisch Essen, das automatisch gegessen wird und 30 Min. stärkt. Fleisch erbeutet jeder Charakter von Tieren.' }
+    cook: { n: 'Kochkunst', i: '🍳', sec: 1, d: 'Nebenberuf: Kocht aus Fisch und Fleisch Essen, das automatisch gegessen wird und 30 Min. stärkt. Fleisch erbeutet jeder Held von Tieren.' }
   };
   G.isSecProf = p => !!(G.PROFS[p] && G.PROFS[p].sec);
 
@@ -198,24 +198,24 @@
   // ---------- Prestige-Baum (accountweit) ----------
   G.PTREE = [
     { id: 'xp', n: 'Weisheit der Ahnen', max: 10, cost: 1, up: 1, fx: { xpPct: 10 } },
-    { id: 'gold', n: 'Glückspfennig', max: 10, cost: 1, fx: { goldPct: 10 } },
+    { id: 'gold', n: 'Glückspfennig', max: 10, cost: 1, fx: { goldPct: 5 } },
     { id: 'rest', n: 'Kurze Rast', max: 5, cost: 1, fx: { restPct: 20 } },
     { id: 'gather', n: 'Fleißige Hände', max: 5, cost: 1, fx: { gatherPct: 20 } },
-    { id: 'drop', n: 'Schatzsucher', max: 10, cost: 2, fx: { dropPct: 5 } },
-    { id: 'power', n: 'Erbe der Helden', max: 20, cost: 2, fx: { dmgPct: 3 } },
-    { id: 'vigor', n: 'Unbeugsam', max: 20, cost: 2, fx: { hpPct: 3 } },
+    { id: 'drop', n: 'Schatzsucher', max: 10, cost: 2, fx: { dropPct: 3 } },
+    { id: 'power', n: 'Erbe der Helden', max: 20, cost: 2, fx: { dmgPct: 1.5 } },
+    { id: 'vigor', n: 'Unbeugsam', max: 20, cost: 2, fx: { hpPct: 1.5 } },
     { id: 'offline', n: 'Traumwandler', max: 6, cost: 2, fx: { restMax: 20 } },
-    { id: 'stats', n: 'Stärke der Ahnen', max: 20, cost: 3, fx: { allPct: 2 } },
+    { id: 'stats', n: 'Stärke der Ahnen', max: 20, cost: 3, fx: { allPct: 1 } },
     { id: 'bags', n: 'Tiefe Taschen', max: 4, cost: 3, fx: { bagSlots: 4 } },
     { id: 'start', n: 'Schneller Neubeginn', max: 5, cost: 3, fx: { startLvl: 2 } },
-    // Späte Knoten: erst ab einer Summe gesammelter Prestigepunkte (need) freigeschaltet
-    { id: 'craft', n: 'Meisterhände', max: 5, cost: 4, need: 40, fx: { profPct: 20 } },
-    { id: 'ride', n: 'Schnelle Hufe', max: 3, cost: 5, need: 50, fx: { travelPct: 10 } },
-    { id: 'tower', n: 'Turmkletterer', max: 5, cost: 5, need: 60, fx: { towerStart: 5 } },
-    { id: 'heir2', n: 'Reiches Erbe', max: 5, cost: 5, need: 80, fx: { heirXp: 5 } },
-    { id: 'offline2', n: 'Tiefer Schlaf', max: 4, cost: 6, need: 100, fx: { restFill: 15 } },
-    { id: 'bags2', n: 'Bodenlose Taschen', max: 4, cost: 8, need: 120, fx: { bagSlots: 4 } },
-    { id: 'power2', n: 'Zorn der Ahnen', max: 10, cost: 10, need: 160, fx: { dmgPct: 4, hpPct: 4 } }
+    // Späte Knoten: erst ab einer Summe gesammelter Prestigepunkte (need) und einer Ruhm-Stufe (fame) freigeschaltet
+    { id: 'craft', n: 'Meisterhände', max: 5, cost: 4, need: 40, fame: 3, fx: { profPct: 20 } },
+    { id: 'ride', n: 'Schnelle Hufe', max: 3, cost: 5, need: 50, fame: 5, fx: { travelPct: 10 } },
+    { id: 'tower', n: 'Turmkletterer', max: 5, cost: 5, need: 60, fame: 8, fx: { towerStart: 5 } },
+    { id: 'heir2', n: 'Reiches Erbe', max: 5, cost: 5, need: 80, fame: 10, fx: { heirXp: 5 } },
+    { id: 'offline2', n: 'Tiefer Schlaf', max: 4, cost: 6, need: 100, fame: 14, fx: { restFill: 15 } },
+    { id: 'bags2', n: 'Bodenlose Taschen', max: 4, cost: 8, need: 120, fame: 18, fx: { bagSlots: 4 } },
+    { id: 'power2', n: 'Zorn der Ahnen', max: 10, cost: 10, need: 160, fame: 22, fx: { dmgPct: 1, hpPct: 1 } }
   ];
   G.PTREE_MAP = {}; G.PTREE.forEach(p => (G.PTREE_MAP[p.id] = p));
 })(window.G);

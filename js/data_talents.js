@@ -434,7 +434,7 @@
     dotPct: ' % Schaden über Zeit', costPct: ' % geringere Kosten', critDmg: ' % kritischer Schaden', dmgTakenPct: ' % erlittener Schaden',
     ohPct: ' % Nebenhand-Schaden', firePct: ' % Feuerschaden', frostPct: ' % Frostschaden', arcanePct: ' % Arkanschaden', shadowPct: ' % Schattenschaden',
     mobDmgPct: ' % verursachter Schaden', naturePct: ' % Naturschaden', holyPct: ' % Heiligschaden', xpPct: ' % Erfahrung', goldPct: ' % Gold', dropPct: ' % Beutechance', restPct: ' % Rastgeschwindigkeit',
-    restMax: ' Min. größerer Vorrat an Erholung', restFill: ' % schnellere Erholung, während du weg bist', bagSlots: ' Taschenplätze', startLvl: ' Startstufen nach der Wiedergeburt', gatherPct: ' % Sammelchance',
+    restMax: ' Min. größerer Vorrat an Erholung', restFill: ' % schnellere Erholung, während du weg bist', bagSlots: ' Taschenplätze', chestPct: ' % öfter Truhen', startLvl: ' Startstufen nach der Wiedergeburt', gatherPct: ' % Sammelchance',
     profPct: ' % Fertigkeitsgewinn in Berufen', travelPct: ' % kürzere Wege', towerStart: ' Startetagen im Turm (höchstens bis zum Rekord)', heirXp: ' % Erfahrung je Erbstück', critDmgMeta: ' % kritischer Schaden', leechPct: ' % des Schadens als Heilung',
     // Mechaniken
     execPct: ' % Schaden gegen Gegner unter 35 % Gesundheit', freshPct: ' % Schaden gegen Gegner über 80 % Gesundheit', bossPct: ' % Schaden gegen Elite & Bosse',

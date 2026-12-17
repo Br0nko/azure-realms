@@ -182,7 +182,7 @@
       G.gainRep('silver', m.boss ? 100 : 10); G.wskGain(ch, 1); G.dirty(); return;
     }
     G.sfx(m.boss || m.questBoss ? 'boss' : 'win');
-    const money = Math.round(G.mobMoney(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')));
+    const money = Math.round(G.mobMoney(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gold / 100 : 1));
     G.acc.money += money; G.C.ses.money += money; G.fightAdd('gold', money);
     G.stat('kills', 1); G.stat('gold', money);
     G.rollLoot(ch, m);
@@ -574,7 +574,7 @@
     for (const p of ['mining', 'herb']) {
       if (ch.prof[p] === undefined) continue;
       const tries = times || 1;
-      const ch0 = 0.22 * (1 + mod('gatherPct'));
+      const ch0 = 0.22 * (1 + mod('gatherPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gather / 100 : 1);
       let got = 0, tier = 1;
       const z = G.zoneHere(ch), pre = G.PROFS[p].gather, cap = Math.floor(ch.prof[p] / 60) + 1, cx = ch0 * G.zoneSpecX(ch, pre);
       for (let i = 0; i < tries; i++) {
@@ -593,7 +593,7 @@
       if (got && sum) sum.mats += got;
     }
   };
-  // Stoff: erbeutet jeder Charakter (ohne Beruf), Stufe nach Gegnerstufe; humanoide Gegner öfter
+  // Stoff: erbeutet jeder Held (ohne Beruf), Stufe nach Gegnerstufe; humanoide Gegner öfter
   const CLOTH_RE = /bandit|räuber|wegelagerer|plünderer|kultist|söldner|wache|magier|hexe|priester|schamane|krieger|mönch|inquisitor|prophet|alchemist|fanatiker|schläger|gefangene|matrose|pirat|späher|arbeiter|sprengmeister|gräber|rufer|diener|aufrührer|dorfbewohner|kobold|gnoll|troll|oger|ork|zentaur|fischmensch|drachkin/i;
   G.dropCloth = (ch, m, sum, times) => {
     // Schneider erkennen brauchbaren Stoff: 2,5× so oft
@@ -604,7 +604,7 @@
     if (!got) return;
     if (sum) sum.mats += got; else G.log(`+${got} ${G.MATS[id].n}`, 'loot', 'min');
   };
-  // Fleisch: erbeutet jeder Charakter von Tieren
+  // Fleisch: erbeutet jeder Held von Tieren
   const BEAST_RE = /wolf|eber|bär|ratte|panther|spinne|skorpi|stachelschwein|geier|büffel|schreiter|läufer|bussard|worg|hund|krokilisk|lurch|krebs|raptor|affe|wurm|bestie|fledermaus|yeti|wyrm|basilisk|kriecher|harpyie|schere|aasfresser|drache/i;
   G.dropMeat = (ch, m, sum, times) => {
     const tries = times || 1, p = (m.avg ? 0.06 : BEAST_RE.test(m.n || '') ? 0.18 : 0) * G.zoneSpecX(ch, 'meat');
@@ -794,6 +794,14 @@
     return r ? `Herstellung: ${G.PROFS[r.p].n}` : 'Beute';
   };
   // ---------- Alte Rohstoffe: Überschuss verkaufen (je Sorte bleiben 20 für Twinks & Aufträge) ----------
+  // Rohstoff-Tausch beim Händler: 5 einer Art gegen 2 einer anderen Art derselben Stufe
+  G.RAW = ['ore', 'herb', 'cloth', 'meat', 'fish']; G.SWAP = [5, 2];
+  G.matSwap = (from, to, times) => {
+    const a = /^([a-z]+)(\d)$/.exec(from), b = /^([a-z]+)(\d)$/.exec(to);
+    if (!a || !b || a[2] !== b[2] || a[1] === b[1] || !G.RAW.includes(a[1]) || !G.RAW.includes(b[1])) return 0;
+    const n = Math.min(times, Math.floor((G.acc.mats[from] || 0) / G.SWAP[0])); if (n <= 0) return 0;
+    G.acc.mats[from] -= n * G.SWAP[0]; G.addMat(to, n * G.SWAP[1]); G.save(); G.dirty(); return n;
+  };
   G.OLD_KEEP = 20;
   G.matPrice = id => { const m = G.MATS[id]; return m ? 15 * m.t * m.t + 10 : 0; };
   G.oldMats = ch => {
@@ -943,6 +951,7 @@
     const cost = G.ptCost(p);
     if (r >= p.max || G.acc.pp < cost) return false;
     if (p.need && (G.acc.ppTotal || 0) < p.need) return false;
+    if (p.fame && G.fameLv() < p.fame) return false;
     G.acc.pp -= cost; G.acc.ptree[id] = r + 1;
     G.recalc(); G.dirty(); return true;
   };
@@ -1022,7 +1031,7 @@
     G.acc.chars.forEach(c => {
       if (c.exp && !c.exp.told && G.expDone(c)) {
         c.exp.told = 1;
-        G.log(`🧭 ${G.esc(c.name)} ist von der Expedition zurück und bringt dir Erholung mit (unter Charaktere).`, 'lvl', 'imp');
+        G.log(`🧭 ${G.esc(c.name)} ist von der Expedition zurück und bringt dir Erholung mit (unter Helden).`, 'lvl', 'imp');
         if (!G.quiet) { G.toast(`🧭 ${c.name} ist zurück!`); G.notify('Expedition beendet', `${c.name} ist zurück.`); }
         G.dirty();
       }

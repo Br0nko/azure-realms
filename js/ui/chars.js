@@ -19,13 +19,13 @@ function viewChars() {
       ${pills ? `<div class="chpills">${pills}</div>` : ''}${ex}</div>`;
   };
   const order = cs.map((c, i) => i).sort((a, b) => (b === A) - (a === A) || a - b);
-  const bulk = back.length > 1 ? todo(`🧭 <b>${back.length}</b> Charaktere sind zurück`, '<button class="pri" data-act="expAll">Alles abholen</button>')
-    : idle.length > 1 ? `<div class="panel">${setRow('🧭', 'Alle losschicken', `${idle.length} freie Charaktere`, `<span class="chgo">${G.EXPS.map(x => `<button class="sm" data-act="expSend" data-v="${x.h}" title="${x.n}">${x.h} Std.</button>`).join('')}</span>`)}</div>` : '';
-  return `${tiles([[cs.length, cs.length === 1 ? 'Charakter' : 'Charaktere'], [cs.filter(c => c.level >= M).length, `auf Stufe ${M}`], [out.length, 'auf Expedition']])}
-    ${bulk}${secs('chars', [...order.map(i => ['Charaktere', card(cs[i], i)]), ['Charaktere', '<button class="chnew wide" data-act="newChar">＋ Neuer Charakter</button>'], ...(cs.length > 1 ? charCompare() : [])])}
+  const bulk = back.length > 1 ? todo(`🧭 <b>${back.length}</b> Helden sind zurück`, '<button class="pri" data-act="expAll">Alles abholen</button>')
+    : idle.length > 1 ? `<div class="panel">${setRow('🧭', 'Alle losschicken', `${idle.length} freie Helden`, `<span class="chgo">${G.EXPS.map(x => `<button class="sm" data-act="expSend" data-v="${x.h}" title="${x.n}">${x.h} Std.</button>`).join('')}</span>`)}</div>` : '';
+  return `${tiles([[cs.length, cs.length === 1 ? 'Held' : 'Helden'], [cs.filter(c => c.level >= M).length, `auf Stufe ${M}`], [out.length, 'auf Expedition']])}
+    ${bulk}${secs('chars', [...order.map(i => ['Helden', card(cs[i], i)]), ['Helden', '<button class="chnew wide" data-act="newChar">＋ Neuer Held</button>'], ...(cs.length > 1 ? charCompare() : [])])}
     ${help([
-      ['Charaktere', 'Gold, Lager, Bank, Ruf und Prestige teilen sich alle. Es kämpft nur, wer gerade spielt.'],
-      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, höchstens ${restMin(G.restCap())}. Solange sie reicht, läuft das Spiel doppelt so schnell.`],
+      ['Helden', 'Gold, Lager, Bank, Ruf und Prestige teilen sich alle. Es kämpft nur, wer gerade spielt.'],
+      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel doppelt so schnell.`],
       ['Expeditionen', 'Wer nicht spielt, kann auf Expedition ziehen und bringt Erholung mit. Längere Reisen lohnen sich etwas mehr, wer zu früh heimkehrt, bringt nichts.']
     ])}`;
 }
@@ -47,15 +47,15 @@ function charCompare() {
   const unit = { dps: 'Schaden pro Sekunde, geschätzt', hp: 'Gesundheit', il: 'Ausrüstungsstufe im Durchschnitt', para: 'Paragon-Stufe', tower: 'Höchste geschaffte Turm-Etage' }[k];
   // Berufe: wer ist darin am weitesten?
   const profs = Object.keys(G.PROFS).map(p => { const b = G.acc.chars.filter(c => c.prof[p] !== undefined).sort((x, y) => y.prof[p] - x.prof[p])[0]; return `<div class="srow ${b ? '' : 'muted'}"><span>${G.PROFS[p].i} ${G.PROFS[p].n}</span><span class="nw">${b ? `<span style="color:${G.CLASSES[b.cls].c}">${G.esc(b.name)}</span> <b>${b.prof[p]}</b>` : 'niemand'}</span></div>`; }).join('');
-  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Charaktere')}<div class="seg setseg" style="margin:0 0 6px">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted" style="margin-bottom:6px">${unit}</div>
-      ${rows.sort((a, b) => b.v[k] - a.v[k]).map(r => `<div class="chbar"><div class="unit small"><span><b style="color:${G.CLASSES[r.c.cls].c}">${G.esc(r.c.name)}</b> <span class="muted">Stufe ${r.c.level}</span></span><b>${G.fmt(r.v[k])}</b></div><div class="fill"><div style="width:${pct(r.v[k], max)}%;background:${G.CLASSES[r.c.cls].c}"></div></div></div>`).join('')}</div>`, 'alle Charaktere'], ['Berufe', `<div class="panel">${h3('Berufe', 'alle Charaktere')}${profs}</div>`, 'wer kann was']];
+  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Helden')}<div class="seg setseg" style="margin:0 0 6px">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted" style="margin-bottom:6px">${unit}</div>
+      ${rows.sort((a, b) => b.v[k] - a.v[k]).map(r => `<div class="chbar"><div class="unit small"><span><b style="color:${G.CLASSES[r.c.cls].c}">${G.esc(r.c.name)}</b> <span class="muted">Stufe ${r.c.level}</span></span><b>${G.fmt(r.v[k])}</b></div><div class="fill"><div style="width:${pct(r.v[k], max)}%;background:${G.CLASSES[r.c.cls].c}"></div></div></div>`).join('')}</div>`, 'alle Helden'], ['Berufe', `<div class="panel">${h3('Berufe', 'alle Helden')}${profs}</div>`, 'wer kann was']];
 }
 // Zurückgekehrte Expeditionen abholen: die Erholung geht an den gespielten Charakter
 function expReport(ids, force) {
   const res = ids.map(i => G.expClaim(i, force)).filter(Boolean);
   if (!res.length) return UI.toast('Deine Erholung ist voll. Die Expedition wartet auf dich.');
   const min = Math.round(res.reduce((s, x) => s + x.min, 0));
-  UI.restView({ t: res.length > 1 ? `${res.length} Charaktere sind zurück` : `${G.esc(res[0].ch.name)} ist zurück`, i: '🧭', min });
+  UI.restView({ t: res.length > 1 ? `${res.length} Helden sind zurück` : `${G.esc(res[0].ch.name)} ist zurück`, i: '🧭', min });
 }
 // ---------- Charaktererstellung ----------
 const RACE_I = { human: '🧑', dwarf: '⛏️', gnome: '🧑‍🔧', elf: '🧝', orc: '👹', troll: '🧌', undead: '🧟', horn: '🐂' };
@@ -88,8 +88,8 @@ function viewCreate() {
   // Wichtigste Attribute der Klasse hervorheben
   const top = ['str', 'agi', 'int', 'spi'].filter(k => cls.w[k]).sort((a, b) => cls.w[b] - cls.w[a])[0];
   const stats = ['str', 'agi', 'sta', 'int', 'spi'].map(k => `<div class="${k === top ? 'top' : ''}"><b>${race.base[k] + cls.add[k]}</b><span>${{ str: 'Stärke', agi: 'Bewegl.', sta: 'Ausdauer', int: 'Intelligenz', spi: 'Willenskr.' }[k]}</span></div>`).join('');
-  return `<div class="cchead"><b>${n ? 'Neuer Charakter' : 'Erschaffe deinen Helden'}</b><button class="sm" data-act="${n ? 'cancelCreate' : 'import'}">${n ? 'Abbrechen' : 'Spielstand einfügen'}</button></div>
-    ${n ? '<div class="offnote" style="margin:0 0 10px">Gold, Bank, Ruf und Prestige-Boni gelten auch für diesen Charakter.</div>' : ''}
+  return `<div class="cchead"><b>${n ? 'Neuer Held' : 'Erschaffe deinen Helden'}</b><button class="sm" data-act="${n ? 'cancelCreate' : 'import'}">${n ? 'Abbrechen' : 'Spielstand einfügen'}</button></div>
+    ${n ? '<div class="offnote" style="margin:0 0 10px">Gold, Bank, Ruf und Prestige-Boni gelten auch für diesen Helden.</div>' : ''}
     ${secs('create', [['Volk', `<div class="panel"><h3>Fraktion</h3><div class="cct two">${facs}</div>
       <h3 style="margin-top:10px">Volk</h3><div class="cct four">${rts}</div>
         <div class="ccd"><div class="small"><b class="gold">${G.fxDesc(race.fx).split(', ').join(' · ')}</b></div>

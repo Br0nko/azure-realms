@@ -98,7 +98,9 @@ UI.layout = v => {
 };
 // Zu einem Abschnitt blättern, falls er nicht ganz zu sehen ist
 UI.jumpTo = v => {
-  const el = UI.jump && v.querySelector(`[data-t="${UI.jump}"]`); UI.jump = null; if (!el) return;
+  const j = UI.jump, el = j && v.querySelector(`[data-t="${j}"]`); UI.jump = null;
+  // Ziel liegt in einem Feld oben: das Feld gleich öffnen
+  if (!el) { if (j && v.querySelector(`[data-act="sheet"][data-v="${j}"]`)) ACT.sheet(j); return; }
   const a = el.getBoundingClientRect(), b = v.getBoundingClientRect();
   if (a.top < b.top || a.bottom > b.bottom) v.scrollTop += a.top - b.top - 6;
 };
@@ -118,7 +120,7 @@ UI.sheetDraw = () => {
   UI.mOwn = 'sheet'; UI.sheetSt = 0; M.classList.remove('hidden'); B.scrollTop = st;
 };
 // Frühere Unterfenster, die jetzt Abschnitte sind: [Reiter, Abschnitt]
-const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Schlachtzüge'], 'map|delve': ['dungeon', 'Stollen'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['ach', 'Statistik'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
+const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Schlachtzüge'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['ach', 'Statistik'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
 UI.go = v => { const [t, k] = v.split('|'), a = GO[v] || [k]; UI.sheetOff(); UI.tab = t; if (k) UI.sub[t] = a[0]; UI.jump = a[1] || null; UI.sel = null; };
 
 UI.init = () => {

@@ -43,6 +43,8 @@
     if (G.char()) {
       const away = (Date.now() - (G.acc.lastSaved || Date.now())) / 1000;
       G.resetCombat();
+      // Ruhm-Stufe aus dem Spielstand berechnen (ohne Meldung beim Laden)
+      if (G.fameCheck) { const q = G.quiet; G.quiet = true; const lv0 = G.acc.fameLv; G.fameCheck(G.char()); G.quiet = q; if (lv0 === undefined && G.acc.fameLv) G.log(`🌟 Neu: Ruhm-Stufe ${G.acc.fameLv}. Sagen, Sammlung, Erfolge und mehr geben jetzt Ruhm für alle Helden.`, 'lvl', 'imp'); }
       // Nicht aktive Charaktere ruhen seit dem letzten Speichern
       G.acc.chars.forEach(c => { if (c !== G.char() && !c.leftAt) c.leftAt = G.acc.lastSaved || Date.now(); });
       if (away > 0) welcome(away);
@@ -56,7 +58,7 @@
     G.acc = G.load() || G.newAccount();
     G.UI.init();
     G.boot2();
-    if (G.loadError) G.UI.modal(`${G.UI.mHead('⚠️', 'Spielstand konnte nicht geladen werden')}<p class="small">Der gespeicherte Spielstand war beschädigt. Er wurde als Sicherung aufbewahrt, und es beginnt ein neuer Spielstand.</p><p class="small muted">Hast du einen Spielstand-Code? Dann tippe auf „Spielstand einfügen“.</p><div class="btns"><button data-act="close">Schließen</button></div>`);
+    if (G.loadError) G.UI.modal(`${G.UI.mHead('⚠️', 'Spielstand konnte nicht geladen werden')}<p class="small">Der gespeicherte Spielstand war beschädigt. Er wurde als Sicherung aufbewahrt, und es beginnt ein neuer Spielstand.</p><p class="small muted">${G.backups().length ? `Es gibt eine automatische Sicherung vom ${new Date(G.backups()[0].t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Hast du einen Spielstand-Code? Dann tippe auf „Spielstand einfügen“.'}</p><div class="btns">${G.backups().length ? '<button class="pri" data-act="bakLoad" data-v="0">Sicherung laden …</button>' : ''}<button data-act="close">Schließen</button></div>`);
     const reset = G.acc.chars.filter(c => c.talReset);
     if (reset.length) {
       const act = G.char();

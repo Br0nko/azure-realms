@@ -176,8 +176,8 @@
   const anyChar = f => G.acc.chars.some(f);
   const A = [];
   const ach = (id, n, d, p, f) => A.push({ id, n, d, p, f });
-  [[100, 'Erste Schritte'], [1000, 'Monsterjäger'], [10000, 'Schlächter'], [50000, 'Legende der Klinge']].forEach(([n, t]) => ach('kills' + n, t, `Besiege ${G.fmt(n)} Gegner mit allen Charakteren.`, 10, () => (G.acc.stats.kills || 0) >= n));
-  [10, 20, 30, 40, 50, 60].forEach(L => ach('lvl' + L, `Stufe ${L}`, `Erreiche mit einem Charakter Stufe ${L}.`, 10, () => anyChar(c => (c.maxLevel || c.level) >= L)));
+  [[100, 'Erste Schritte'], [1000, 'Monsterjäger'], [10000, 'Schlächter'], [50000, 'Legende der Klinge']].forEach(([n, t]) => ach('kills' + n, t, `Besiege ${G.fmt(n)} Gegner mit allen Helden.`, 10, () => (G.acc.stats.kills || 0) >= n));
+  [10, 20, 30, 40, 50, 60].forEach(L => ach('lvl' + L, `Stufe ${L}`, `Erreiche mit einem Helden Stufe ${L}.`, 10, () => anyChar(c => (c.maxLevel || c.level) >= L)));
   [[1, 'Wiedergeboren'], [5, 'Ewiger Kreislauf'], [10, 'Unsterblich']].forEach(([n, t]) => ach('pres' + n, t, `Erreiche Prestige-Rang ${n}.`, n >= 5 ? 20 : 10, () => anyChar(c => (c.prestige || 0) >= n)));
   [[1e6, '100 Gold'], [1e7, '1.000 Gold'], [1e8, '10.000 Gold']].forEach(([n, t], i) => ach('gold' + i, t, `Verdiene insgesamt ${t}.`, 10, () => (G.acc.stats.gold || 0) >= n));
   ach('prof300', 'Meister des Handwerks', 'Bringe einen Beruf auf 300.', 10, () => anyChar(c => Object.values(c.prof).some(v => v >= 300)));
@@ -186,11 +186,26 @@
   ach('hero5', 'Heroisch +5', 'Schließe einen Dungeon auf Heroisch +5 ab.', 10, () => anyChar(c => Object.values(c.hmax || {}).some(v => v > 5)));
   ach('hero10', 'Heroisch +10', 'Schließe einen Dungeon auf Heroisch +10 ab.', 20, () => anyChar(c => Object.values(c.hmax || {}).some(v => v > 10)));
   ach('exalted', 'Ehrfürchtig', 'Erreiche bei einer Fraktion „Ehrfürchtig“.', 20, () => Object.values(G.acc.rep).some(v => v >= 42000));
-  ach('alts', 'Familienbande', 'Bringe drei Charaktere auf Stufe 60.', 20, () => G.acc.chars.filter(c => (c.maxLevel || c.level) >= 60).length >= 3);
+  ach('alts', 'Familienbande', 'Bringe drei Helden auf Stufe 60.', 20, () => G.acc.chars.filter(c => (c.maxLevel || c.level) >= 60).length >= 3);
   ach('mount', 'Hoch zu Ross', 'Kaufe ein Reittier.', 10, () => anyChar(c => (c.mount || 0) >= 1));
   ach('mount2', 'Episch unterwegs', 'Kaufe ein episches Reittier.', 20, () => anyChar(c => (c.mount || 0) >= 2));
   ach('set6', 'Komplett ausgestattet', 'Trage 6 Teile eines Sets.', 10, () => anyChar(c => Object.values(G.setCounts(c)).some(v => v >= 6)));
-  ach('deaths100', 'Stehaufmännchen', 'Stirb 100 Mal.', 10, () => (G.acc.stats.deaths || 0) >= 100);
+  ach('deaths100', 'Stehaufmännchen', 'Erleide 100 Niederlagen.', 10, () => (G.acc.stats.deaths || 0) >= 100);
+  const sagaN = () => Object.keys(G.acc.saga || {}).length, pathN = () => Object.values(G.acc.sagaPath || {}).reduce((s, o) => s + Object.keys(o).length, 0);
+  const setsN = () => (G.CURIO_SETS ? G.CURIO_SETS.filter(G.curioDone).length : 0), curN = () => Object.keys(G.acc.curio || {}).length;
+  ach('saga1', 'Sagenhaft', 'Vollende eine Heldensaga.', 10, () => sagaN() >= 1);
+  ach('saga6', 'Held aller Sagen', 'Vollende alle sechs Heldensagen.', 25, () => sagaN() >= 6);
+  ach('sagaboth', 'Zwei Wege', 'Vollende eine Saga auf beiden Wegen.', 15, () => Object.values(G.acc.sagaPath || {}).some(o => o.a && o.b));
+  ach('sagaall', 'Alle Wege gegangen', 'Sammle alle zwölf Relikte der Sagen.', 25, () => pathN() >= 12);
+  ach('relic5', 'Erwachtes Relikt', 'Bringe ein Relikt im Epilog auf Stufe 5.', 15, () => G.relicLv && G.SAGAS.some(S => G.relicLv(S.id) >= 5));
+  ach('mast1', 'Ortskundig', 'Meistere ein Gebiet.', 10, () => Object.keys(G.acc.mast || {}).length >= 1);
+  ach('mastall', 'Herr der Lande', 'Meistere alle Gebiete.', 25, () => G.MAST_Z && G.MAST_Z.every(z => (G.acc.mast || {})[z.id]));
+  ach('fame20', 'Ruhmreich', 'Erreiche Ruhm-Stufe 20.', 15, () => G.fameLv && G.fameLv() >= 20);
+  ach('curio1', 'Sammlerglück', 'Finde dein erstes Sammelstück.', 5, () => curN() >= 1);
+  ach('curioset1', 'Erste Sammlung', 'Vervollständige eine Sammlung.', 10, () => setsN() >= 1);
+  ach('curioset6', 'Kuriositätenkabinett', 'Vervollständige sechs Sammlungen.', 20, () => setsN() >= 6);
+  ach('curiotief', 'Trophäenjäger', 'Vervollständige die Trophäen der Tiefe.', 20, () => !!(G.CURIO_SET_MAP && G.curioDone(G.CURIO_SET_MAP.tief)));
+  ach('curioall', 'Meistersammler', 'Finde alle Sammelstücke.', 30, () => G.CURIO_N && curN() >= G.CURIO_N);
   G.ACH_EXTRA = A;
   G.achList = () => {
     if (G._achFull) return G._achFull;
@@ -207,6 +222,7 @@
     { id: 'fight', i: '⚔️', n: 'Kampf', re: /^(kills|deaths|hero\d)/ },
     { id: 'dung', i: '🏰', n: 'Dungeons & Schlachtzüge', re: /^d_/ },
     { id: 'rare', i: '⭐', n: 'Seltene Gegner', re: /^(r_|rare)/ },
+    { id: 'saga', i: '📖', n: 'Sagen, Sammlung & Ruhm', re: /^(saga|curio|relic|mast|fame)/ },
     { id: 'own', i: '💰', n: 'Beute & Besitz', re: /./ }
   ];
   G.achCat = a => G.ACH_CATS.find(c => c.re.test(a.id));
@@ -224,13 +240,16 @@
     if (id === 'hero') return P(top(c => Math.max(0, ...Object.values(c.hmax || {}).map(v => v - 1))), num);
     if (id === 'set') return P(top(c => Math.max(0, ...Object.values(G.setCounts(c)))), num);
     if (id === 'rare') return P(Object.keys(G.acc.rares || {}).length, num);
+    if (id === 'saga') return P(Object.keys(G.acc.saga || {}).length, num);
+    if (a.id === 'sagaall') return P(Object.values(G.acc.sagaPath || {}).reduce((s, o) => s + Object.keys(o).length, 0), 12);
+    if (id === 'curioset') return P(G.CURIO_SETS.filter(G.curioDone).length, num);
+    if (a.id === 'curioall') return P(Object.keys(G.acc.curio || {}).length, G.CURIO_N);
+    if (a.id === 'curiotief') { const S = G.CURIO_SET_MAP.tief; return P(G.curioCount(S), S.items.length); }
     if (id === 'alts') return P(cs.filter(c => (c.maxLevel || c.level) >= 60).length, 3);
     if (id === 'exalted') return P(Math.max(0, ...Object.values(G.acc.rep || {})), 42000);
     return null;
   };
   G.achPoints = () => G.achList().reduce((s, a) => s + (G.acc.ach[a.id] ? a.p : 0), 0);
-  G.achFx = () => { if (!G.acc || !G.acc.ach) return {}; const b = Math.min(G.ACH_CAP, Math.floor(G.achPoints() / 10)); return b ? { xpPct: b, goldPct: b } : {}; };
-  G.ACH_CAP = 25;
   G.checkAch = () => {
     if (!G.acc) return;
     let got = false;
@@ -254,6 +273,8 @@
   G.bountyPool = ch => {
     const L = ch.level, out = [];
     G.ZONES.forEach(z => { if (z.rare && z.lv[1] >= L - 4 && z.lv[0] <= L + 2) out.push({ k: 'rare', id: z.id, n: z.rare, where: z.n, L: Math.min(L, z.lv[1]) + 1 }); });
+    // Auf Stufe 60 auch die seltenen Gegner der schweren Gebiete: so lässt sich jedes Gebiet noch meistern
+    if (L >= G.MAX_LEVEL) (G.HARD_ZONES || []).forEach(z => { if (z.rare) out.push({ k: 'rare', id: z.id, n: z.rare, where: z.n, L: L + 1 }); });
     G.DUNGEONS.concat(L >= G.MAX_LEVEL ? G.RAIDS : []).forEach(d => {
       if (!d.raid && !(d.lv[1] >= L - 4 && d.lv[0] <= L + 2)) return;
       d.bosses.forEach((b, i) => out.push({ k: 'boss', id: d.id + '|' + i, n: b, where: d.n, raid: !!d.raid, L: d.raid ? 60 : G.clamp(L, d.lv[0], d.lv[1]) }));
@@ -267,8 +288,8 @@
   G.bountyFill = ch => {
     ch.bounty = ch.bounty || { list: [], done: 0 };
     const B = ch.bounty;
-    // veraltete Steckbriefe (Ziel weit unter deiner Stufe) verfallen
-    B.list = B.list.filter(b => b && (b.k !== 'rare' || G.ZONE_MAP[b.id]) && !(b.L < ch.level - 8 && !b.raid));
+    // veraltete Steckbriefe (Ziel weit unter oder, nach einer Wiedergeburt, weit über deiner Stufe) verfallen
+    B.list = B.list.filter(b => b && (b.k !== 'rare' || G.ZONE_MAP[b.id]) && !(b.L < ch.level - 8 && !b.raid) && !(b.L > ch.level + 8) && !(b.raid && ch.level < G.MAX_LEVEL));
     if (B.list.length >= G.BOUNTY_N) return;
     const pool = G.bountyPool(ch).filter(p => p.id !== B.skip && !B.list.some(b => b.id === p.id));
     while (B.list.length < G.BOUNTY_N && pool.length) {
@@ -287,6 +308,7 @@
     const i = ch.bounty.list.findIndex(b => b.k === k && b.id === id); if (i < 0) return false;
     const b = ch.bounty.list[i], r = G.bountyReward(ch, b);
     ch.bounty.list.splice(i, 1); ch.bounty.done = (ch.bounty.done || 0) + 1;
+    if (k === 'rare' && G.mastBounty) G.mastBounty(id);
     G.acc.money += r.gold; G.stat && G.stat('gold', r.gold);
     G.gainXp(ch, r.xp, quiet);
     G.gainRep(G.repFor(ch), r.rep);
@@ -558,8 +580,8 @@
     const money = Math.round(G.mobMoney(60) * (4 + f * 0.6));
     G.acc.money += money; G.stat('gold', money);
     G.gainXp(ch, G.mobXp(60, 60) * (8 + f), !!sum);
-    if (f % 5 === 0) { if (sum) G.addMat('gem_' + G.pick(['str', 'agi', 'sta', 'int', 'ap', 'sp']) + '3', 1); else G.dropGem(ch, 60); }
-    if (!sum) G.log(`🗼 Neuer Rekord: Etage ${f}! +${G.money(money)}${f % 5 === 0 ? ' + Edelstein' : ''}`, 'lvl', 'imp');
+    G.acc.towerBest = Math.max(G.acc.towerBest || 0, f);
+    if (!sum) G.log(`🗼 Neuer Rekord: Etage ${f}! +${G.money(money)}${f % 10 === 0 && f <= 100 ? ` und +${G.FAME.tower} Ruhm` : ''}`, 'lvl', 'imp');
   };
   G.towerWin = ch => {
     const t = G.tower(ch), f = t.f;

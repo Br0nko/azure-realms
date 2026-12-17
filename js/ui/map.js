@@ -22,6 +22,9 @@ function viewMap(ch) {
       const mt = `<span title="Stufe der Rohstoffe, die du hier sammelst">⛏️ Rohstoffe ${R[Math.min(t.main, t.alt || 9) - 1]}${t.alt ? '–' + R[Math.max(t.main, t.alt) - 1] : ''}</span>${sp ? ` · <span class="gold" title="Hier findest du doppelt so viel davon">${G.MSPEC_N[sp]} ×2</span>` : ''}`;
       const cz = G.curiosAt(d.base || d.id), ck = cz.filter(c => G.curioHas(c.id)).length;
       lines.push(`<span class="small muted">${mt}${cz.length ? ` · <span class="${ck >= cz.length ? 'good' : ''}" title="Sammelstücke aus Truhen dieses Gebiets">🏺 ${ck}/${cz.length}</span>` : ''}</span>`);
+      // Gebietsmeisterschaft: vier Ziele, gilt auch im schweren Gebiet
+      const mz = G.MAST_Z.find(z => z.id === (d.base || d.id));
+      if (mz) { const mp = G.mastParts(mz), miss = mp.filter(x => !x.ok); lines.push(G.mastDone(mz.id) ? `<span class="small good">🗺️ Gemeistert: ${G.mastDesc()}</span>` : `<span class="small muted">🗺️ Meisterschaft ${mp.length - miss.length}/${mp.length} · fehlt: ${miss.map(x => `${x.i} ${x.s}`).join(', ')}</span>`); }
       if (d.rare) lines.push(`<span class="small ${wanted ? 'gold' : 'muted'}">${wanted ? `🎯 Gesucht: ${G.esc(d.rare)}` : `⭐ Selten: ${G.esc(d.rare)}`}</span>`);
     } else {
       // Bosse: im laufenden Durchgang mit ✓ für die besiegten, gesuchte mit 🎯
@@ -86,7 +89,7 @@ function viewMap(ch) {
     }).join('')}</div><div class="small muted" style="margin-top:6px">Antippen reist sofort dorthin. Die Zahl zeigt erledigte Quests.</div></div>` : '';
     // Höhere und niedrigere Gebiete stehen in einem eigenen Fenster, nichts klappt in der Seite auf
     const otherZ = other.length && ['Andere Gebiete', `<div class="panel">${h3('Andere Gebiete', `${other.length} weitere`)}${high.length ? `<div class="kvh">Höher</div>${high.map(z => row('zone', z)).join('')}` : ''}${low.length ? `<div class="kvh">Niedriger</div>${low.map(z => row('zone', z)).join('')}` : ''}</div>`, [high.length && `${high.length} höher`, low.length && `${low.length} niedriger`].filter(Boolean).join(' · ')];
-    return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen · ${3 - ((ch.bounty.done || 0) % 3)} bis Bonus`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${swZone()}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], bountyHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Stufen, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
+    return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen · ${3 - ((ch.bounty.done || 0) % 3)} bis Bonus`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${swZone()}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], ['Meisterschaft', `Ein Gebiet ist gemeistert, wenn alle Helden zusammen seine Quests erledigt, den seltenen Gegner besiegt, ein Kopfgeld auf ihn erfüllt und alle Sammelstücke von dort gefunden haben. Dann gilt dort für immer: ${G.mastDesc()}, auch im schweren Gebiet. Jedes gemeisterte Gebiet gibt +${G.FAME.mast} Ruhm.`], bountyHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Stufen, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
   }
   // Stollen, Turm und Schlachtzüge öffnen sich über die Felder oben
   const raidP = L >= G.MAX_LEVEL - 10 && ['Schlachtzüge', `<div class="panel">${h3('🐉 Schlachtzüge', L < G.MAX_LEVEL ? `ab Stufe ${G.MAX_LEVEL - 2}` : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`)}${G.RAIDS.map(d => row('raid', d)).join('')}</div>`, ch.loc.type === 'raid' ? '📍 du bist hier' : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`];
@@ -104,7 +107,7 @@ function viewMap(ch) {
     ])}`;
 }
 // Turm: Herausforderung neben dem Hauptweg, zu finden bei den Stollen (ab Stufe 60)
-const towerHelp = () => ['Turm',  `Jede Etage ein einzelner Gegner, stärker als der vorige, jede 5. mit Flächenschaden, jede 10. mit zweiter Phase. Neue Rekorde bringen Gold und Paragon-Erfahrung. Du beginnst bei der Hälfte deines Rekords.`];
+const towerHelp = () => ['Turm',  `Jede Etage ein einzelner Gegner, stärker als der vorige, jede 5. mit Flächenschaden, jede 10. mit zweiter Phase. Neue Rekorde bringen Gold und Paragon-Erfahrung, jede 10. Etage bis 100 dazu Ruhm. Du beginnst bei der Hälfte deines Rekords.`];
 function towerPanel(ch) {
   const t = G.tower(ch), here = ch.loc.type === 'tower', f = here ? t.f : G.towerStart(ch), fl = G.towerFloor(f), ok = ch.level >= G.MAX_LEVEL;
   return `<div class="panel">${h3('🗼 Turm der Prüfungen', `Rekord: Etage ${t.best}`)}
@@ -112,6 +115,7 @@ function towerPanel(ch) {
     <div class="srow"><span>Gegner</span><b>${G.esc(fl.n)}</b></div>
     <div class="srow"><span>Gesundheit</span><b>${G.fmt(G.mobHp(60) * fl.hp * G.prMult(ch))}</b></div>
     <div class="srow"><span>Wutanfall</span><b>nach ${G.TOWER.enrage} Sek.</b></div>
-    <div class="srow"><span>Belohnung für Etage ${t.best + 1}</span><span style="text-align:right">${G.money(Math.round(G.mobMoney(60) * (4 + (t.best + 1) * 0.6)))} · Paragon-EP${(t.best + 1) % 5 === 0 ? ' · Edelstein' : ''}</span></div>
+    <div class="small gold">Rolle: Ruhm. Je 10 Etagen Rekord +${G.FAME.tower} Ruhm, bis Etage 100.</div>
+    <div class="srow"><span>Belohnung für Etage ${t.best + 1}</span><span style="text-align:right">${G.money(Math.round(G.mobMoney(60) * (4 + (t.best + 1) * 0.6)))} · Paragon-EP${(t.best + 1) % 10 === 0 && t.best < 100 ? ` · +${G.FAME.tower} Ruhm` : ''}</span></div>
     ${here ? '<div class="small good" style="margin-top:8px">✓ Du bist im Turm.</div>' : `<button class="pri wide" data-act="towerGo" ${ok ? '' : 'disabled'}>Turm betreten${ok ? '' : ` (ab Stufe ${G.MAX_LEVEL})`}</button>`}</div>`;
 }

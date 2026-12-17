@@ -46,6 +46,7 @@ function delveSecs(ch) {
   const D = G.delve(ch), r = G.delveRun(ch), ok = ch.level >= G.DELVE.lvl, d = r ? r.d : G.clamp(D.d || 1, 1, D.best + 1), st = Math.round((G.delveMult(d, 0) - 1) * 100);
   const tw = ch.level >= G.MAX_LEVEL && ['Turm', towerPanel(ch), `Rekord: Etage ${G.tower(ch).best}`], L = ['Stollen', `<div class="panel">${h3('⛏️ Tiefe Stollen', !ok ? `ab Stufe ${G.DELVE.lvl}` : D.best ? `geschafft: Tiefe ${D.best}` : 'noch nicht geschafft')}
     <div class="small muted">Sieben zufällige Räume, im letzten wartet der Herr der Tiefe. Nach jedem Raum wählst du einen von drei Segen.</div>
+    <div class="small gold">Rolle: Rohstoffe und Edelsteine. Jeder geschaffte Lauf bringt einen Edelstein, eine neue Tiefe zwei.</div>
     <div class="srow"><span>Tiefe</span>${r ? `<b>${d}</b>` : `<span class="hero"><button class="sm" data-act="delveDepth" data-v="-1" ${d <= 1 ? 'disabled' : ''} aria-label="Weniger tief">−</button><b class="${d > 1 ? 'gold' : ''}">${d}</b><button class="sm" data-act="delveDepth" data-v="1" ${d > D.best ? 'disabled' : ''} aria-label="Tiefer">+</button></span>`}</div>
     <div class="srow"><span>Gegner</span><b>${st ? `+${st} % Stärke` : 'normal'}</b></div>
     <div class="srow"><span>Beute</span><b>${d > 1 ? `+${Math.round(1.5 * (d - 1))} Gegenstandsstufen, +${10 * (d - 1)} % Gold` : 'normal'}</b></div>
@@ -66,13 +67,13 @@ function trialPick() {
   if (T[UI.trial]) UI.trial = '';
   const c = G.TRIALS[UI.trial];
   return `<div class="kvh">Prüfung (freiwillig)</div><select class="wide" data-act-change="trialSel" aria-label="Prüfung wählen"><option value="">Ohne Prüfung</option>${open.map(id => `<option value="${id}" ${UI.trial === id ? 'selected' : ''}>${trialName(id)}</option>`).join('')}</select>
-    <div class="small trialtx">${c ? `${c.d}<br><span class="gold">Auf Stufe 60: ${G.fxDesc(c.fx)} für alle Charaktere, dauerhaft.</span>` : '<span class="muted">Mit einer Erschwernis bis Stufe 60 spielen und dafür einen dauerhaften Bonus für alle Charaktere bekommen. Abbrechen geht jederzeit.</span>'}</div>`;
+    <div class="small trialtx">${c ? `${c.d}<br><span class="gold">Auf Stufe 60: +${G.FAME.trial} Ruhm für alle Helden.</span>` : `<span class="muted">Mit einer Erschwernis bis Stufe 60 spielen und dafür +${G.FAME.trial} Ruhm bekommen. Abbrechen geht jederzeit.</span>`}</div>`;
 }
 // Übersicht unter Ruhm → Wiedergeburt
 function trialPanel(ch) {
   const T = G.acc.trials || {}, ids = Object.keys(G.TRIALS), n = ids.filter(id => T[id]).length, cur = ch.trial;
-  return `<div class="panel">${h3('Prüfungen', `${n}/${ids.length} · für alle Charaktere`)}
-    ${ids.map(id => { const t = G.TRIALS[id], on = cur && cur.id === id; return line(t.i, `<b>${t.n}</b><br><span class="small muted">${t.d}</span><br><span class="small gold">${T[id] ? '' : '🎁 '}${G.fxDesc(t.fx)}</span>${on ? `<div class="small gold">Läuft: Stufe ${ch.level}/${G.MAX_LEVEL}${id === 'life' ? ` · ${cur.deaths || 0} von ${G.TRIAL_DEATHS} Niederlagen` : ''}</div>` : ''}`, T[id] ? '<span class="good">✓ aktiv</span>' : on ? '<button class="sm danger" data-act="trialStop">Abbrechen</button>' : '', T[id] ? 'own' : ''); }).join('')}
+  return `<div class="panel">${h3('Prüfungen', `${n}/${ids.length} · für alle Helden`)}
+    ${ids.map(id => { const t = G.TRIALS[id], on = cur && cur.id === id; return line(t.i, `<b>${t.n}</b><br><span class="small muted">${t.d}</span><br><span class="small gold">${T[id] ? '' : '🎁 '}🌟 +${G.FAME.trial} Ruhm</span>${on ? `<div class="small gold">Läuft: Stufe ${ch.level}/${G.MAX_LEVEL}${id === 'life' ? ` · ${cur.deaths || 0} von ${G.TRIAL_DEATHS} Niederlagen` : ''}</div>` : ''}`, T[id] ? '<span class="good">✓ aktiv</span>' : on ? '<button class="sm danger" data-act="trialStop">Abbrechen</button>' : '', T[id] ? 'own' : ''); }).join('')}
     <div class="small muted" style="margin-top:6px">Du wählst eine Prüfung bei der Wiedergeburt.</div></div>`;
 }
 
@@ -80,7 +81,7 @@ Object.assign(ACT, {
   encOpen: () => {
     const e = G.C && G.C.enc; if (!e) return UI.toast('Die Begegnung ist vorbei.');
     UI.modal(`${mHead(e.i, e.n, 'Begegnung am Wegesrand')}<div class="small enctx">${e.x}</div>
-      ${choices(e.o.map((o, i) => ['', o.t, `${o.d}${o.cost ? `${o.d ? ' · ' : ''}kostet ${G.money(o.cost)}` : ''}`, 'encGo', i, o.cost && G.acc.money < o.cost]))}
+      ${choices(e.o.map((o, i) => { const w = o.need, hv = w ? G.encHave(w) : 0; return ['', o.t, `${o.d}${o.cost ? `${o.d ? ' · ' : ''}kostet ${G.money(o.cost)}` : ''}${w ? ` · ${w.n} ${G.MSPEC_N[w.p]} ab ${['I', 'II', 'III', 'IV', 'V'][w.t - 1]} (du hast ${G.fmt(hv)})` : ''}`, 'encGo', i, (o.cost && G.acc.money < o.cost) || (w && hv < w.n)]; }))}
       <div class="btns"><button data-act="close">Später</button></div>`);
     e.open = 1;
   },

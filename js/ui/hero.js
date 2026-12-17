@@ -61,6 +61,7 @@ function viewGear(ch) {
       ['Waffen', `<div class="panel">${h3('Waffen und Schmuck', `${filled}/${total} Plätze belegt`)}${rowsEq(['main', 'off', 'ranged', 'neck', 'ring1', 'ring2', 'trinket1', 'trinket2'])}</div>`],
       ['Rüstung', `<div class="panel">${h3('Rüstung')}${rowsEq(['head', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'])}</div>`],
       setTxt && ['Sets', `<div class="panel">${h3('Sets')}${setTxt}</div>`, `${Object.values(sets).reduce((a, b) => a + b, 0)} Teile`],
+      G.relicList().length && ['Relikte', relicPanel(ch), `${G.relicsOn(ch).length} von ${G.relicSlots()} getragen`],
       style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze']),
       ['Gespeichert', `<div class="panel">${h3('Gespeicherte Ausrüstung', `${(ch.gsets || []).filter(Boolean).length} belegt`)}${gsets}</div>`, `${(ch.gsets || []).filter(Boolean).length} von 2 belegt`]
     ])}${help([
@@ -217,7 +218,7 @@ function statsPanel(ch, S, cls, race, red) {
   const regen = mana ? `${G.dec(S.regen * 5, 0)} Mana / 5 Sek.` : '';
   const def = [
     row('Gesundheit', G.fmt(S.hp), `Ausdauer liefert ${G.fmt(Math.min(S.prim.sta, 20) + Math.max(0, S.prim.sta - 20) * 10)}${md('hpPct') ? ` · Bonus +${G.dec(md('hpPct'), 0)} %` : ''}.`, star('sta')),
-    mana ? row('Mana', G.fmt(S.mana), `Regeneration: ${regen}${md('costPct') ? ` · Fähigkeiten kosten ${G.dec(md('costPct'), 0)} % weniger` : ''}.`) : '',
+    mana ? row('Mana', G.fmt(S.mana), `Regeneration: ${regen}${md('costPct') ? ` · Fähigkeiten kosten ${G.dec(md('costPct'), 0)} % weniger.` : ''}`) : '',
     row('Rüstung', G.fmt(S.armor), `Senkt körperlichen Schaden gleichstufiger Gegner um <b>${red} %</b>. Zauberschaden wird nicht verringert.<div class="mbar"><div style="width:${Math.min(100, parseFloat(String(red).replace(',', '.')) / 75 * 100)}%"></div></div>`),
     row('Ausweichen', P(S.dodge, 2), `Chance, einem Nahkampfangriff ganz zu entgehen. Grundwert 3 % · Beweglichkeit +${G.dec(S.prim.agi / 20, 2)} %.`),
     md('dmgTakenPct') ? row('Erlittener Schaden', (md('dmgTakenPct') < 0 ? '−' : '+') + P(Math.abs(md('dmgTakenPct')), 0), 'Verringert jeden erlittenen Schaden.') : '',

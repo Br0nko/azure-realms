@@ -152,6 +152,7 @@ details.hint>.small{padding:2px 0 4px}
 /* Charakterkarten mit Expedition */
 /* Nächstes Ziel & Schadensaufschlüsselung & Item-Vergleich */
 .goal{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border:1px solid rgba(212,175,55,.35);border-radius:6px;background:rgba(212,175,55,.06);font-size:12px;cursor:pointer}
+.subtabs.many:has(button:nth-child(5)) button{flex:1 1 auto;padding:4px 2px}
 .subtabs.many:has(button:nth-child(6)) button{flex:1 1 auto;padding:4px 1px}
 .goal.now{border-color:var(--gold);background:rgba(212,175,55,.2);font-size:13px}
 .choices{display:grid;gap:7px;margin-top:10px}
@@ -785,6 +786,9 @@ body:has(.ccbar) #toast{bottom:165px}
 .sgtask .fill{margin:-2px 0 4px 40px}
 .sgmat{margin-left:40px}
 .curow{cursor:pointer}
+.swaprow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.swaprow label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.swaprow select{width:100%}
 .pinfo{display:flex;align-items:baseline;gap:10px;margin-top:3px}.pinfo>span{flex:1;min-width:0}.pinfo .linkbtn{flex:none}
 .tt .iperks{margin-top:6px}
 .keystats.icsum{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 0}

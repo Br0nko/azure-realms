@@ -66,6 +66,17 @@ window.G = window.G || {};
     if (!G.acc) return;
     G.acc.lastSaved = Date.now();
     try { localStorage.setItem(G.SAVE_KEY, JSON.stringify(G.acc)); } catch (e) { console.warn('Speichern fehlgeschlagen', e); }
+    G.backupTick();
+  };
+  // Automatische Sicherung: höchstens alle 20 Std. eine Kopie, die zwei jüngsten bleiben
+  G.BAK_EVERY = 20 * 3600e3;
+  G.backups = () => { try { const b = JSON.parse(localStorage.getItem(G.SAVE_KEY + '_sicherung') || '[]'); return Array.isArray(b) ? b : []; } catch (e) { return []; } };
+  G.backupTick = force => {
+    if (!G.acc || !G.acc.chars.length) return;
+    const b = G.backups(); if (!force && b[0] && Date.now() - b[0].t < G.BAK_EVERY) return;
+    const n = { t: Date.now(), s: JSON.stringify(G.acc), c: G.acc.chars.map(c => `${c.name} ${c.level}`).join(', ') };
+    try { localStorage.setItem(G.SAVE_KEY + '_sicherung', JSON.stringify([n, b[0]].filter(Boolean))); }
+    catch (e) { try { localStorage.setItem(G.SAVE_KEY + '_sicherung', JSON.stringify([n])); } catch (e2) { /* kein Platz */ } }
   };
   G.load = () => {
     try {
@@ -184,6 +195,30 @@ window.G = window.G || {};
       a.talV = G.TAL_VERSION;
     }
     a.chars.forEach(ch => { if (ch.specs !== undefined && !Array.isArray(ch.specs)) delete ch.specs; G.specFromBuilds(ch); G.specs(ch); if (!(ch.specI >= 0 && ch.specI < G.SPEC_N)) ch.specI = 0; });
+    // Vor v96 vollendete Sagen: gegangenen Weg am vorhandenen Saga-Teil erkennen
+    if (a.saga && !a.sagaPath && G.SAGA_MAP) {
+      a.sagaPath = {};
+      const all = [...a.bank, ...a.chars.flatMap(ch => [...ch.inv, ...Object.values(ch.eq)])];
+      all.forEach(it => { const S = it && it.uniq && G.SAGA_MAP[it.uniq]; if (S) ['a', 'b'].forEach(p => { if (S.rw[p].n === it.n) (a.sagaPath[S.id] = a.sagaPath[S.id] || {})[p] = 1; }); });
+    }
+    // v97: Saga-Teile werden zu Relikten. Gegangene Wege sichern, getragene Teile als Relikt anlegen, alte Wirkung entfernen
+    if (a.saga && G.SAGA_MAP) {
+      a.sagaPath = a.sagaPath || {};
+      // Zuerst die Wege aus vorhandenen Saga-Teilen, getragene Teile werden zum getragenen Relikt
+      const strip = (it, ch) => {
+        const S = it && it.uniq && G.SAGA_MAP[it.uniq]; if (!S) return;
+        const p = ['a', 'b'].find(p => S.rw[p].n === it.n);
+        if (p) (a.sagaPath[S.id] = a.sagaPath[S.id] || {})[p] = 1;
+        if (ch && p) { ch.relics = ch.relics || []; if (!ch.relics.some(r => r.split(':')[0] === S.id)) ch.relics.push(S.id + ':' + p); }
+        delete it.fx; delete it.uniq;
+      };
+      a.bank.forEach(it => strip(it));
+      a.chars.forEach(ch => { Object.values(ch.eq).forEach(it => strip(it, ch)); ch.inv.forEach(it => strip(it)); });
+      // Vollendete Sagen ohne erkennbaren Weg zählen als Weg A
+      for (const id in a.saga) if (G.SAGA_MAP[id] && !Object.keys(a.sagaPath[id] || {}).length) a.sagaPath[id] = { a: 1 };
+      if (!a.sagaLast) { a.sagaLast = {}; for (const id in a.sagaPath) { const k = Object.keys(a.sagaPath[id]); if (k.length) a.sagaLast[id] = k[k.length - 1]; } }
+    }
+    if (G.MAST_Z && !a.zq) { a.zq = {}; a.chars.forEach(ch => G.MAST_Z.forEach(z => { if (((ch.q[z.id] || {}).i || 0) >= G.zoneQuests(z).length) a.zq[z.id] = 1; })); }
     a.version = G.VERSION;
     return a;
   };

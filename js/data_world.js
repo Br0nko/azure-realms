@@ -117,7 +117,7 @@
     return { steps: P, at, next: o ? o.d : null };
   };
 
-  // ---------- Schatztruhen (für alle Charaktere) ----------
+  // ---------- Schatztruhen (für alle Helden) ----------
   G.CHESTS = {
     wood: { n: 'Holztruhe', i: '📦', q: 1, w: 50, gold: 16, mats: 6, gem: 0.1, item: 0.6, blue: 0.15, curio: 0.2 },
     silver: { n: 'Silbertruhe', i: '🧰', q: 2, w: 35, gold: 40, mats: 10, gem: 0.5, item: 1, blue: 0.6, curio: 0.45 },
@@ -136,15 +136,15 @@
   };
   const rollChest = () => G.pickW({ wood: G.CHESTS.wood.w, silver: G.CHESTS.silver.w, gold: G.CHESTS.gold.w });
   // Fundchance nach jedem Kampf unterwegs
-  G.findChest = (ch, L) => { if (G.chance(G.CHEST_P * (1 + mod('dropPct')))) G.addChest(rollChest(), L); };
+  G.findChest = (ch, L) => { if (G.chance(G.CHEST_P * (1 + mod('dropPct')) * (1 + mod('chestPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.chest / 100 : 1))) G.addChest(rollChest(), L); };
   // Öffnet Truhen einer Art (oder alle). Gibt den Inhalt zurück
   G.openChests = (ch, t, all) => {
     const out = { n: 0, gold: 0, mats: {}, items: [], curios: [], from: {}, full: false };
     for (let i = 0; i < G.acc.chests.length;) {
       const c = G.acc.chests[i], d = G.CHESTS[c.t];
-      if (t && c.t !== t) { i++; continue; }
+      if (t && (t.startsWith('z:') ? c.z !== t.slice(2) : c.t !== t)) { i++; continue; }
       if (ch.inv.length >= G.capacity(ch)) { out.full = true; break; }
-      G.acc.chests.splice(i, 1); out.n++;
+      G.acc.chests.splice(i, 1); out.n++; out.t = c.t;
       if (!c.z) c.z = G.zoneForLevel(ch, c.L);
       out.from[c.z] = (out.from[c.z] || 0) + 1;
       const gold = Math.round(G.mobMoney(c.L) * d.gold * G.rnd(0.8, 1.25) * (1 + mod('goldPct')));
@@ -240,18 +240,49 @@
 
   // ---------- Klassen-Vermächtnis ----------
   G.LEGACY = {
-    warrior: { n: 'Standfestigkeit', fx: { hpPct: 2 } }, paladin: { n: 'Gesegneter Stahl', fx: { armorPct: 3 } }, hunter: { n: 'Spürsinn', fx: { dropPct: 3 } },
-    rogue: { n: 'Flinke Finger', fx: { goldPct: 4 } }, priest: { n: 'Innere Ruhe', fx: { regenPct: 6, restPct: 5 } }, shaman: { n: 'Segen der Ahnen', fx: { allPct: 1 } },
-    mage: { n: 'Gelehrsamkeit', fx: { xpPct: 3 } }, warlock: { n: 'Dunkles Wissen', fx: { dmgPct: 1 } }, druid: { n: 'Pfade der Wildnis', fx: { travelPct: 4, gatherPct: 5 } }
+    warrior: { n: 'Standfestigkeit' }, paladin: { n: 'Gesegneter Stahl' }, hunter: { n: 'Spürsinn' },
+    rogue: { n: 'Flinke Finger' }, priest: { n: 'Innere Ruhe' }, shaman: { n: 'Segen der Ahnen' },
+    mage: { n: 'Gelehrsamkeit' }, warlock: { n: 'Dunkles Wissen' }, druid: { n: 'Pfade der Wildnis' }
   };
-  G.legacyFx = () => { const fx = {}; for (const c in (G.acc && G.acc.legacy) || {}) if (G.LEGACY[c]) for (const k in G.LEGACY[c].fx) fx[k] = (fx[k] || 0) + G.LEGACY[c].fx[k]; return fx; };
+  // Dauerhafte Boni für alle Helden, nach Quelle
+  G.permSources = () => {
+    const pt = {}; for (const id in G.acc.ptree) { const p = G.PTREE_MAP[id]; if (p) for (const k in p.fx) pt[k] = (pt[k] || 0) + p.fx[k] * G.acc.ptree[id]; }
+    return [['✦', 'Ahnenbaum', pt, 'fame|prestige'], ['🌟', `Ruhm-Stufe ${G.fameLv()}`, G.fameFx(), 'fame|glory'], ['🤝', 'Ruf', G.repFx ? G.repFx() : {}, 'fame|rep'],
+      ['🔮', 'Getragene Relikte', G.relicAllFx(G.char()), 'map|saga']];
+  };
+  // Ziele auf Stufe 60: was es zu tun gibt und was sich gerade am meisten lohnt
+  G.endGoals = ch => {
+    const P = G.endPath(ch), cnt = s => `${s.list.filter(x => x.ok).length}/${s.list.length}`, AS = G.acc.saga || {}, A = G.sagaSt(ch);
+    const sagaOpen = G.SAGAS.filter(S => !AS[S.id]).length, sagaLife = G.SAGAS.filter(S => !A.done[S.id]).length, pathOpen = 12 - Object.values(G.acc.sagaPath || {}).reduce((s, o) => s + Object.keys(o).length, 0);
+    const epiOpen = G.SAGAS.filter(G.sagaEpiOpen).length;
+    const have = Object.keys(G.curios()).length, setsOpen = G.CURIO_SETS.filter(S => !G.curioDone(S));
+    const zMiss = G.CURIO_SETS.filter(S => S.z && !G.curioDone(S)).sort((a, b) => G.curioCount(b) - G.curioCount(a))[0];
+    const mastN = G.MAST_Z.filter(z => G.mastDone(z.id)).length;
+    const hx = Math.max(0, ...Object.values(ch.hmax || {})), T = G.tower(ch), D = G.delve(ch);
+    // Jeder Modus hat seine Rolle (r): wofür er sich lohnt
+    const g = [
+      { id: 'path', i: '🏰', n: 'Dungeons auf Stufe 60', r: 'Erste Ausrüstung für den Schlachtzug', s: P.steps[0].ok ? '✓ alle geschafft' : `${cnt(P.steps[0])} geschafft`, ok: P.steps[0].ok, go: 'map|dungeon' },
+      { id: 'raid', i: '🐉', n: 'Schlachtzüge', r: 'Set-Teile und die beste Ausrüstung', s: P.steps[1].ok ? '✓ beide bezwungen' : `${cnt(P.steps[1])} bezwungen`, ok: P.steps[1].ok, go: 'map|raid' },
+      { id: 'saga', i: '📖', n: 'Heldensagen', r: 'Relikte und Ruhm', s: sagaOpen ? `${sagaOpen} noch nie vollendet` : pathOpen > 0 ? `${pathOpen} Relikte noch offen` : epiOpen ? `${epiOpen} Epiloge offen` : '✓ alles erreicht', ok: !sagaOpen && !pathOpen && !epiOpen, go: 'map|saga', x: sagaLife ? `${sagaLife} in diesem Leben offen` : '' },
+      { id: 'curio', i: '🏺', n: 'Sammlung', r: 'Ruhm', s: `${have}/${G.CURIO_N} Stücke, ${G.CURIO_SETS.length - setsOpen.length}/${G.CURIO_SETS.length} Sammlungen`, ok: !setsOpen.length, go: 'fame|curio', x: zMiss ? `Am nächsten dran: ${G.chestPlace(zMiss.z)} (${G.curioCount(zMiss)}/${zMiss.items.length})` : '' },
+      { id: 'mast', i: '🗺️', n: 'Gebietsmeisterschaft', r: 'Ruhm und Vorteile im Gebiet', s: `${mastN}/${G.MAST_Z.length} Gebiete gemeistert`, ok: mastN >= G.MAST_Z.length, go: 'map|zone' },
+      { id: 'hero', i: '🔥', n: 'Heroische Stufen', r: 'Bessere Ausrüstung', s: hx ? `bis +${hx} frei` : 'nach dem ersten Abschluss', ok: false, go: 'map|dungeon' },
+      { id: 'delve', i: '⛏️', n: 'Tiefe Stollen', r: 'Rohstoffe und Edelsteine', s: D.best ? `Rekord Tiefe ${D.best}` : 'noch nicht betreten', ok: false, go: 'map|delve' },
+      { id: 'tower', i: '🗼', n: 'Turm', r: `Ruhm: +${G.FAME.tower} je 10 Etagen`, s: T.best ? `Rekord Etage ${T.best}` : 'noch nicht betreten', ok: false, go: 'map|tower' },
+      { id: 'reb', i: '✦', n: 'Wiedergeburt', r: 'Prestigepunkte für den Ahnenbaum', s: `jetzt +${G.prestigePoints(ch)} ✦`, ok: false, go: 'fame|prestige' }
+    ];
+    // Empfehlung: zuerst der Weg auf 60, dann Sagen und Epiloge, dann die Sammlung, sonst die Wiedergeburt
+    const rec = !P.steps[0].ok ? 'path' : !P.steps[1].ok ? 'raid' : (sagaOpen && sagaLife) || epiOpen ? 'saga' : setsOpen.length && have < G.CURIO_N * 0.5 ? 'curio' : 'reb';
+    g.forEach(x => { x.rec = x.id === rec; });
+    return { list: g, rec: g.find(x => x.rec) };
+  };
   G.legacyCheck = () => {
     let got = false;
     G.acc.chars.forEach(c => {
       if ((c.maxLevel || c.level) < G.MAX_LEVEL || G.acc.legacy[c.cls]) return;
       G.acc.legacy[c.cls] = Date.now(); got = true;
       const l = G.LEGACY[c.cls];
-      G.log(`🏛️ Vermächtnis „${l.n}“ (${G.CLASSES[c.cls].n}): ${G.fxDesc(l.fx)} für alle Charaktere.`, 'lvl', 'imp'); G.toast(`🏛️ Vermächtnis: ${l.n}`);
+      G.log(`🏛️ Vermächtnis „${l.n}“ (${G.CLASSES[c.cls].n}): +${G.FAME.legacy} Ruhm.`, 'lvl', 'imp'); G.toast(`🏛️ Vermächtnis: ${l.n}`);
     });
     if (got) { G.recalc(); G.dirty(); }
   };

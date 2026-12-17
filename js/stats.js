@@ -47,7 +47,6 @@
     for (const id in G.acc.ptree) { const p = G.PTREE_MAP[id]; if (p) add(p.fx, G.acc.ptree[id]); }
     if (ch.para && G.PARA) for (const k in ch.para.pts) { const p = G.PARA[k]; if (p) add(p.fx, ch.para.pts[k]); }
     if (ch.para && ch.para.ms && G.MILE) for (const n in ch.para.ms) { const o = G.mileSet(+n)[ch.para.ms[n]]; if (o) add(o.fx, 1); }
-    if (G.legacyFx) add(G.legacyFx(), 1);
     if (G.wskFx) add(G.wskFx(ch), 1);
     if (G.advFx) add(G.advFx(ch), 1);
     for (const s of G.SLOTS) {
@@ -68,9 +67,9 @@
     for (const sid in sets) { const st = G.SET_MAP[sid]; if (!st || (G.setOn && !G.setOn(ch, st))) continue; st.bonus.forEach(b => { if (sets[sid] >= b.n) add(b.fx, 1); }); }
     // Ruf- und Erfolgsboni (accountweit)
     if (G.repFx) add(G.repFx(), 1);
-    if (G.achFx) add(G.achFx(), 1);
-    if (G.sagaFx) add(G.sagaFx(), 1);
-    if (G.curioFx) add(G.curioFx(), 1);
+    // Ruhm-Stufe und getragene Relikte
+    if (G.fameFx) add(G.fameFx(), 1);
+    if (G.relicAllFx) add(G.relicAllFx(ch), 1);
     const cons = G.consumableStats(ch, mod);
     for (const k in cons) flat[k] = (flat[k] || 0) + cons[k];
     if (buffs) for (const id in buffs) if (buffs[id].mods) add(buffs[id].mods, 1);

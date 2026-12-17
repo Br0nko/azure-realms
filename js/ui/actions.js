@@ -11,7 +11,7 @@ const TUT = [
 const INTRO = {
   map: ['🗺️ Karte', 'Wähle, wohin dein Held zieht: Gebiete voller Quests, Dungeons und später Schlachtzüge. Der erste Sieg in einem Dungeon lohnt sich am meisten. Ab Stufe 15 locken die Tiefen Stollen.'],
   profs: ['⚒️ Berufe', 'Zwei Hauptberufe kann dein Held erlernen. Sammler finden Rohstoffe im Kampf, Handwerker machen daraus Ausrüstung und Tränke. Ein guter Anfang: ein Sammelberuf und das passende Handwerk.'],
-  fame: ['🏆 Ruhm', 'Erfolge und Ruf stärken all deine Helden für immer. Auf Stufe 60 warten Wiedergeburt, Prüfungen und das Vermächtnis deiner Klasse.'],
+  fame: ['🏆 Ruhm', 'Erfolge, Sammlung und Sagen geben Ruhm, Ruf stärkt dich bei einer Fraktion. Beides gilt für alle Helden, für immer. Auf Stufe 60 warten Wiedergeburt, Prüfungen und das Vermächtnis deiner Klasse.'],
   hero: ['🌳 Talente', 'Ab jetzt bringt jede Stufe einen Talentpunkt (Held → Talente). Mit + und − planst du in Ruhe, erst „Übernehmen“ macht es gültig. Jeder Baum zeigt dir einen empfohlenen Weg.']
 };
 // Nur in der vollständigen Einführung aus den Einstellungen
@@ -21,12 +21,12 @@ const TUT_MORE = [
   ['🔀 Spezialisierungen', 'Vier Plätze mit eigenen Talenten und Fähigkeiten. Wechseln kostet nichts: Tippe im Kampf deinen Helden an.'],
   ['💤 Erholung', 'Ohne dich ruht dein Held und sammelt Erholung. Kehrst du zurück, läuft das Spiel doppelt so schnell, bis sie verbraucht ist.'],
   ['⛏️ Tiefe Stollen', 'Sieben zufällige Räume, Beute in einem Beutel. Gehst du rechtzeitig, behältst du alles. Fällst du, bleibt die Hälfte zurück.'],
-  ['🏵️ Prüfungen', 'Auf Stufe 60 kann dein Held neu beginnen. Eine Prüfung macht den Weg schwerer, belohnt aber alle Helden für immer.']
+  ['🏵️ Prüfungen', 'Auf Stufe 60 kann dein Held neu beginnen. Eine Prüfung macht den Weg schwerer, bringt aber Ruhm für alle Helden.']
 ];
 const introHead = (t, s) => mHead(t.slice(0, t.indexOf(' ')), t.slice(t.indexOf(' ') + 1), s);
 // Hinweise zur rechten Zeit: [Zeile im Kampffenster, wann, Text]
 const HINTS = {
-  snd: ['Neu: Klänge für Kampf und Beute', () => !G.acc.settings.sound],
+  snd: ['Klänge für Kampf und Beute', () => !G.acc.settings.sound],
   taps: ['So setzt du Fähigkeiten ein', ch => ch.level >= 2, () => TUT[1]],
   gear: ['So funktioniert deine Beute', ch => ch.level >= 4, () => TUT[2]],
   guard: ['So wehrst du den Gebietsboss ab', ch => { const q = G.curQuest(ch); return q && q.type === 'boss' && G.zoneBoss(G.ZONE_MAP[ch.loc.id]).mech; }, () => TUT_MORE[0]]
@@ -105,11 +105,11 @@ const ACT = {
   swap: () => {
     const A = G.acc; if (!A.chars.length) return;
     const ord = A.chars.map((c, i) => i).sort((a, b) => (b === A.active) - (a === A.active) || a - b);
-    UI.modal(`${mHead('⇄', 'Charakter wechseln', `${A.chars.length} ${A.chars.length === 1 ? 'Charakter' : 'Charaktere'}`)}<div class="list">${ord.map(i => {
+    UI.modal(`${mHead('⇄', 'Helden wechseln', `${A.chars.length} ${A.chars.length === 1 ? 'Held' : 'Helden'}`)}<div class="list">${ord.map(i => {
       const c = A.chars[i], act = i === A.active, done = G.expDone(c), rest = act ? 0 : charRest(c);
       const st = act ? '<span class="pill gold">wird gespielt</span>' : done ? '<span class="pill good">🧭 zurück</span>' : c.exp ? `<span class="small muted">🧭 noch ${G.dur((c.exp.end - Date.now()) / 1000)}</span>` : rest ? `<span class="small gold">💤 ${restMin(rest)}</span>` : '';
       return `<div class="shoprow swrow" ${act ? 'data-act="close"' : `data-act="swapTo" data-v="${i}"`}><span class="eqic" style="border-color:${G.CLASSES[c.cls].c}">${CLS_ICON[c.cls]}</span><span class="eqtx"><b style="color:${G.CLASSES[c.cls].c}">${G.esc(c.name)}</b><br><span class="small muted">Stufe ${c.level} ${G.CLASSES[c.cls].n} · ${G.locName(c)}</span></span><span class="eqlv">${st}</span></div>`;
-    }).join('')}</div><div class="btns"><button data-act="swapAll">Alle Charaktere ansehen</button><button data-act="swapNew">＋ Neuer Charakter</button><button data-act="close">Schließen</button></div>`);
+    }).join('')}</div><div class="btns"><button data-act="swapAll">Alle Helden ansehen</button><button data-act="swapNew">＋ Neuer Held</button><button data-act="close">Schließen</button></div>`);
   },
   swapAll: () => { UI.close(); ACT.tab('chars'); },
   swapNew: () => { UI.close(); UI.creating = true; },
@@ -124,25 +124,42 @@ const ACT = {
   selLock: () => { const l = G.char().inv.filter(x => UI.sel.has(x.id) && x.k !== 'junk' && x.k !== 'bag'), on = l.some(x => !x.lock); l.forEach(x => { if (on) x.lock = 1; else delete x.lock; }); UI.toast(!l.length ? 'Plunder und Taschen lassen sich nicht schützen.' : on ? `${l.length} geschützt.` : 'Schutz aufgehoben.'); UI.sel = new Set(); G.save(); },
   // Schatztruhen, Händler, Questbelohnung, Meilensteine
   chestOpen: (v, el, all) => {
-    const r = G.openChests(G.char(), v, all); if (!r.n) return UI.toast(r.full ? 'Schaffe erst Platz in den Taschen.' : 'Keine Truhe da.');
+    const r = G.openChests(G.char(), v, all || (v || '').startsWith('z:')); if (!r.n) return UI.toast(r.full ? 'Schaffe erst Platz in den Taschen.' : 'Keine Truhe da.');
     const left = G.acc.chests.length, from = Object.keys(r.from);
     const sub = from.length === 1 ? `aus ${G.esc(G.chestPlace(from[0]))}` : `aus ${from.length} Orten`;
     // Sammelstücke zuerst: neue in Gold, doppelte gehen an einen Sammler
-    const cur = r.curios.map(x => { const S = G.CURIO_SET_MAP[x.c.set]; return line(x.c.i, x.dup ? `<b>${G.esc(x.c.n)}</b><br><span class="small muted">Schon in der Sammlung, an einen Sammler verkauft</span>` : `<b class="gold">${G.esc(x.c.n)}</b><br><span class="small ${x.done ? 'good' : 'gold'}">${x.done ? `✓ ${S.n} vollständig: ${G.fxDesc(S.fx)} für alle Helden` : `Neues Sammelstück · ${S.n} ${x.n}/${x.of}`}</span>`); }).join('');
-    UI.modal(`${mHead(v ? G.CHESTS[v].i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : G.CHESTS[v || 'wood'].n, sub, '', { tc: v ? 'q' + G.CHESTS[v].q : '' })}
+    const cur = r.curios.map(x => { const S = G.CURIO_SET_MAP[x.c.set]; return line(x.c.i, x.dup ? `<b>${G.esc(x.c.n)}</b><br><span class="small muted">Schon in der Sammlung, an einen Sammler verkauft</span>` : `<b class="gold">${G.esc(x.c.n)}</b><br><span class="small ${x.done ? 'good' : 'gold'}">${x.done ? `✓ ${S.n} vollständig: +${G.FAME.set} Ruhm` : `Neues Sammelstück · ${S.n} ${x.n}/${x.of}`}</span>`); }).join('');
+    const ct = (v && G.CHESTS[v]) || (r.n === 1 && G.CHESTS[r.t]), more = v && G.acc.chests.some(c => (v.startsWith('z:') ? c.z === v.slice(2) : c.t === v));
+    UI.modal(`${mHead(ct ? ct.i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : ct ? ct.n : 'Truhe geöffnet', sub, '', { tc: ct ? 'q' + ct.q : '' })}
       ${cur}
       ${r.items.sort((a, b) => b.it.q - a.it.q).map(({ it, s }) => `<div class="shoprow">${itemTile(it)}${itemText(G.char(), it, G.weights(G.char()), { r: `<span class="small nw ${s === 'angelegt' ? 'good' : 'muted'}">${s}</span>` })}</div>`).join('')}
       <div class="srow"><span>Gold</span><b>+${G.money(r.gold)}</b></div>${Object.entries(r.mats).map(([k, n]) => `<div class="srow"><span>${G.esc(G.MATS[k].n)}</span><b>+${n}</b></div>`).join('')}
       ${r.full ? '<div class="offnote">Taschen voll. Schaffe Platz für die übrigen Truhen.</div>' : ''}
-      <div class="btns">${left && !r.full ? `<button class="pri" data-act="${v && G.acc.chests.some(c => c.t === v) ? 'chestOpen' : 'chestAll'}" data-v="${v || ''}">${v && G.acc.chests.some(c => c.t === v) ? 'Nächste öffnen' : 'Übrige öffnen'}</button>` : ''}<button data-act="close">Schließen</button></div>`);
+      <div class="btns">${left && !r.full ? `<button class="pri" data-act="${more ? 'chestOpen' : 'chestAll'}" data-v="${more ? v : ''}">${more ? 'Nächste öffnen' : 'Übrige öffnen'}</button>` : ''}<button data-act="close">Schließen</button></div>`);
   },
   chestAll: () => ACT.chestOpen('', null, true),
+  // Alle Dauerboni für alle Helden, nach Quelle
+  permFx: () => {
+    const L = G.permSources(), all = {};
+    L.forEach(([, , fx]) => { for (const k in fx) all[k] = (all[k] || 0) + fx[k]; });
+    UI.modal(`${mHead('✦', 'Dauerboni', 'Für alle Helden, auch nach der Wiedergeburt')}
+      ${L.map(([i, n, fx, go]) => `<div class="curow" data-act="offGo" data-v="${go}">${line(i, `<b>${n}</b><br><span class="small ${Object.keys(fx).length ? 'good' : 'muted'}">${Object.keys(fx).length ? G.fxDesc(fx) : 'noch nichts'}</span>`, '<span class="muted">›</span>')}</div>`).join('')}
+      <div class="kvh">Zusammen</div><div class="small good">${Object.keys(all).length ? G.fxDesc(all) : 'Noch keine Dauerboni.'}</div>
+      <div class="btns"><button data-act="close">Schließen</button></div>`);
+  },
+  // Ziele auf Stufe 60
+  goals60: () => {
+    const E = G.endGoals(G.char());
+    UI.modal(`${mHead('🎯', 'Ziele auf Stufe 60', `Empfohlen: ${E.rec.n}`)}
+      ${E.list.map(x => `<div class="curow" data-act="offGo" data-v="${x.go}">${line(x.i, `<b>${x.n}</b>${x.rec ? ' <span class="pill good">★ Empfohlen</span>' : ''}${x.r ? `<br><span class="small gold">${G.esc(x.r)}</span>` : ''}<br><span class="small ${x.ok ? 'good' : 'muted'}">${G.esc(x.s)}</span>${x.x ? `<br><span class="small muted">${G.esc(x.x)}</span>` : ''}`, '<span class="muted">›</span>', x.rec ? 'own' : '')}</div>`).join('')}
+      <div class="btns"><button data-act="permFx">✦ Dauerboni</button><button data-act="close">Schließen</button></div>`);
+  },
   // Eine Sammlung mit ihren Stücken
   curioSet: v => {
     const S = G.CURIO_SET_MAP[v]; if (!S) return;
     UI.modal(`${mHead(S.i, S.n, `${G.curioCount(S)} von ${S.items.length} gefunden`)}
-      ${S.items.map(c => { const h = G.curioHas(c.id); return line(h ? c.i : '❔', h ? `<b class="gold">${G.esc(c.n)}</b>` : `<span class="muted">${G.esc(c.n)}</span><br><span class="small muted">Noch nicht gefunden</span>`, `<span class="small muted">${G.esc(G.chestPlace(c.z))}</span>`, h ? '' : 'dim'); }).join('')}
-      <div class="srow"><span>Bonus für alle Helden</span><b class="${G.curioDone(S) ? 'good' : ''}">${G.curioDone(S) ? '✓ ' : ''}${G.fxDesc(S.fx)}</b></div>
+      ${S.items.map(c => { const h = G.curioHas(c.id); return line(h ? c.i : '❔', h ? `<b class="gold">${G.esc(c.n)}</b>${G.CURIO_LORE[c.id] ? `<br><span class="small lore">${G.esc(G.CURIO_LORE[c.id])}</span>` : ''}` : `<span class="muted">${G.esc(c.n)}</span><br><span class="small muted">Noch nicht gefunden</span>`, `<span class="small muted">${G.esc(G.chestPlace(c.z))}</span>`, h ? '' : 'dim'); }).join('')}
+      <div class="srow"><span>Vollständig</span><b class="${G.curioDone(S) ? 'good' : 'gold'}">${G.curioDone(S) ? '✓ ' : ''}🌟 +${G.FAME.set} Ruhm</b></div>
       <div class="small muted">${S.z ? `Die Stücke liegen in Truhen aus ${G.esc(G.chestPlace(S.z))}, auch im schweren Gebiet auf Stufe 60.` : S.id === 'tief' ? 'Jede Trophäe liegt in der Truhe ihres Dungeons oder Schlachtzugs. Sie steht manchmal nach einem vollständigen Durchgang bereit.' : 'Jedes Stück liegt in Truhen aus seinem Startgebiet, auch im schweren Gebiet auf Stufe 60.'} Gold- und Silbertruhen enthalten öfter eines.</div>
       <div class="btns"><button data-act="close">Schließen</button></div>`);
   },
@@ -315,7 +332,7 @@ const ACT = {
   create: () => {
     const name = (UI.cc.name || '').trim().replace(/\s+/g, ' '), no = t => { UI.toast(t); UI.keepView = true; $('ccname').focus(); };
     if (name.length < 2) return no(name ? 'Der Name braucht mindestens 2 Zeichen.' : 'Gib deinem Helden noch einen Namen.');
-    if (nameTaken(name)) return no('So heißt schon einer deiner Charaktere.');
+    if (nameTaken(name)) return no('So heißt schon einer deiner Helden.');
     const i = G.createChar(name, UI.cc.r, UI.cc.c);
     UI.creating = false; UI.cc.name = ''; UI.tab = 'combat';
     G.selectChar(i);
@@ -330,7 +347,7 @@ const ACT = {
     const xp = c.level >= M ? `Paragon ${G.para(c).lvl} <span class="muted">· ${Math.floor(pct(G.para(c).xp, G.paraNeed(G.para(c).lvl)))} %</span>` : `${G.fmt(c.xp)} / ${G.fmt(G.xpNeed(c.level))} EP`;
     const pr = Object.keys(c.prof).map(p => `${G.PROFS[p].i} ${G.PROFS[p].n} ${c.prof[p]}`).join('<br>');
     const exp = act ? '' : c.exp ? `<div class="offnote">🧭 ${G.EXPS.find(e => e.h === c.exp.h).n}: ${done ? `zurück, bringt ${G.EXPS.find(e => e.h === c.exp.h).rest} Min. Erholung mit.` : `noch ${G.dur((c.exp.end - Date.now()) / 1000)} unterwegs.`}</div>`
-      : `<div class="kvh">Auf Expedition schicken</div>${G.EXPS.map(e => `<div class="srow" style="align-items:center"><span><b>${e.h} Std.</b> ${e.n}<br><span class="small muted">+${e.rest} Min. Erholung für deinen gespielten Charakter</span></span><button class="sm" data-act="expGo" data-v="${i}|${e.h}">Los</button></div>`).join('')}`;
+      : `<div class="kvh">Auf Expedition schicken</div>${G.EXPS.map(e => `<div class="srow" style="align-items:center"><span><b>${e.h} Std.</b> ${e.n}<br><span class="small muted">+${e.rest} Min. Erholung für deinen gespielten Helden</span></span><button class="sm" data-act="expGo" data-v="${i}|${e.h}">Los</button></div>`).join('')}`;
     UI.modal(`${mHead(CLS_ICON[c.cls], G.esc(c.name), `${G.RACES[c.race].n} ${cls.n}, ${G.FACTIONS[G.RACES[c.race].f].n}`, `<b>Stufe ${c.level}</b>`, { c: cls.c })}
       ${tiles([[G.fmt(n.dps), 'Schaden/Sek.'], [G.fmt(n.hp), 'Gesundheit'], [n.il, 'Ausrüstungsstufe']], 'off')}
       ${row('Erfahrung', xp)}${rest >= 1 ? row('Erholung', `<span class="gold">${restMin(rest)}</span>`) : ''}${row('Talente', c.level < G.TAL_LVL ? `<span class="muted">ab Stufe ${G.TAL_LVL}</span>` : sp >= 0 ? `${cls.trees[sp]} <span class="muted">(${G.treePoints(c).join(' / ')})</span>` : '<span class="muted">noch keine</span>')}
@@ -346,12 +363,12 @@ const ACT = {
   },
   playForce: v => { UI.close(); G.selectChar(+v); UI.tab = 'combat'; },
   expGo: v => { const [i, h] = v.split('|').map(Number); G.expStart(i, h); UI.close(); UI.toast(`🧭 ${G.acc.chars[i].name} bricht auf (${h} Std.).`); },
-  expSend: v => { let n = 0; G.acc.chars.forEach((c, i) => { if (i !== G.acc.active && !c.exp) { G.expStart(i, +v); n++; } }); UI.toast(`🧭 ${n} Charaktere brechen auf (${v} Std.).`); },
+  expSend: v => { let n = 0; G.acc.chars.forEach((c, i) => { if (i !== G.acc.active && !c.exp) { G.expStart(i, +v); n++; } }); UI.toast(`🧭 ${n} Helden brechen auf (${v} Std.).`); },
   expClaim: v => expReport([+v]),
   expAll: () => expReport(G.acc.chars.map((c, i) => i).filter(i => G.expDone(G.acc.chars[i]))),
   delChar: v => {
     const c = G.acc.chars[+v], last = G.acc.chars.length === 1;
-    UI.modal(`${mHead('🗑️', `${G.esc(c.name)} löschen?`)}${charLine(c)}<div class="offnote">Ausrüstung, Tascheninhalt, Berufe und Fortschritt dieses Charakters gehen verloren. Das lässt sich nicht rückgängig machen. Gold, Bank, Ruf und Prestige-Boni bleiben.${last ? ' Danach erstellst du einen neuen Charakter.' : ''}</div><div class="btns"><button class="danger" data-act="delCharOk" data-v="${v}">Endgültig löschen</button><button data-act="close">Abbrechen</button></div>`);
+    UI.modal(`${mHead('🗑️', `${G.esc(c.name)} löschen?`)}${charLine(c)}<div class="offnote">Ausrüstung, Tascheninhalt, Berufe und Fortschritt dieses Helden gehen verloren. Das lässt sich nicht rückgängig machen. Gold, Bank, Ruf und Prestige-Boni bleiben.${last ? ' Danach erstellst du einen neuen Helden.' : ''}</div><div class="btns"><button class="danger" data-act="delCharOk" data-v="${v}">Endgültig löschen</button><button data-act="close">Abbrechen</button></div>`);
   },
   delCharOk: v => { G.deleteChar(+v); UI.close(); if (!G.acc.chars.length) UI.creating = true; },
   close: () => UI.close(),
@@ -656,6 +673,12 @@ const ACT = {
   recB: v => { const [p, b] = v.split('|'); (UI.recB = UI.recB || {})[p] = +b; },
   apSkill: () => { const ch = G.char(); ch.autoProf = ch.autoProf || {}; ch.autoProf.skill = 1; const n = G.autoProf(ch, 10); UI.toast(`Fertigkeit steigern ist an${n ? `: ${n}× hergestellt` : ''}. Abschalten unter Berufe → Automatik.`); G.dirty(); },
   autoProf: (v, el) => { const ch = G.char(); ch.autoProf = ch.autoProf || {}; ch.autoProf[v] = el.checked ? 1 : 0; if (el.checked) G.autoProf(ch, 10); },
+  swapFrom: v => { UI.swap = { from: v, to: '' }; },
+  swapTo: v => { UI.swap = Object.assign(UI.swap || {}, { to: v }); },
+  swapDo: v => {
+    const s = UI.swap || {}, have = Math.floor((G.acc.mats[s.from] || 0) / G.SWAP[0]), n = G.matSwap(s.from, s.to, v === 'half' ? Math.max(1, Math.floor(have / 2)) : 1);
+    UI.toast(n ? `${G.fmt(n * G.SWAP[0])} ${G.MATS[s.from].n} gegen ${G.fmt(n * G.SWAP[1])} ${G.MATS[s.to].n} getauscht.` : 'Nicht genug zum Tauschen.');
+  },
   sellOld: () => { const r = G.sellOldMats(G.char()); UI.toast(r.n ? `${G.fmt(r.n)} alte Vorräte für ${G.moneyTxt(r.total)} verkauft.` : 'Keine alten Vorräte vorhanden.'); },
   rebirth: () => {
     const ch = G.char(); if (ch.level < G.MAX_LEVEL) return;
@@ -691,16 +714,21 @@ const ACT = {
     if (!s) return err('Das Feld ist noch leer.');
     let a; const rep = G.repairs; G.repairs = [];
     try { a = G.importSave(s.replace(/\s+/g, '')); } catch (e) { return err('Das ist kein gültiger Code. Wurde er vollständig kopiert?'); } finally { G.repairs = rep; }
+    ACT.impShow(a);
+  },
+  // Sicherung laden: gleiche Bestätigung wie beim Einfügen
+  bakLoad: v => { const b = G.backups()[+v]; if (!b) return UI.toast('Keine Sicherung gefunden.'); let a; const rep = G.repairs; G.repairs = []; try { a = G.migrate(JSON.parse(b.s)); } catch (e) { return UI.toast('Die Sicherung ist nicht lesbar.'); } finally { G.repairs = rep; } ACT.impShow(a); },
+  impShow: a => {
     UI.impAcc = a;
-    UI.modal(`${mHead('📥', 'Diesen Spielstand laden?')}${a.chars.map(charLine).join('') || '<div class="small muted">Keine Charaktere enthalten.</div>'}
+    UI.modal(`${mHead('📥', 'Diesen Spielstand laden?')}${a.chars.map(charLine).join('') || '<div class="small muted">Keine Helden enthalten.</div>'}
       <div class="srow"><span>Gold</span><b>${G.money(a.money)}</b></div><div class="srow"><span>Gespeichert</span><b>${new Date(a.lastSaved).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</b></div>
-      ${G.acc.chars.length ? `<div class="offnote">⚠️ Dein jetziger Spielstand wird dabei ersetzt (${G.acc.chars.map(c => `${G.esc(c.name)}, Stufe ${c.level}`).join(' · ')}). Erstelle vorher einen Code, wenn du ihn behalten willst.</div>` : ''}
+      ${G.acc.chars.length ? `<div class="offnote">⚠️ Dein jetziger Spielstand wird dabei ersetzt (${G.acc.chars.map(c => `${G.esc(c.name)}, Stufe ${c.level}`).join(' · ')}). Er bleibt als automatische Sicherung unter Einstellungen → Allgemein erhalten.</div>` : ''}
       <div class="btns"><button class="pri" data-act="impOk">Laden</button>${G.acc.chars.length ? '<button data-act="export">Jetzigen Stand sichern</button>' : ''}<button data-act="close">Abbrechen</button></div>`);
   },
-  impOk: () => { const a = UI.impAcc; if (!a) return; UI.impAcc = null; UI.close(); UI.creating = false; UI.treeFor = null; G.acc = a; G.save(); G.boot2(); UI.toast('Spielstand geladen.'); },
+  impOk: () => { const a = UI.impAcc; if (!a) return; UI.impAcc = null; UI.close(); G.backupTick(true); UI.creating = false; UI.treeFor = null; G.acc = a; G.save(); G.boot2(); UI.toast('Spielstand geladen.'); },
   wipe: () => UI.modal(`${mHead('🗑️', 'Alles löschen?')}${G.acc.chars.map(charLine).join('')}
     <div class="offnote">Dazu Gold, Bank, Ruf, Erfolge und Prestige. Das lässt sich nicht rückgängig machen. Nur mit einem Spielstand-Code kommst du wieder zurück.</div>
     <div class="btns"><button class="danger" data-act="wipeOk">Endgültig löschen</button><button data-act="export">Erst Code erstellen</button><button data-act="close">Abbrechen</button></div>`),
-  wipeOk: () => { localStorage.removeItem(G.SAVE_KEY); G.acc = G.newAccount(); G.C = null; G.S = null; UI.close(); UI.creating = true; G.save(); }
+  wipeOk: () => { localStorage.removeItem(G.SAVE_KEY); localStorage.removeItem(G.SAVE_KEY + '_sicherung'); G.acc = G.newAccount(); G.C = null; G.S = null; UI.close(); UI.creating = true; G.save(); }
 };
 UI.ACT = ACT;

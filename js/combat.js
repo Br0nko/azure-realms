@@ -920,7 +920,7 @@
       G.useConsumables(ch);
     }
     C.achT -= dt;
-    if (C.achT <= 0) { C.achT = 5; G.checkAch && G.checkAch(); G.expCheck && G.expCheck(); G.autoRules && G.autoRules(ch); G.bountyFill && G.bountyFill(ch); G.legacyCheck(); G.traderCheck(ch); }
+    if (C.achT <= 0) { C.achT = 5; G.checkAch && G.checkAch(); G.expCheck && G.expCheck(); G.autoRules && G.autoRules(ch); G.bountyFill && G.bountyFill(ch); G.legacyCheck(); G.traderCheck(ch); G.fameCheck && G.fameCheck(ch); }
     // Begleiter neu beschwören
     const petOn = G.hasPet(ch);
     if (petOn && C.pet.dead > 0 && C.phase !== 'fight') { C.pet.dead -= dt; if (C.pet.dead <= 0) { C.pet.dead = 0; C.pet.hp = C.pet.max; G.log(`${G.petName(ch)} kehrt an deine Seite zurück.`, 'sys', 'min'); } }

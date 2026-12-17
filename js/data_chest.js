@@ -1,35 +1,35 @@
 // Gebietstruhen und Sammlung: Jede Truhe weiß, woher sie stammt. Sie bringt Beute dieses Ortes
-// und manchmal ein Sammelstück. Volle Sammlungen stärken alle Helden für immer
+// und manchmal ein Sammelstück. Jedes Stück und jede volle Sammlung gibt Ruhm
 (function (G) {
   const mod = k => (((G.S && G.S.mod[k]) || 0) / 100);
 
   // ---------- Sammlungen ----------
   // z: Fundort für alle Stücke; bei Heimat und Trophäen hat jedes Stück einen eigenen Fundort (Stück.z)
   G.CURIO_SETS = [
-    { id: 'heimat', n: 'Erinnerungen der Heimat', i: '🏡', fx: { xpPct: 2 }, items: [
+    { id: 'heimat', n: 'Erinnerungen der Heimat', i: '🏡', items: [
       ['ahre', 'Goldene Ähre', '🌾', 'goldauen'], ['krug', 'Zwergischer Bierkrug', '🍺', 'frostgipfel'], ['blatt', 'Mondsilberblatt', '🍃', 'mondhain'],
       ['feder', 'Glutfeder', '🪶', 'glutsteppe'], ['laterne', 'Moorlaterne', '🏮', 'totenmoor'], ['horn', 'Präriehorn', '📯', 'weite']] },
-    { id: 'kupfer', n: 'Schätze der Kupferhügel', i: '🪔', z: 'kupfer', fx: { goldPct: 2 }, items: [
+    { id: 'kupfer', n: 'Schätze der Kupferhügel', i: '🪔', z: 'kupfer', items: [
       ['lampe', 'Alte Grubenlampe', '🪔'], ['nagel', 'Kupferner Glücksnagel', '📌'], ['kerze', 'Koboldkerze', '🕯️'], ['karte', 'Karte der alten Schächte', '🗺️']] },
-    { id: 'daemmer', n: 'Geheimnisse des Dämmerforsts', i: '🦋', z: 'daemmer', fx: { dropPct: 2 }, items: [
+    { id: 'daemmer', n: 'Geheimnisse des Dämmerforsts', i: '🦋', z: 'daemmer', items: [
       ['motte', 'Mondmotte im Glas', '🦋'], ['zahn', 'Geschnitzter Wolfszahn', '🦷'], ['puppe', 'Verwunschene Puppe', '🧸'], ['glocke', 'Glocke des Nachtwächters', '🔔']] },
-    { id: 'klagen', n: 'Fundstücke aus dem Sumpf', i: '🐢', z: 'klagen', fx: { hpPct: 2 }, items: [
+    { id: 'klagen', n: 'Fundstücke aus dem Sumpf', i: '🐢', z: 'klagen', items: [
       ['ring', 'Versunkener Siegelring', '💍'], ['krone', 'Krone des Froschkönigs', '👑'], ['perle', 'Moorperle', '🫧'], ['panzer', 'Gebleichter Schildkrötenpanzer', '🐢']] },
-    { id: 'sturm', n: 'Strandgut der Sturmküste', i: '🐚', z: 'sturm', fx: { goldPct: 2 }, items: [
+    { id: 'sturm', n: 'Strandgut der Sturmküste', i: '🐚', z: 'sturm', items: [
       ['post', 'Flaschenpost', '🍾'], ['kompass', 'Messingkompass', '🧭'], ['krake', 'Krakensaugnapf', '🐙'], ['muschel', 'Muschelhorn', '🐚']] },
-    { id: 'schwarz', n: 'Relikte der Schwarzfels-Öde', i: '🐉', z: 'schwarz', fx: { armorPct: 3 }, items: [
+    { id: 'schwarz', n: 'Relikte der Schwarzfels-Öde', i: '🐉', z: 'schwarz', items: [
       ['obsidian', 'Obsidiansplitter', '🪨'], ['schuppe', 'Alte Drachenschuppe', '🐉'], ['stempel', 'Rußiger Zunftstempel', '🔨'], ['banner', 'Verkohltes Kriegsbanner', '🚩']] },
-    { id: 'smaragd', n: 'Wunder der Smaragdwildnis', i: '🌺', z: 'smaragd', fx: { gatherPct: 5 }, items: [
+    { id: 'smaragd', n: 'Wunder der Smaragdwildnis', i: '🌺', z: 'smaragd', items: [
       ['bluete', 'Traumblüte', '🌺'], ['eichel', 'Uralte Eichel', '🌰'], ['kaefer', 'Smaragdkäfer', '🪲'], ['floete', 'Schilfflöte', '🎶']] },
-    { id: 'wueste', n: 'Schätze unter dem Sand', i: '🏺', z: 'wueste', fx: { dropPct: 2 }, items: [
+    { id: 'wueste', n: 'Schätze unter dem Sand', i: '🏺', z: 'wueste', items: [
       ['krug', 'Versiegelter Tonkrug', '🏺'], ['sonne', 'Sonnenscheibe', '☀️'], ['uhr', 'Sanduhr der Karawane', '⏳'], ['rose', 'Gläserne Wüstenrose', '🌹']] },
-    { id: 'asche', n: 'Asche und Glut', i: '🔥', z: 'asche', fx: { dmgPct: 1.5 }, items: [
+    { id: 'asche', n: 'Asche und Glut', i: '🔥', z: 'asche', items: [
       ['glut', 'Ewige Glut', '🔥'], ['feder', 'Schwarze Feder', '🪶'], ['spiegel', 'Lavaglas-Spiegel', '🪞'], ['horn', 'Zerbrochenes Höllenhorn', '🦴']] },
-    { id: 'seuche', n: 'Zeugen der Seuche', i: '🎭', z: 'seuche', fx: { hpPct: 2 }, items: [
+    { id: 'seuche', n: 'Zeugen der Seuche', i: '🎭', z: 'seuche', items: [
       ['maske', 'Pestmaske', '🎭'], ['phiole', 'Gesegnete Phiole', '🧪'], ['glocke', 'Glocke der Totenwache', '🔔'], ['buch', 'Tagebuch einer Heilerin', '📔']] },
-    { id: 'winter', n: 'Schätze aus dem Eis', i: '❄️', z: 'winter', fx: { allPct: 1 }, items: [
+    { id: 'winter', n: 'Schätze aus dem Eis', i: '❄️', z: 'winter', items: [
       ['blume', 'Eisblume', '❄️'], ['fell', 'Frostwolffell', '🐺'], ['traene', 'Gefrorene Träne', '💧'], ['eis', 'Splitter ewigen Eises', '🔷']] },
-    { id: 'tief', n: 'Trophäen der Tiefe', i: '🏆', fx: { bossPct: 3 }, items: [
+    { id: 'tief', n: 'Trophäen der Tiefe', i: '🏆', items: [
       ['zunder', 'Brandhands Zunderdose', '🧨', 'glutklamm'], ['helm', 'Grimmbarts Grubenhelm', '⛑️', 'kohle'], ['wolf', 'Silberner Wolfskopf', '🐺', 'schattenzahn'],
       ['fessel', 'Zerbrochene Fesseln', '⛓️', 'klingen'], ['dorn', 'Krasks Dornenzweig', '🌿', 'dornen'], ['fass', 'Weihrauchfass des Abtes', '🪔', 'kloster'],
       ['tafel', 'Tafel der Erbauer', '📜', 'uldarin'], ['idol', 'Schlangenidol', '🐍', 'tempel'], ['kriegshorn', 'Drakkons Kriegshorn', '📯', 'schwarzspitze'],
@@ -40,12 +40,72 @@
     G.CURIO_SET_MAP[S.id] = S;
     S.items = S.items.map(([k, n, i, z]) => { const c = { id: S.id + '_' + k, n, i, set: S.id, z: z || S.z }; G.CURIO[c.id] = c; return c; });
   });
+  // Erzähltexte der Sammelstücke
+  G.CURIO_LORE = {
+    "heimat_ahre": "Aus dem ersten Feld, das die Siedler von Goldauen bestellten. Sie wird nie welk.",
+    "heimat_krug": "Ein Zwerg schwor, ihn nie leer zu trinken. Er hielt sein Wort, indem er ihn nie absetzte.",
+    "heimat_blatt": "Fällt nur in Nächten mit vollem Mond und glänzt bis zum Morgen.",
+    "heimat_feder": "Die Schamanen der Steppe sagen, sie stamme von einem Vogel aus Feuer.",
+    "heimat_laterne": "Ihr Licht zeigt den Weg durch das Moor, aber nur wer ihr nicht folgt, kommt an.",
+    "heimat_horn": "Einst rief es die Herden der Ebenen zusammen. Heute hört nur noch der Wind darauf.",
+    "kupfer_lampe": "Ruß an der Haube, ein Name eingeritzt. Ihr Bergmann kam nie aus dem Schacht zurück.",
+    "kupfer_nagel": "Kobolde schlagen ihn in jede neue Stollenwand. Fehlt er, stürzt sie ein, sagen sie.",
+    "kupfer_kerze": "Brennt mit grüner Flamme und riecht nach Schwefel. Kobolde nennen sie Glücksbringer.",
+    "kupfer_karte": "Zeigt Gänge, die es heute nicht mehr gibt, oder die nie jemand gefunden hat.",
+    "daemmer_motte": "Sie leuchtet nur, wenn jemand in der Nähe lügt.",
+    "daemmer_zahn": "Ein Jäger schnitzte die Namen seiner Hunde hinein. Der letzte Name ist sein eigener.",
+    "daemmer_puppe": "Wer sie nachts ansieht, schwört, dass sie den Kopf gedreht hat.",
+    "daemmer_glocke": "Läutete jede Stunde gegen die Dunkelheit, bis der Wächter verschwand.",
+    "klagen_ring": "Das Siegel gehörte einem Fürsten, dessen Burg heute unter dem Sumpf liegt.",
+    "klagen_krone": "Zu klein für jeden Kopf, außer dem eines sehr stolzen Froschs.",
+    "klagen_perle": "Trüb wie Sumpfwasser, bis man sie gegen das Licht hält.",
+    "klagen_panzer": "Groß genug, um darin zu schlafen. Jemand hat es getan, die Decke liegt noch drin.",
+    "sturm_post": "Die Nachricht darin ist verwischt. Nur ein Wort ist lesbar: „Bald“.",
+    "sturm_kompass": "Zeigt nicht nach Norden, sondern dorthin, wo sein Kapitän begraben liegt.",
+    "sturm_krake": "Er haftet noch immer an allem, was man ihm hinhält.",
+    "sturm_muschel": "Hält man es ans Ohr, hört man keine Wellen, sondern ein Lied.",
+    "schwarz_obsidian": "Scharf genug zum Rasieren und kalt, obwohl er aus Feuer geboren wurde.",
+    "schwarz_schuppe": "Älter als die Öde selbst. Kein Schmied hat sie je durchbohrt.",
+    "schwarz_stempel": "Das Zeichen einer Schmiedezunft, die es seit dem Drachenfeuer nicht mehr gibt.",
+    "schwarz_banner": "Unter ihm fiel ein ganzes Heer. Es selbst blieb stehen.",
+    "smaragd_bluete": "Wer an ihr riecht, träumt in der Nacht von einem Wald ohne Ende.",
+    "smaragd_eichel": "Die Druiden sagen, aus ihr wuchs der erste Baum der Wildnis. Sie ist noch warm.",
+    "smaragd_kaefer": "Lebt nicht mehr, glänzt aber, als wäre er gerade aus dem Moos gekrochen.",
+    "smaragd_floete": "Spielt man darauf, verstummen ringsum die Vögel und hören zu.",
+    "wueste_krug": "Das Siegel ist unversehrt. Was darin ist, gluckst manchmal.",
+    "wueste_sonne": "Aus Gold getrieben, zu Ehren eines Gottes, den niemand mehr kennt.",
+    "wueste_uhr": "Der Sand darin rinnt nach oben, wenn niemand hinsieht.",
+    "wueste_rose": "Wo ein Blitz in den Sand schlug, blühte Glas.",
+    "asche_glut": "Glüht seit dem Fall der Aschenlande. Kein Wasser löscht sie.",
+    "asche_feder": "Von den Raben, die über den Schlachtfeldern kreisen und sich alles merken.",
+    "asche_spiegel": "Zeigt das eigene Gesicht, aber älter und müder.",
+    "asche_horn": "Ein Dämon trug es in die Schlacht. Jemand hat es ihm abgenommen.",
+    "seuche_maske": "Der Schnabel war mit Kräutern gefüllt. Geholfen hat es wenig.",
+    "seuche_phiole": "Ein Tropfen Licht, gesegnet in der letzten Kapelle der Lande.",
+    "seuche_glocke": "Sie läutete für die Toten. Am Ende läutete sie ununterbrochen.",
+    "seuche_buch": "Die letzten Seiten sind leer, bis auf ein einziges Wort: „Hoffnung“.",
+    "winter_blume": "Blüht nur im tiefsten Frost und zerfällt, wenn man sie wärmt.",
+    "winter_fell": "Weiß wie Schnee und so warm, dass es nie wieder taut, wo es liegt.",
+    "winter_traene": "Von der Frostkönigin, als sie zum letzten Mal weinte.",
+    "winter_eis": "Schmilzt nicht. Wer es hält, hört leise Stimmen aus der Kälte.",
+    "tief_zunder": "Brandhand trug sie immer bei sich. Leer war sie nie.",
+    "tief_helm": "Verbeult von hundert Steinschlägen und einem Zwergenschädel, der härter war.",
+    "tief_wolf": "Das Wappen des Hauses Schattenzahn, bevor es dem Wahnsinn verfiel.",
+    "tief_fessel": "Wer hier gefangen war, ist frei. Wer sie gesprengt hat, weiß keiner.",
+    "tief_dorn": "Treibt in jedem Topf aus, egal wie oft man ihn schneidet.",
+    "tief_fass": "Der Rauch riecht noch nach Weihrauch und ein wenig nach Asche.",
+    "tief_tafel": "Die Schrift der Erbauer. Gelehrte streiten, ob sie ein Gebet oder eine Warnung ist.",
+    "tief_idol": "Seine Augen folgen dir durch den Raum.",
+    "tief_kriegshorn": "Ein Stoß hinein und die ganze Spitze erzittert.",
+    "tief_splitter": "Ein Stück aus dem Gefäß einer Seele. Es pulsiert langsam, wie ein Herz.",
+    "tief_kern": "Brennt in der Hand, ohne sie zu verbrennen. Noch nicht.",
+    "tief_sturm": "Knistert vor Blitzen, sobald sich der Himmel bewölkt."
+    };
   G.CURIO_N = Object.keys(G.CURIO).length;
   G.curios = () => (G.acc.curio = G.acc.curio || {});
   G.curioHas = id => !!G.curios()[id];
   G.curioCount = S => S.items.filter(c => G.curioHas(c.id)).length;
   G.curioDone = S => G.curioCount(S) >= S.items.length;
-  G.curioFx = () => { const fx = {}; if (G.acc) for (const S of G.CURIO_SETS) if (G.curioDone(S)) for (const k in S.fx) fx[k] = (fx[k] || 0) + S.fx[k]; return fx; };
   // Sammelstücke, die eine Truhe von diesem Ort enthalten kann
   G.curiosAt = z => Object.values(G.CURIO).filter(c => c.z === z);
 
@@ -106,7 +166,7 @@
     const done = G.curioDone(S);
     out.curios.push({ c: cu, n: G.curioCount(S), of: S.items.length, done });
     G.log(`🏺 Neues Sammelstück: <b class="gold">${cu.i} ${G.esc(cu.n)}</b> (${S.n} ${G.curioCount(S)}/${S.items.length})`, 'loot', 'imp');
-    if (done) { G.log(`🏺 Sammlung vollständig: <b>${S.n}</b>! ${G.fxDesc(S.fx)} für alle Helden, für immer.`, 'lvl', 'imp'); G.toast(`🏺 ${S.n} vollständig!`); G.sfx && G.sfx('epic'); G.notify && G.notify('Sammlung vollständig', S.n); }
+    if (done) { G.log(`🏺 Sammlung vollständig: <b>${S.n}</b>! +${G.FAME.set} Ruhm.`, 'lvl', 'imp'); G.toast(`🏺 ${S.n} vollständig!`); G.sfx && G.sfx('epic'); G.notify && G.notify('Sammlung vollständig', S.n); }
     else G.toast(`🏺 ${cu.n}`);
   };
 })(window.G = window.G || {});

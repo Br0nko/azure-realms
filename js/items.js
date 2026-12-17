@@ -242,9 +242,13 @@
       if (it.sock) v *= 1 + 0.004 * it.sock.filter(g => !g).length;
       if (it.set && it.set.startsWith(ch.cls + '_')) v *= 1.015;
       if (it.fx && it.fx.xpPct && L < G.MAX_LEVEL) v *= 1 + it.fx.xpPct / 100;
+      if (it.fx) v *= 1 + G.fxWorth(it.fx);
     }
     return v;
   };
+  // Wert von Wirkungen, die Schaden und Haltbarkeit oben nicht erfassen (Saga-Teile, Mechaniken), als Anteil je Punkt
+  const FX_W = { bossPct: 0.004, killHealPct: 0.004, cdrPct: 0.005, critHastePct: 0.002, ignitePct: 0.002, woundPct: 0.003, hpRegPct: 0.01, lowHpDrPct: 0.002, guardCh: 0.003, openShieldPct: 0.002, secondWind: 0.002, splashPct: 0.002, packPct: 0.003, leechPct: 0.006, bossDrPct: 0.002, magicDrPct: 0.003, goldPct: 0.002, travelPct: 0.002, dropPct: 0.003, execPct: 0.003, freshPct: 0.003, thornsPct: 0.001, killHastePct: 0.002 };
+  G.fxWorth = fx => { let w = 0; for (const k in fx) w += (FX_W[k] || 0) * fx[k]; return w; };
   // Ausrüstung nach dem Anlegen: Zweihänder und Nebenhand schließen sich aus
   G.eqWith = (ch, it, s) => {
     const eq = Object.assign({}, ch.eq, { [s]: it }), m = ch.eq.main;
@@ -286,7 +290,7 @@
   };
 
   // ---------- Inventar ----------
-  G.capacity = ch => 16 + ch.bags.reduce((a, b) => a + (b ? b.slots : 0), 0) + ((G.acc.ptree.bags || 0) + (G.acc.ptree.bags2 || 0)) * 4;
+  G.capacity = ch => 16 + ch.bags.reduce((a, b) => a + (b ? b.slots : 0), 0) + ((G.acc.ptree.bags || 0) + (G.acc.ptree.bags2 || 0)) * 4 + (G.fameBags ? G.fameBags() : 0);
   G.removeInv = (ch, id) => { const i = ch.inv.findIndex(x => x.id === id); return i >= 0 ? ch.inv.splice(i, 1)[0] : null; };
 
   G.equip = (ch, it, slot, quiet, auto) => {
@@ -304,7 +308,7 @@
         else G.acc.money += b.sell;
       } else G.stash(ch, b, true);
     });
-    if (!quiet) G.log(`Angelegt: <span class="q${it.q}">${G.esc(it.n)}</span>`, 'loot');
+    if (!quiet) G.log(`${G.itemIcon ? G.itemIcon(it) : '🛡️'} Angelegt: <span class="q${it.q}">${G.esc(it.n)}</span>`, 'loot');
     G.recalc(); G.dirty();
   };
   G.unequip = (ch, slot) => {

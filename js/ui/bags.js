@@ -23,10 +23,36 @@ function itemRow(ch, it, act, wgt, o = {}) {
 // Offene Questbelohnung
 const rewardTodo = ch => ((ch.qrew || []).length ? todo(`🎁 Belohnung für <b>${G.esc(ch.qrew[0].b)}</b>`, '<button class="pri" data-act="rewOpen">Wählen</button>') : '');
 // Schatztruhen: je Art eine Zeile
-function chestPanel() {
+function chestPanel(ch) {
   const A = G.acc.chests; if (!A.length) return '';
+  A.forEach(c => { if (!c.z) c.z = G.zoneForLevel(ch, c.L); });
   const cnt = t => A.filter(c => c.t === t).length, has = Object.keys(G.CHESTS).filter(cnt).reverse();
-  return `<div class="panel teach chests">${has.map(t => { const c = G.CHESTS[t]; return `<button data-act="chestOpen" data-v="${t}" title="${c.n} öffnen">${c.i} <b class="q${c.q}">${cnt(t)}×</b> <span class="small">${c.n.replace('truhe', '')}</span></button>`; }).join('')}<button class="pri" data-act="${A.length > 1 ? 'chestAll' : 'chestOpen'}" data-v="${A.length > 1 ? '' : has[0]}">${A.length > 1 ? 'Alle öffnen' : 'Öffnen'}</button></div>`;
+  const zs = [...new Set(A.map(c => c.z))];
+  if (zs.length < 2) return `<div class="panel teach chests">${has.map(t => { const c = G.CHESTS[t]; return `<button data-act="chestOpen" data-v="${t}" title="${c.n} öffnen">${c.i} <b class="q${c.q}">${cnt(t)}×</b> <span class="small">${c.n.replace('truhe', '')}</span></button>`; }).join('')}<button class="pri" data-act="${A.length > 1 ? 'chestAll' : 'chestOpen'}" data-v="${A.length > 1 ? '' : has[0]}">${A.length > 1 ? 'Alle öffnen' : 'Öffnen'}</button></div>`;
+  // Mehrere Herkunftsorte: je Ort eine Zeile, Orte mit fehlenden Sammelstücken zuerst
+  const miss = z => G.curiosAt(z).filter(c => !G.curioHas(c.id)).length;
+  zs.sort((a, b) => (miss(b) > 0) - (miss(a) > 0) || A.filter(c => c.z === b).length - A.filter(c => c.z === a).length);
+  const rows = zs.map(z => {
+    const L = A.filter(c => c.z === z), best = Object.keys(G.CHESTS).filter(t => L.some(c => c.t === t)).pop(), m = miss(z);
+    const kinds = Object.keys(G.CHESTS).reverse().filter(t => L.some(c => c.t === t)).map(t => `${L.filter(c => c.t === t).length}× ${G.CHESTS[t].n.replace('truhe', '')}`).join(' · ');
+    return line(G.CHESTS[best].i, `<b>${G.esc(G.chestPlace(z))}</b><br><span class="small muted">${kinds}</span>${m ? `<br><span class="small gold">🏺 ${m} ${m === 1 ? 'Sammelstück fehlt' : 'Sammelstücke fehlen'}</span>` : ''}`, `<button class="sm" data-act="chestOpen" data-v="z:${z}">Öffnen</button>`);
+  }).join('');
+  return `<div class="panel teach">${h3('Truhen', `${A.length} aus ${zs.length} Orten`)}${rows}<div class="btns"><button class="pri" data-act="chestAll">Alle öffnen</button></div></div>`;
+}
+// Rohstoff-Tausch: Überschuss einer Art gegen eine andere Art derselben Stufe
+function swapPanel() {
+  const R = ['I', 'II', 'III', 'IV', 'V'], has = [];
+  for (const p of G.RAW) for (let t = 1; t <= 5; t++) if ((G.acc.mats[p + t] || 0) >= G.SWAP[0]) has.push(p + t);
+  has.sort((a, b) => G.acc.mats[b] - G.acc.mats[a]);
+  if (!has.length) return `<div class="panel">${h3('Rohstoff-Tausch', `${G.SWAP[0]} gegen ${G.SWAP[1]}`)}<div class="small muted">Du hast von keinem Rohstoff ${G.SWAP[0]} Stück übrig.</div></div>`;
+  const s = UI.swap = UI.swap && has.includes(UI.swap.from) ? UI.swap : { from: has[0], to: '' }, t = s.from.slice(-1), kind = s.from.slice(0, -1);
+  const tos = G.RAW.filter(p => p !== kind).map(p => p + t); if (!tos.includes(s.to)) s.to = tos.sort((a, b) => (G.acc.mats[a] || 0) - (G.acc.mats[b] || 0))[0];
+  const nm = id => `${G.esc(G.MATS[id].n)} (${G.fmt(G.acc.mats[id] || 0)})`, n = Math.floor(G.acc.mats[s.from] / G.SWAP[0]), half = Math.max(1, Math.floor(n / 2));
+  return `<div class="panel">${h3('Rohstoff-Tausch', `${G.SWAP[0]} gegen ${G.SWAP[1]}, gleiche Stufe`)}
+    <div class="swaprow"><label class="small muted">Geben<select data-act-change="swapFrom" aria-label="Rohstoff geben">${has.map(id => `<option value="${id}" ${id === s.from ? 'selected' : ''}>${nm(id)}</option>`).join('')}</select></label>
+    <label class="small muted">Bekommen<select data-act-change="swapTo" aria-label="Rohstoff bekommen">${tos.map(id => `<option value="${id}" ${id === s.to ? 'selected' : ''}>${nm(id)}</option>`).join('')}</select></label></div>
+    <div class="btns"><button class="sm" data-act="swapDo" data-v="1">${G.SWAP[0]} → ${G.SWAP[1]}</button>${half > 1 ? `<button class="sm pri" data-act="swapDo" data-v="half">${G.fmt(half * G.SWAP[0])} → ${G.fmt(half * G.SWAP[1])}</button>` : ''}</div>
+    <div class="small muted">Stufe ${R[t - 1]}. Hilft bei Saga-Abgaben und Rezepten, wenn eine Art fehlt.</div></div>`;
 }
 // Fahrender Händler
 function traderPanel(ch) {
@@ -136,12 +162,14 @@ function viewBags(ch) {
       old.length && setRow('♻️', 'Alte Vorräte', `${G.fmt(old.reduce((s, o) => s + o.n, 0))} Stück, je Sorte bleiben ${G.OLD_KEEP}`, sellBtn('sellOld', old.reduce((s, o) => s + o.gold, 0)))].filter(Boolean).join('');
     return head + secs('shop', [['Händler', traderPanel(ch)],
       ['Verkaufen', `<div class="panel">${h3('Verkaufen')}${sells || '<div class="small muted">Gerade nichts übrig. Einzelne Gegenstände verkaufst du im Inventar.</div>'}</div>`],
+      ['Tausch', swapPanel(), 'Rohstoffe 5 gegen 2'],
       ['Ausbau', `<div class="panel">${h3('Reittier und Taschen', `${cap} Plätze`)}${mounts}<div style="height:6px"></div>${bags}${shop}</div>`, 'Reittier und Taschen'],
       bb.length && ['Rückkauf', `<div class="panel">${h3('Rückkauf', `${bb.length} von ${G.BUYBACK_MAX}`)}
         ${full ? '<div class="offnote">Taschen voll. Schaffe zum Zurückkaufen erst Platz.</div>' : ''}${buyRows}${bb.length > 4 ? `<button class="sm wide" data-act="bbAll">${bbAll ? 'Weniger zeigen' : `Alle ${bb.length} zeigen`}</button>` : ''}</div>`, `${bb.length} ${bb.length === 1 ? 'Teil' : 'Teile'}`]].filter(Boolean), { scroll: 1 }) + `${help([
       ['Kaufen', 'Ein Tipp auf den Preis kauft. Tippst du ein Teil an, siehst du den Vergleich mit deinem.'],
       ['Fahrender Händler', 'Alle vier Stunden zieht er vorbei und bleibt drei. Er bringt zwei Teile, die deinem Helden nützen, dazu Edelstein, Tränke und Rohstoffe. Für Gold zeigt er andere Ware.'],
       ['Verkaufen', 'Verkauft wird nur Ausrüstung bis Grün, die du nicht tragen kannst oder die nichts verbessert. Geschütztes, Set-Teile, Erbstücke und Gespeichertes bleiben.'],
+      ['Tausch', 'Fünf Stück eines Rohstoffs gegen zwei einer anderen Art derselben Stufe. Gut für Überschuss, etwa Stoff, wenn Erz fehlt.'],
       ['Reittiere', 'Sie verkürzen die Wege zwischen den Kämpfen, gehören diesem Helden und bleiben über die Wiedergeburt.'],
       ['Rückkauf', `Die letzten ${G.BUYBACK_MAX} verkauften Teile dieses Helden ohne Plunder, zum Verkaufspreis.`],
       ['Taschen', 'Eine neue Tasche füllt einen freien Platz oder ersetzt deine kleinste.']
@@ -153,10 +181,10 @@ function viewBags(ch) {
   const tools = !used ? '' : sel
     ? `<div class="bagbar"><div class="unit"><span class="small">${sel.size ? `<b>${sel.size}</b> ausgewählt · ${G.money(selVal)}` : 'Tippe Gegenstände an'}</span><button class="sm" data-act="selAll">Alle auswählen</button></div><div class="bb"><button class="pri" data-act="selSell" ${dis}>Verkaufen</button>${ch.prof.ench !== undefined ? `<button data-act="selDe" ${dis}>Entzaubern</button>` : ''}<button data-act="selLock" ${dis}>Schützen</button><button data-act="selEnd">Fertig</button></div></div>`
     : `<div class="bagbar"><div class="bb">${junk.length ? `<button class="pri" data-act="sellJunk">Plunder verkaufen <span class="small nw">${G.money(junkVal)}</span></button>` : ''}<button data-act="selStart">Mehrere auswählen</button></div></div>`;
-  return head + `${rewardTodo(ch)}${chestPanel()}` + secs('inv', [['Inventar', `<div class="panel">${h3('Inventar', `${used} von ${cap} Plätzen`)}${fillBar(used, cap)}
+  return head + `${rewardTodo(ch)}${chestPanel(ch)}` + secs('inv', [['Inventar', `<div class="panel">${h3('Inventar', `${used} von ${cap} Plätzen`)}${fillBar(used, cap)}
       ${full ? '<div class="offnote">Taschen voll. Neue Beute wird sofort verkauft. Verkaufe Plunder oder kaufe größere Taschen beim Händler.</div>' : ''}
       ${used ? find('bagQ') + filter('bagF', [['all', 'Alle'], ['gear', 'Ausrüstung'], ['up', `▲ Besser${nUp ? ' ' + nUp : ''}`], ['junk', `Plunder${junk.length ? ' ' + junk.length : ''}`]]) : '<div style="height:8px"></div>'}
-      ${rows(items)}${tools}</div>`]], { q: 'bagQ', scroll: 1 }) + `${help([['Zeichen', 'Zahl = Gegenstandsstufe · ▲ besser · ◆ Set · ✧ Erbstück · ✦ verzaubert · ● ○ Sockel · ⚡ Effekt · ✕ nicht nutzbar · 🔒 geschützt'], ['Was heißt besser?', 'Es zählt, wie stark dein Held mit dem Teil wäre, mit Talenten, Sets, Sockeln und Effekten. Die Gegenstandsstufe allein entscheidet nichts.'], ['Schutz', 'Geschütztes wird nie verkauft oder entzaubert. Einschalten unter „Bearbeiten“. Eine Wiedergeburt übersteht nur, was in der Bank liegt.'], ['Schatztruhen', 'Holz: Gold und Rohstoffe. Silber: mehr Gold und ein Teil ab Grün. Gold: viel Gold, ein Edelstein und mindestens ein blaues Teil. Die Beute passt zu dem Helden, der öffnet.']])}`;
+      ${rows(items)}${tools}</div>`]], { q: 'bagQ', scroll: 1 }) + `${help([['Zeichen', 'Zahl = Gegenstandsstufe · ▲ besser · ◆ Set · ✧ Erbstück · ✦ verzaubert · ● ○ Sockel · ⚡ Effekt · ✕ nicht nutzbar · 🔒 geschützt'], ['Was heißt besser?', 'Es zählt, wie stark dein Held mit dem Teil wäre, mit Talenten, Sets, Sockeln und Effekten. Die Gegenstandsstufe allein entscheidet nichts.'], ['Schutz', 'Geschütztes wird nie verkauft oder entzaubert. Einschalten unter „Bearbeiten“. Eine Wiedergeburt übersteht nur, was in der Bank liegt.'], ['Schatztruhen', 'Jede Truhe stammt aus einem Gebiet oder Dungeon und bringt Rohstoffe, Ausrüstung und Sammelstücke von dort. Holz: Gold, Rohstoffe, oft ein Teil. Silber: mehr Gold und immer ein Teil, oft blau. Gold: viel Gold, ein Edelstein und ein blaues Teil, ab Stufe 40 manchmal episch. Die Beute passt zu dem Helden, der öffnet.']])}`;
 }
 
 // ---------- Item-Hilfen: Sockel & Aufwertung ----------
@@ -176,7 +204,7 @@ function itemEdits(ch, it) {
   if (G.kitOk(it)) row('🧵', 'Rüstungsbesatz', it.kit ? G.esc(it.kit.n) : 'Noch keiner', 'kitOpen', 'Auswählen');
   if (it.k !== 'junk' && it.k !== 'bag' && G.enchOptions(ch, it).length) row('✨', 'Verzaubern', it.ench ? G.esc(it.ench.n.replace(/^Verzaubert: /, '')) : 'Noch nicht verzaubert', 'enOpen', 'Auswählen');
   if (inv && !it.lock && ch.prof.ench !== undefined && it.q >= 2) row('✨', 'Entzaubern', 'Zerlegt das Teil in Verzauberstoffe', 'de', 'Entzaubern');
-  if (inv) row('🏦', 'Bank', 'Für alle Charaktere nutzbar', 'toBank', 'Einlagern');
+  if (inv) row('🏦', 'Bank', 'Für alle Helden nutzbar', 'toBank', 'Einlagern');
   row(it.lock ? '🔒' : '🔓', 'Schutz', it.lock ? 'Wird nie verkauft oder entzaubert' : 'Nie verkaufen oder entzaubern', 'lock', it.lock ? 'Aufheben' : 'Schützen');
   return L.join('');
 }

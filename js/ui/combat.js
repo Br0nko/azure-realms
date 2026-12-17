@@ -110,7 +110,7 @@ function sessionView(ch, C) {
     <span>Niederlagen</span><span class="${s.deaths ? 'bad' : ''}">${s.deaths || 0}</span>
     <span>Beute</span><span>${loot}</span></div>
     ${s.best && s.best.length ? `<div class="small muted" style="margin-top:6px">Beste Funde</div><div class="small">${s.best.slice().sort((a, b) => b.q - a.q).map(b => `${b.i} <span class="q${b.q}">${G.esc(b.n)}</span>`).join('<br>')}</div>` : ''}
-    <div class="small muted" style="margin-top:6px">Die Sitzung beginnt beim Laden des Spiels oder beim Charakterwechsel.</div>`;
+    <div class="small muted" style="margin-top:6px">Die Sitzung beginnt beim Laden des Spiels oder beim Heldenwechsel.</div>`;
 }
 // Schadensaufschlüsselung je Fähigkeit (laufende Sitzung)
 function dmgTable(C) {
@@ -192,7 +192,8 @@ G.nextGoal = ch => {
   }
   const P = G.endPath(ch), no = `<span class="muted">Schritt ${P.at + 1} von 3:</span> `;
   if (P.next) return { t: no + P.next.n, act: 'goSub', v: P.steps[P.at].go, i: P.steps[P.at].i };
-  return { t: `${no}Wiedergeburt für +${G.prestigePoints(ch)} ✦`, act: 'goSub', v: 'fame|prestige', i: '✦' };
+  const E = G.endGoals(ch);
+  return { t: `<b>Ziele auf 60</b> <span class="muted">· Empfohlen: ${G.esc(E.rec.n)}</span>`, act: 'goals60', v: '', i: '🎯' };
 };
 // Bewegungen im Kampf: kurze Stöße bei Treffern, Aufblitzen bei kritischen Treffern, Auftritt der Bosse
 const calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -286,6 +287,9 @@ function placeHtml(ch, C) {
     const pr = x.k === 'kill' || x.k === 'drop' ? `${sc.st.p}/${need}` : x.k === 'mats' ? `${Math.min(G.sagaHave(x), need)}/${need}` : '';
     h += `<div class="unit small pline qrow" data-act="goSub" data-v="map|saga"><span>📖 <span class="${on ? 'quest' : 'muted'}">${G.esc(x.d)}</span>${on ? '' : ` <span class="muted">(${G.esc(G.sagaWhere(x))})</span>`}</span>${pr ? `<b>${pr}</b>` : ''}</div>`;
   }
+  // Fehlende Sammelstücke an diesem Ort (sobald der Held das erste Stück besitzt)
+  const cz = ch.loc.type === 'zone' ? G.curiosAt(G.ZONE_MAP[ch.loc.id].base || ch.loc.id) : C.run ? G.curiosAt(ch.loc.id) : [], ck = cz.filter(c => G.curioHas(c.id)).length;
+  if (cz.length && ck < cz.length && Object.keys(G.curios()).length) h += `<div class="small muted pnote qrow" data-act="goSub" data-v="fame|curio">🏺 Sammelstücke in Truhen von hier: ${ck}/${cz.length}</div>`;
   const bh = (ch.bounty ? ch.bounty.list : []).filter(b => (b.k === 'rare' ? b.id : b.id.split('|')[0]) === ch.loc.id);
   if (bh.length) h += `<div class="small gold pnote">📌 Kopfgeld: ${bh.map(b => G.esc(b.n)).join(', ')}</div>`;
   return h;

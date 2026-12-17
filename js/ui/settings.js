@@ -31,7 +31,7 @@ function setLoot(ch) {
       ${setSw('useCons', '🧪', 'Tränke und Elixiere nutzen', 'Auch Wetzsteine, Zauberöl und Essen.')}
     ${LOOT_KEYS.some(k => s[k] !== def[k]) ? '<button class="sm wide" data-act="lootDef">Beute-Regeln auf Standard zurücksetzen</button>' : ''}</div>`, `${['autoEquip', 'autoGem', 'useCons'].filter(k => s[k]).length} von 3 an`]];
 }
-// Automatik: für alle Charaktere und nur für den aktiven
+// Automatik: für alle Helden und nur für den aktiven
 function setAuto(ch) {
   const a = G.autoCfg(ch), done = a.done || {}, M = G.MAX_LEVEL;
   const cb = (k, i, t, d) => setRow(i, t, d, `<input type="checkbox" class="sw" data-act-change="autoSet" data-v="${k}" ${a[k] ? 'checked' : ''}>`, 1);
@@ -84,8 +84,11 @@ function setSave() {
       <div class="kvh">Sichern und übertragen</div>
       ${setRow('📤', 'Code erstellen', 'Als Sicherung oder für ein anderes Gerät.', '<button class="sm pri" data-act="export">Erstellen</button>')}
       ${setRow('📥', 'Code einfügen', 'Vor dem Laden siehst du, was darin steckt.', '<button class="sm" data-act="import">Einfügen</button>')}
+      <div class="kvh">Automatische Sicherung</div>
+      ${G.backups().map((b, i) => setRow('🛟', new Date(b.t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }), G.esc(b.c || ''), `<button class="sm" data-act="bakLoad" data-v="${i}">Laden …</button>`)).join('') || '<div class="small muted">Die erste Sicherung entsteht beim nächsten Speichern.</div>'}
+      <div class="small muted">Einmal am Tag und vor dem Laden eines anderen Spielstands legt das Spiel eine Kopie in diesem Browser ab. Die zwei jüngsten bleiben.</div>
       <div class="kvh">Neu anfangen</div>
-      ${setRow('🗑️', 'Alles löschen', 'Alle Charaktere und der gesamte Fortschritt.', '<button class="sm danger" data-act="wipe">Löschen …</button>')}</div>`]];
+      ${setRow('🗑️', 'Alles löschen', 'Alle Helden und der gesamte Fortschritt.', '<button class="sm danger" data-act="wipe">Löschen …</button>')}</div>`]];
 }
 function viewSave(ch) {
   const app = UI.sub.settings === 'app';

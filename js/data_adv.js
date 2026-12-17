@@ -68,7 +68,37 @@
       { t: 'Verhandeln', d: 'Mal so, mal so', f: (ch, L) => (G.chance(0.5) ? `Du redest so lange, bis sie dir Geld geben, damit du gehst: ${gold(ch, L, 10)}.` : `Sie lassen dich durch, mehr nicht. Immerhin: +${xp(ch, L, 2)}.`) }] },
     { id: 'stern', i: '🌠', n: 'Gefallener Stern', x: 'In einem kleinen Krater liegt ein warmer, leuchtender Stein.', min: 12, o: [
       { t: 'Den Stein zerlegen', d: 'Seltene Materialien', f: (ch, L) => `Du gewinnst ${mat(ch, L, 'ess', 2)} und ${mat(ch, L, 'shard', 1)}.` },
-      { t: 'Sich etwas wünschen', d: 'Eine zufällige Wirkung für 20 Min.', f: ch => buff(ch, '🌠', 'Sternenwunsch', G.pick([{ dmgPct: 15 }, { xpPct: 20 }, { goldPct: 60 }, { leechPct: 4 }, { hastePct: 12 }]), 15) }] }
+      { t: 'Sich etwas wünschen', d: 'Eine zufällige Wirkung für 20 Min.', f: ch => buff(ch, '🌠', 'Sternenwunsch', G.pick([{ dmgPct: 15 }, { xpPct: 20 }, { goldPct: 60 }, { leechPct: 4 }, { hastePct: 12 }]), 15) }] },
+    { id: 'sammler', i: '🧐', n: 'Wandernder Sammler', x: 'Ein Mann mit einem Rucksack voller Kisten mustert dich. „Ich tausche Truhen gegen Rohstoffe. Ehrlich!“', min: 8, o: [
+      { t: 'Rohstoffe gegen eine Truhe', d: 'Silbertruhe von hier', m: ['cloth', 20], f: (ch, L) => `Er reicht dir eine schwere Kiste: ${chest(ch, L, 'silver')}.` },
+      { t: 'Ihn ausfragen', d: 'Erfahrung', f: (ch, L) => `Er kennt jede Truhe im Land und erzählt gern davon. +${xp(ch, L, 4)}.` }] },
+    { id: 'brunnen', i: '⛲', n: 'Wunschbrunnen', x: 'Ein moosiger Brunnen, auf seinem Grund glitzern Münzen.', o: [
+      { t: 'Eine Münze hineinwerfen', d: 'Ein Wunsch für 15 Min.', c: 3, f: ch => buff(ch, '⛲', 'Erfüllter Wunsch', G.pick([{ dropPct: 30 }, { xpPct: 20 }, { goldPct: 40 }, { hpPct: 15 }]), 10) },
+      { t: 'Münzen herausfischen', d: 'Gold, aber das bringt Unglück', f: (ch, L) => (G.chance(0.7) ? `Nasse Ärmel, volle Taschen: ${gold(ch, L, 12)}.` : (hurt(0.25), 'Ein Stein löst sich und trifft dich am Kopf. Der Brunnen ist nachtragend.')) }] },
+    { id: 'baer', i: '🐻', n: 'Hungriger Bär', min: 8, x: 'Ein Bär versperrt den Pfad und schnüffelt an deinem Rucksack.', o: [
+      { t: 'Ihn mit Fleisch füttern', d: 'Er bewacht dich 20 Min.', m: ['meat', 8], f: ch => `Satt trottet er hinter dir her. ${buff(ch, '🐻', 'Bärenfreund', { dmgTakenPct: -8, thornsPct: 10 }, 15)}` },
+      { t: 'Kämpfen', d: 'Starker Gegner, Ausrüstung', f: () => { foe('Zorniger Bär', 'item'); return 'Der Bär richtet sich auf und brüllt.'; } }] },
+    { id: 'barde', i: '🎻', n: 'Reisender Barde', x: '„Ein Lied für eine Münze, oder eine Geschichte für ein Lied?“', o: [
+      { t: 'Ein Lied bezahlen', d: 'Mehr Erfahrung für 20 Min.', c: 4, f: ch => `Die Melodie bleibt dir im Kopf. ${buff(ch, '🎻', 'Heldenlied', { xpPct: 20 }, 15)}` },
+      { t: 'Eine Geschichte erzählen', d: 'Ruf, mehr mit vollendeten Sagen', f: (ch, L) => { const n = Object.keys(G.acc.saga || {}).length; return n ? `Er lauscht gebannt deiner Saga und will ein Lied daraus machen. +${rep(ch, 150 + 100 * n)}.` : `Er nickt höflich. Vielleicht erlebst du bald Größeres. +${rep(ch, 60)}.`; } }] },
+    { id: 'unwetter', i: '⛈️', n: 'Aufziehendes Unwetter', x: 'Der Himmel wird schwarz, die ersten Tropfen fallen.', o: [
+      { t: 'Unterstellen', d: '8 Min. Erholung', f: ch => { const was = ch.rest || 0; ch.rest = Math.min(G.restCap(), was + 8); return `Unter einem Felsvorsprung döst du ein: +${Math.round(ch.rest - was)} Min. Erholung.`; } },
+      { t: 'Im Regen sammeln', d: 'Kräuter und Fisch', f: (ch, L) => `Der Regen lockt alles hervor: ${mat(ch, L, 'herb', 5)} und ${mat(ch, L, 'fish', 5)}.` }] },
+    { id: 'karte', i: '🗺️', n: 'Zerrissene Karte', x: 'Unter einem Stein klemmt die Hälfte einer Schatzkarte. Das Kreuz ist ganz in der Nähe.', min: 10, o: [
+      { t: 'Dem Kreuz folgen', d: 'Ein Grabräuber war schneller', f: () => { foe('Grabräuber', 'silver'); return 'Am Kreuz gräbt schon jemand. Er dreht sich um und zieht ein Messer.'; } },
+      { t: 'Die Karte verkaufen', d: 'Gold', f: (ch, L) => `Ein Abenteurer zahlt gut für Träume: ${gold(ch, L, 10)}.` }] },
+    { id: 'schmied', i: '⚒️', n: 'Wandernder Schmied', x: 'Ein Schmied hat seinen Amboss am Wegrand aufgestellt. „Bring mir Erz, und ich schärfe deine Waffe.“', min: 6, o: [
+      { t: 'Erz geben', d: 'Mehr Schaden für 20 Min.', m: ['ore', 10], f: ch => `Die Klinge singt, als er fertig ist. ${buff(ch, '⚒️', 'Frisch geschärft', { dmgPct: 12, critAdd: 2 }, 15)}` },
+      { t: 'Zusehen und lernen', d: 'Erfahrung', f: (ch, L) => `Du lernst, wie man eine Kante richtig führt. +${xp(ch, L, 4)}.` }] },
+    { id: 'pilgerin', i: '🙏', n: 'Erschöpfte Pilgerin', min: 8, x: 'Eine Pilgerin sitzt am Wegrand, ihre Füße sind wund. „Der Schrein ist nicht mehr weit, aber ich schaffe es nicht allein.“', o: [
+      { t: 'Ihr Kräuter für einen Umschlag geben', d: 'Ruf und ein Segen', m: ['herb', 8], f: ch => `Sie segnet dich zum Dank. +${rep(ch, 150)}. ${buff(ch, '🙏', 'Segen der Pilgerin', { hpRegPct: 2, hpPct: 8 }, 15)}` },
+      { t: 'Sie zum Schrein begleiten', d: 'Erfahrung und Ruf', f: (ch, L) => `Ihr kommt bei Sonnenuntergang an. +${xp(ch, L, 6)}, +${rep(ch, 80)}.` }] },
+    { id: 'fischer', i: '🎣', n: 'Alter Fischer', x: 'Ein Fischer flickt sein Netz. „Hilfst du mir, teile ich den Fang.“', o: [
+      { t: 'Beim Flicken helfen', d: 'Fisch', f: (ch, L) => `Am Abend ist das Netz voll: ${mat(ch, L, 'fish', 8)}.` },
+      { t: 'Ihm Stoff für ein neues Netz geben', d: 'Er erzählt von einer versteckten Truhe', m: ['cloth', 12], f: (ch, L) => `Er zeigt dir eine Stelle am Ufer, halb im Sand vergraben: ${chest(ch, L, G.chance(0.25) ? 'gold' : 'silver')}.` }] },
+    { id: 'ruine', i: '🏛️', n: 'Eingestürzte Ruine', x: 'Zwischen den Trümmern eines alten Turms ragt eine Kiste hervor, halb verschüttet.', min: 15, o: [
+      { t: 'Ausgraben', d: 'Truhe, kostet Zeit und Kraft', f: (ch, L) => { hurt(0.15); return `Nach einer Stunde Graben ist die Kiste frei: ${chest(ch, L, G.chance(0.2) ? 'gold' : G.chance(0.5) ? 'silver' : 'wood')}.`; } },
+      { t: 'Die Inschrift lesen', d: 'Erfahrung', f: (ch, L) => `Eine Chronik der alten Kriege. +${xp(ch, L, 6)}.` }] }
   ];
   G.ENC_MAP = {}; G.ENC.forEach(e => { G.ENC_MAP[e.id] = e; });
   const encL = ch => { const z = ch.loc.type === 'zone' && G.ZONE_MAP[ch.loc.id]; return z ? G.clamp(ch.level, z.lv[0], z.lv[1]) : ch.level; };
@@ -77,16 +107,21 @@
     last.push(e.id); if (last.length > 6) last.shift();
     const L = encL(ch);
     G.C.enc = Object.assign({ id: e.id, i: e.i, n: e.n, x: e.x, o: e.o, L, t: G.ENC_TIME }, e.mk ? e.mk() : null);
-    G.C.enc.o = G.C.enc.o.map(o => Object.assign({}, o, o.c ? { cost: Math.round(G.mobMoney(L) * o.c) } : null));
+    G.C.enc.o = G.C.enc.o.map(o => Object.assign({}, o, o.c ? { cost: Math.round(G.mobMoney(L) * o.c) } : null, o.m ? { need: { p: o.m[0], t: G.tier(L), n: o.m[1] } } : null));
     G.log(`❓ <b>${e.n}</b> kreuzt deinen Weg. Dir bleiben ${G.ENC_TIME} Sek. für eine Antwort.`, 'sys', 'sys');
     if (!G.quiet && G.UI && G.UI.toast) G.UI.toast(`${e.i} Begegnung: ${e.n}`);
   };
+  // Waren für eine Antwort: die Art ab der Stufe des Ortes, niedrigste zuerst
+  G.encHave = w => { let n = 0; for (let t = w.t; t <= 5; t++) n += G.acc.mats[w.p + t] || 0; return n; };
+  G.encPay = w => { let need = w.n; for (let t = w.t; t <= 5 && need > 0; t++) { const id = w.p + t, k = Math.min(need, G.acc.mats[id] || 0); G.acc.mats[id] -= k; need -= k; } };
   // Nach jedem Kampf im Gebiet
   G.encRoll = ch => { const C = G.C; if (ch.loc.type !== 'zone' || C.enc || C.encFoe || C.qx || !(C.encCd <= 0) || ch.level < 3 || !G.chance(G.ENC_P)) return; G.encStart(ch); };
   G.encAnswer = (ch, i) => {
     const e = G.C && G.C.enc, o = e && e.o[i]; if (!o) return null;
     if (o.cost && G.acc.money < o.cost) return { err: 'Nicht genug Gold.' };
+    if (o.need && G.encHave(o.need) < o.need.n) return { err: `Nicht genug ${G.MSPEC_N[o.need.p]}.` };
     if (o.cost) G.acc.money -= o.cost;
+    if (o.need) G.encPay(o.need);
     const D = G.ENC_MAP[e.id], txt = (o.f || D.f)(ch, e.L, o);
     G.C.enc = null; G.C.encCd = G.ENC_WAIT; G.stat('enc', 1);
     G.log(`${e.i} <b>${e.n}</b>: ${txt}`, 'loot', 'imp'); G.save(); G.dirty();
@@ -142,7 +177,6 @@
     const fx = {}, add = (o, n = 1) => { for (const k in o) fx[k] = (fx[k] || 0) + o[k] * n; };
     if (ch.encB) add(ch.encB.fx);
     const r = runOf(ch); if (r) for (const id in r.bless) if (G.BLESS[id]) add(G.BLESS[id].fx, r.bless[id]);
-    const T = (G.acc && G.acc.trials) || {}; for (const id in T) if (G.TRIALS[id]) add(G.TRIALS[id].fx);
     return fx;
   };
   G.delveMult = (d, i) => (1 + G.DELVE.depth * (d - 1)) * (1 + G.DELVE.room * i);
@@ -269,6 +303,8 @@
       const ilvl = ch.level + 4 + Math.round(1.5 * (r.d - 1)) + (ch.prestige || 0) * 3, mk = cat => G.fitItem(ch, G.ARMOR_SLOTS.includes(cat) ? { ilvl, q: 3, type: `${cat}:${G.bestArmor(G.CLASSES[ch.cls], ch.level)}` } : { ilvl, q: 3, cat });
       ch.qrew = ch.qrew || []; ch.qrew.push({ z: `Tiefe Stollen, Tiefe ${r.d}`, b: r.boss, items: [mk('weapon'), mk(G.pick(G.ARMOR_SLOTS)), mk(G.pick(['ring', 'neck', 'trinket', 'back']))] });
     }
+    // Rolle der Stollen: Rohstoffe und Edelsteine. Jeder Sieg bringt einen Edelstein, der erste auf einer Tiefe zwei
+    for (let k = first ? 2 : 1; k > 0; k--) G.dropGem(ch, ch.level);
     G.stat('delves', 1); G.gainRep('silver', 150); home(ch);
     G.log(`🏆 Tiefe Stollen geschafft (Tiefe ${r.d})!${first ? ` Tiefe ${r.d + 1} ist jetzt offen.` : ''}`, 'lvl', 'imp'); G.sfx && G.sfx('ach');
     end(ch, 'win', o, r);
@@ -278,10 +314,10 @@
   // ---------- Prüfungen: freiwillige Erschwernis ab einer Wiedergeburt ----------
   G.TRIAL_DEATHS = 10;
   G.TRIALS = {
-    dry: { n: 'Leere Flaschen', i: '🧪', d: 'Keine Tränke, Elixiere, Wetzsteine und kein Essen.', fx: { hpPct: 3 } },
-    plain: { n: 'Schlichtes Gewand', i: '🧥', d: 'Nur Ausrüstung bis grüne Qualität, auch keine Erbstücke.', fx: { dropPct: 6 } },
-    foes: { n: 'Raue Welt', i: '👹', d: 'Alle Gegner haben 35 % mehr Gesundheit und 20 % mehr Schaden.', fx: { dmgPct: 3 } },
-    life: { n: 'Zähes Leben', i: '🕯️', d: `Höchstens ${G.TRIAL_DEATHS} Niederlagen bis Stufe 60.`, fx: { xpPct: 5 } }
+    dry: { n: 'Leere Flaschen', i: '🧪', d: 'Keine Tränke, Elixiere, Wetzsteine und kein Essen.' },
+    plain: { n: 'Schlichtes Gewand', i: '🧥', d: 'Nur Ausrüstung bis grüne Qualität, auch keine Erbstücke.' },
+    foes: { n: 'Raue Welt', i: '👹', d: 'Alle Gegner haben 35 % mehr Gesundheit und 20 % mehr Schaden.' },
+    life: { n: 'Zähes Leben', i: '🕯️', d: `Höchstens ${G.TRIAL_DEATHS} Niederlagen bis Stufe 60.` }
   };
   G.trialOn = (ch, id) => !!(ch && ch.trial && ch.trial.id === id);
   G.trialFoe = (ch, k) => (G.trialOn(ch, 'foes') ? (k === 'dmg' ? 1.2 : 1.35) : 1);
@@ -294,7 +330,7 @@
     if (!ch.trial || ch.level < G.MAX_LEVEL) return;
     const id = ch.trial.id, T = G.TRIALS[id]; delete ch.trial; if (!T) return;
     G.acc.trials = G.acc.trials || {}; G.acc.trials[id] = Date.now();
-    G.log(`🏵️ Prüfung „${T.n}“ bestanden: ${G.fxDesc(T.fx)} für alle Charaktere, dauerhaft.`, 'lvl', 'imp'); G.toast(`🏵️ Prüfung bestanden: ${T.n}`); G.sfx && G.sfx('ach');
+    G.log(`🏵️ Prüfung „${T.n}“ bestanden: +${G.FAME.trial} Ruhm.`, 'lvl', 'imp'); G.toast(`🏵️ Prüfung bestanden: ${T.n}`); G.sfx && G.sfx('ach');
     G.recalc(); G.autoEquipInv(ch); G.save(); G.dirty();
   };
 })(window.G);
