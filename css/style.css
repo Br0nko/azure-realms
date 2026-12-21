@@ -65,7 +65,7 @@ textarea{width:100%;min-height:90px;font:12px monospace;color:inherit;background
 .list .it:last-child{border-bottom:0}
 .list .it:hover{background:#1c1c24}
 .q0{color:var(--q0)} .q1{color:var(--q1)} .q2{color:var(--q2)} .q3{color:var(--q3)} .q4{color:var(--q4)} .q5{color:var(--q5)}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:10px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));box-sizing:border-box}
 @media(min-width:700px){#modal{align-items:center}}
 .mbox{background:#121218;border:1px solid #3a3a46;border-radius:10px;padding:14px;width:100%;max-width:440px;max-height:85vh;overflow-y:auto}
 .tt .name{font-size:15px;font-weight:700}
@@ -707,7 +707,8 @@ body:has(.ccbar) #toast{bottom:165px}
 .ttree .trow.r0>.rl::before{top:50%}
 .subtabs.many button{position:relative}.subtabs.many .dot{position:absolute;top:5px;right:6px;margin:0}
 .ccbar{margin:auto -12px -8px;bottom:-8px}
-.mbox{max-height:94vh}
+/* Höhe am sichtbaren Bereich messen, nicht an 100vh: sonst ragt das Fenster bei sichtbarer Adressleiste oben aus dem Bild */
+.mbox{max-height:94vh;max-height:min(94vh,100%);box-sizing:border-box}
 .sec>.chcard,.sec>.chnew{margin-bottom:8px}
 /* Talentbaum: bis zu vier Talente je Reihe, scrollt in seinem Kasten */
 .panel.ttree{display:flex;flex-direction:column;box-sizing:border-box}
