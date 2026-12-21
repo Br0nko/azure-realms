@@ -52,6 +52,8 @@
     const s = { id: 'i_' + id, inst: id, n: `Rüstzeug ${suf}`, suf, size: slots.length, slots, bonus: [{ n: 2, fx: two }, { n: 3, fx: three }, { n: 5, fx: five }] };
     G.SETS.push(s); G.SET_MAP[s.id] = s; G.ISET_MAP[id] = s;
   }
+  // Rüstzeug fällt nur in Dungeons ohne Klassen-Set: je Instanz genau ein Set (alte Teile behalten ihre Boni)
+  G.isetDrop = id => (G.SET_SRC[id] === undefined && G.ISET_MAP[id]) || null;
   G.setOn = () => true;  // Zählt angelegte Teile; bei Instanz-Sets zählt jede Art (Halskette, Ring, Talisman) nur einmal
   G.setCounts = ch => {
     const r = {}, seen = {};
@@ -75,7 +77,7 @@
     return it;
   };
   G.instDrop = (ch, d, ilvl, sum) => {
-    if (!G.ISET_MAP[d.id] || !G.chance(d.raid ? 0.25 : 0.2)) return;
+    if (!G.isetDrop(d.id) || !G.chance(d.raid ? 0.25 : 0.2)) return;
     const it = G.genInstItem(ch, d, ilvl, d.raid ? 4 : 3); if (it) G.gainItem(ch, it, sum);
   };
   G.genSetItem = (ch, t, ilvl, q) => {
@@ -249,7 +251,9 @@
     if (id === 'exalted') return P(Math.max(0, ...Object.values(G.acc.rep || {})), 42000);
     return null;
   };
-  G.achPoints = () => G.achList().reduce((s, a) => s + (G.acc.ach[a.id] ? a.p : 0), 0);
+  // Erfolge geben direkt Ruhm: 1 bis 3 je Erfolg, je nach Schwierigkeit
+  G.achFame = a => Math.max(1, Math.round(a.p / 10));
+  G.achPoints = () => G.achList().reduce((s, a) => s + (G.acc.ach[a.id] ? G.achFame(a) : 0), 0);
   G.checkAch = () => {
     if (!G.acc) return;
     let got = false;
@@ -258,7 +262,7 @@
       let ok = false; try { ok = a.f(); } catch (e) { ok = false; }
       if (ok) {
         G.acc.ach[a.id] = Date.now(); got = true;
-        G.log(`🏅 Erfolg: <b>${a.n}</b> (+${a.p} Punkte)`, 'lvl');
+        G.log(`🏅 Erfolg: <b>${a.n}</b> (+${G.achFame(a)} Ruhm)`, 'lvl');
         G.toast(`🏅 Erfolg: ${a.n}`);
         G.notify('Erfolg errungen', a.n);
         G.sfx('ach');
@@ -606,12 +610,12 @@
     { id: 'jc_ring' + t, p: 'jewel', t, req: (t - 1) * 60 + 10, n: `Gefasster Ring ${ROM5[t - 1]}`, mats: { ['ore' + t]: 6 }, make: { cat: 'ring', plain: 1 } },
     { id: 'jc_neck' + t, p: 'jewel', t, req: (t - 1) * 60 + 35, n: `Gefasste Halskette ${ROM5[t - 1]}`, mats: { ['ore' + t]: 8 }, make: { cat: 'neck', plain: 1 } }
   ].forEach(r => { G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r; });
-  // Meta-Edelsteine: nur im Kopf-Sockel, wirken ab 4 weiteren gesockelten Edelsteinen
-  G.META_NEED = 4;
+  // Meister-Edelsteine: nur im Kopf-Sockel, wirken ab 2 weiteren gesockelten Edelsteinen (v99: leichter und stärker)
+  G.META_NEED = 2;
   G.META = {
-    gem_mcrit: { n: 'Glühender Sturmdiamant', fx: { critDmg: 15 } },
-    gem_mhp: { n: 'Unverwüstlicher Erddiamant', fx: { hpPct: 6 } },
-    gem_mleech: { n: 'Blutdurstiger Schattendiamant', fx: { leechPct: 2 } }
+    gem_mcrit: { n: 'Glühender Sturmdiamant', fx: { critDmg: 25 } },
+    gem_mhp: { n: 'Unverwüstlicher Erddiamant', fx: { hpPct: 8 } },
+    gem_mleech: { n: 'Blutdurstiger Schattendiamant', fx: { leechPct: 3 } }
   };
   for (const id in G.META) {
     G.MATS[id] = { n: G.META[id].n, t: 3, cat: 'Edelstein' };
@@ -816,7 +820,7 @@
   G.saveGearSet = (ch, i) => {
     const ids = {};
     for (const s of G.SLOTS) if (ch.eq[s]) ids[s] = ch.eq[s].id;
-    ch.gsets[i] = { n: `Ausrüstung ${i + 1}`, ids };
+    ch.gsets = ch.gsets || [null, null, null, null]; ch.gsets[i] = { n: `Ausrüstung ${i + 1}`, ids };
     G.dirty();
   };
   G.loadGearSet = (ch, i) => {

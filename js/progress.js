@@ -30,7 +30,7 @@
     p.xp += Math.round(xp);
     while (p.xp >= G.paraNeed(p.lvl)) {
       p.xp -= G.paraNeed(p.lvl); p.lvl++;
-      if (!quiet) { G.log(`⭐ Paragon-Stufe ${p.lvl}! Ein Paragon-Punkt ist frei (Held → Talente).`, 'lvl', 'imp'); G.toast(`⭐ Paragon ${p.lvl}`); G.sfx('lvl'); }
+      if (!quiet) { G.log(`🔷 Paragon-Stufe ${p.lvl}! Ein Paragon-Punkt ist frei (Held → Talente).`, 'lvl', 'imp'); G.toast(`🔷 Paragon ${p.lvl}`); G.sfx('lvl'); }
       if (ch.autoPara && G.PARA[ch.autoPara]) { p.pts[ch.autoPara] = (p.pts[ch.autoPara] || 0) + 1; G.recalc(); }
     }
     G.dirty();
@@ -126,31 +126,47 @@
   }
 
   // ---------- Beute ----------
+  // Qualität nach Gegnerstufe (v99): anfangs Grau und Weiß, gelegentlich Grün; Blau wird mit der Stufe häufiger,
+  // Episches fällt in der Welt erst ab Stufe 50 und nur sehr selten. Werte je Kampf ohne Glücksboni.
+  G.lootOdds = L => {
+    const t = G.clamp((L - 1) / 59, 0, 1);
+    return {
+      junk: 0.45 - 0.13 * t,                                   // Grau: 45 % → 32 %
+      white: 0.13 - 0.08 * t,                                  // Weiß: 13 % → 5 %
+      green: 0.02 + 0.05 * t,                                  // Grün: 2 % → 7 %
+      blue: L < 10 ? 0 : 0.0006 + 0.0084 * t * t,              // Blau: ab Stufe 10, bis 0,9 %
+      epic: L < 50 ? 0 : 0.00005 + 0.00025 * (L - 50) / 10     // Lila: ab Stufe 50, höchstens 0,03 %
+    };
+  };
   G.rollLoot = (ch, m, sum) => {
     const drop = 1 + mod('dropPct');
     const hz = G.hardZone(ch), ilvlBonus = (ch.prestige || 0) * 2 + (hz ? G.HARD.ilvl : 0);
     // Schwere Gebiete: eine Ausrüstungsart fällt besonders oft
     const gear = o => (hz && G.chance(G.HARD.focus) ? G.fitItem(ch, Object.assign(o, { cat: hz.cat })) : G.genItem(Object.assign(o, { cls: ch.cls })));
-    if (G.chance(0.35)) G.gainItem(ch, G.genJunk(m.L), sum);
-    const e = m.elite ? 2.5 : 1;
+    const o = G.lootOdds(m.L), e = m.elite ? 2.5 : 1;
+    if (G.chance(o.junk)) G.gainItem(ch, G.genJunk(m.L), sum);
     const r = Math.random() / drop;
-    let q = null;
-    if (r < 0.0004 * e) q = 4; else if (r < 0.008 * e) q = 3; else if (r < 0.07 * e) q = 2; else if (r < 0.11) q = 1;
-    // Seltene Gegner: garantiert blau (5 % episch), etwas höhere Gegenstandsstufe
-    if (m.rare) { const rq = G.chance(0.05) ? 4 : 3; G.gainItem(ch, gear({ ilvl: m.L + ilvlBonus + 4, q: rq }), sum); }
+    let q = null, a = o.epic * e;
+    if (r < a) q = 4; else if (r < (a += o.blue * e)) q = 3; else if (r < (a += o.green * e)) q = 2; else if (r < a + o.white) q = 1;
+    // Seltene Gegner: immer etwas Gutes – bis Stufe 15 grün (selten blau), danach blau, ab Stufe 50 mit 3 % episch
+    if (m.rare) { const rq = m.L >= 50 && G.chance(0.03) ? 4 : m.L >= 15 || G.chance(0.25) ? 3 : 2; G.gainItem(ch, gear({ ilvl: m.L + ilvlBonus + 4, q: rq }), sum); }
     if (q !== null) G.gainItem(ch, gear({ ilvl: m.L + ilvlBonus + (q >= 3 ? 2 : 0), q }), sum);
     if (G.chance(0.006 * drop)) G.gainItem(ch, G.genBag(G.clamp(6 + 2 * Math.floor(m.L / 12), 6, 14)), sum);
   };
   G.HERO_ILVL = 3; G.HERO_EPIC = 0.1; // je heroischer Stufe: Gegenstandsstufen und Chance auf Episches von Dungeon-Bossen
   // Bossbeute. N = heroische Stufe, sum = Offline-Zusammenfassung
+  G.bossBlueP = (d, bossIdx, L) => (d.raid || bossIdx === d.bosses.length - 1 || L >= 55 ? 1 : G.clamp(0.25 + (L - 10) * 0.016, 0.25, 0.95));
   G.bossLoot = (ch, d, bossIdx, L, N, sum) => {
     const raid = !!d.raid, pr = (ch.prestige || 0) * 3, hN = G.HERO_ILVL * (N || 0);
-    const q = raid || G.chance(G.HERO_EPIC * (N || 0)) ? 4 : 3;
+    // Dungeon-Bosse: niedrige Dungeons eher grün, mit der Stufe öfter blau; der Endboss gibt immer Blau
+    const blueP = G.bossBlueP(d, bossIdx, L);
+    const qOf = () => raid || G.chance(G.HERO_EPIC * (N || 0)) ? 4 : G.chance(blueP) ? 3 : 2;
     const ilvl = (raid ? 66 + bossIdx * 2 : L + 3) + pr + hN;
     const n = raid ? 2 : 1;
     const setT = G.SET_SRC[d.id];
     for (let i = 0; i < n; i++) {
-      if (setT !== undefined && G.chance(raid ? 0.4 : 0.25)) G.gainItem(ch, G.genSetItem(ch, setT, ilvl, q), sum);
+      const q = qOf();
+      if (setT !== undefined && G.chance(raid ? 0.4 : 0.25)) G.gainItem(ch, G.genSetItem(ch, setT, ilvl, Math.max(q, 3)), sum);
       else if (G.chance(0.55)) {
         const e = G.pick(d.loot);
         G.gainItem(ch, G.genItem({ ilvl, q, type: e[1], w: e[2], name: e[0], cls: ch.cls }), sum);
@@ -163,7 +179,7 @@
       if (n) { G.addMat('core', n); if (sum) sum.mats += n; else G.log(`🔥 +${n} Glutkern`, 'loot'); }
     }
     G.instDrop(ch, d, ilvl, sum);
-    if (raid && G.chance(0.05)) G.dropMeta();
+    if (raid && G.chance(0.1)) G.dropMeta();
     if (!raid && G.chance(0.3)) G.gainItem(ch, G.genItem({ ilvl: L + hN, q: 2, cls: ch.cls }), sum);
     if (raid && bossIdx === d.bosses.length - 1 && G.chance(0.03 * (1 + mod('dropPct')))) {
       const it = G.genItem({ ilvl: 80 + pr + hN, q: 5, cls: ch.cls }); G.gainItem(ch, it, sum);
@@ -179,7 +195,7 @@
       G.stat('kills', 1); if (m.boss) { G.stat('bosses', 1); G.sesAdd('bosses', 1); }
       G.delveKill(ch, m, xp);
       if (G.hasPet(ch) && G.C.pet && !G.C.pet.dead) G.petGain(ch, m.boss ? 5 : 2);
-      G.gainRep('silver', m.boss ? 100 : 10); G.wskGain(ch, 1); G.dirty(); return;
+      G.gainRep('silver', m.boss ? 100 : 10); G.dirty(); return;
     }
     G.sfx(m.boss || m.questBoss ? 'boss' : 'win');
     const money = Math.round(G.mobMoney(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gold / 100 : 1));
@@ -208,7 +224,6 @@
     } else G.gainRep(rid, ch.loc.type === 'zone' ? 5 : ch.loc.type === 'raid' ? 20 : 10);
     questProgress(ch, m);
     G.sagaKill(ch, m);
-    G.wskGain(ch, 1);
     G.findChest(ch, m.L);
     G.gather(ch, m.L);
     G.dropCloth(ch, m);
@@ -404,11 +419,11 @@
     G.log(`🔀 Spezialisierung gewechselt: ${G.esc(G.specInfo(ch, i).name)}.`, 'sys');
     G.save(); G.dirty(); return null;
   };
-  // Verknüpft einen Platz mit gespeicherter Ausrüstung (-1 = keine)
-  G.specGear = (ch, i, g) => {
-    const s = G.specs(ch)[i]; s.gset = g;
-    if (g < 0 || i !== (ch.specI || 0)) return G.dirty();
-    if (ch.gsets[g]) G.loadGearSet(ch, g); else G.saveGearSet(ch, g);
+  // Jede Spezialisierung kann sich ihre eigene Ausrüstung merken (Platz i in ch.gsets)
+  G.specGear = (ch, i, on) => {
+    const s = G.specs(ch)[i]; s.gset = on ? i : -1; ch.gsets = ch.gsets || [null, null, null, null];
+    if (!on || i !== (ch.specI || 0)) return G.dirty();
+    if (ch.gsets[i]) G.loadGearSet(ch, i); else G.saveGearSet(ch, i);
   };
   // Aktive Talente in einen leeren Platz kopieren
   G.specCopy = (ch, i) => {
@@ -824,7 +839,7 @@
   G.AUTOPROF = {
     train: { n: 'Ränge & Rezepte lernen', d: 'Lernt beim Lehrer automatisch den nächsten Rang und neue Rezepte, sobald Fertigkeit, Stufe und Gold reichen.', def: 1 },
     stock: { n: 'Vorräte auffüllen', d: 'Hält von Tränken, Elixieren, Wetzsteinen, Zauberöl und Essen der besten bekannten Sorte mindestens 5 auf Lager (stellt bis 10 her).', def: 1 },
-    skill: { n: 'Fertigkeit steigern', d: 'Stellt nebenbei das günstigste Rezept her, das noch Fertigkeit bringt. Hergestellte Ausrüstung wird angelegt, wenn sie besser ist, sonst entzaubert oder verkauft.', def: 0 },
+    skill: { n: 'Fertigkeit steigern', d: 'Stellt nebenbei das günstigste Rezept her, das noch Fertigkeit bringt. Hergestellte Ausrüstung wird angelegt, wenn sie besser ist, sonst entzaubert oder verkauft.', def: 1 },
     ench: { n: 'Ausrüstung verzaubern', d: 'Verzaubert angelegte Gegenstände mit der besten bekannten Verzauberung, wenn sie noch keine oder eine schwächere haben.', def: 0 }
   };
   G.apOn = (ch, k) => { const a = ch.autoProf || {}; return a[k] === undefined ? !!G.AUTOPROF[k].def : !!a[k]; };
@@ -937,7 +952,7 @@
     G.specRebirth(ch); ch.q = {}; ch.saga = null; ch.runBosses = {}; ch.dfirst = {}; ch.respecs = 0; ch.train = {}; ch.htier = {};
     ch.elix = null; ch.stone = null; ch.food = null; ch.qrew = [];
     // Alte Ausrüstung ist fort: gespeicherte Plätze und Rückkauf leeren
-    ch.gsets = [null, null]; ch.buyback = []; delete ch.stay;
+    ch.gsets = [null, null, null, null]; ch.buyback = []; delete ch.stay;
     ch.loc = { type: 'zone', id: G.RACES[ch.race].start };
     G.starterGear(ch);
     G.giveHeirlooms(ch);
@@ -961,7 +976,7 @@
     const ch = {
       id: G.uid(), name, race, cls, level: 1 + (G.acc.ptree.start ? 0 : 0), xp: 0, eq: {}, inv: [], bags: [null, null, null, null],
       tal: {}, q: {}, loc: { type: 'zone', id: G.RACES[race].start }, prof: {}, rot: null, off: {}, prestige: 0,
-      runBosses: {}, dfirst: {}, bk: {}, kills: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null], profR: {}, recipes: {}
+      runBosses: {}, dfirst: {}, bk: {}, kills: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null], profR: {}, recipes: {}
     };
     G.starterGear(ch);
     G.acc.chars.push(ch);
@@ -997,7 +1012,6 @@
     const nc = G.acc.chars[i], oc = G.char();
     if (oc && oc !== nc) oc.leftAt = Date.now();
     if (nc && nc.leftAt) { G.restReturn(nc, (Date.now() - nc.leftAt) / 1000); delete nc.leftAt; }
-    if (nc && nc.exp && !G.expDone(nc)) nc.exp = null; // Expedition abgebrochen
     G.acc.active = i;
     G.S = null;
     G.resetCombat();
@@ -1006,49 +1020,11 @@
   G.deleteChar = i => {
     const was = G.acc.active === i; G.acc.chars.splice(i, 1);
     if (!was) { if (G.acc.active > i) G.acc.active--; G.save(); G.dirty(); return; }
-    // Gespielter Charakter gelöscht: bevorzugt jemanden nehmen, der nicht auf Expedition ist
-    const f = G.acc.chars.findIndex(c => !c.exp);
-    G.acc.active = G.acc.chars.length ? Math.max(0, f) : -1;
+    // Gespielter Held gelöscht: den ersten übrigen nehmen
+    G.acc.active = G.acc.chars.length ? 0 : -1;
     if (G.acc.active >= 0) G.selectChar(G.acc.active); else { G.C = null; G.S = null; }
     G.save();
   };
 
-  // ---------- Expeditionen (nicht aktive Charaktere) ----------
-  // rest: Minuten Erholung für den Charakter, den du bei der Rückkehr spielst
-  G.EXPS = [
-    { h: 1, n: 'Kurzer Streifzug', rest: 6 },
-    { h: 4, n: 'Erkundung', rest: 26 },
-    { h: 8, n: 'Große Expedition', rest: 55 }
-  ];
-  G.expStart = (i, h) => {
-    const ch = G.acc.chars[i], e = G.EXPS.find(x => x.h === h);
-    if (!ch || !e || i === G.acc.active || ch.exp) return;
-    ch.exp = { h, start: Date.now(), end: Date.now() + h * 3600 * 1000 };
-    G.save(); G.dirty();
-  };
-  // Hinweis, sobald eine Expedition fertig ist (einmalig)
-  G.expCheck = () => {
-    G.acc.chars.forEach(c => {
-      if (c.exp && !c.exp.told && G.expDone(c)) {
-        c.exp.told = 1;
-        G.log(`🧭 ${G.esc(c.name)} ist von der Expedition zurück und bringt dir Erholung mit (unter Helden).`, 'lvl', 'imp');
-        if (!G.quiet) { G.toast(`🧭 ${c.name} ist zurück!`); G.notify('Expedition beendet', `${c.name} ist zurück.`); }
-        G.dirty();
-      }
-    });
-  };
-  G.expCancel = i => { const ch = G.acc.chars[i]; if (ch) { ch.exp = null; G.save(); G.dirty(); } };
-  G.expDone = ch => !!(ch.exp && Date.now() >= ch.exp.end);
-  // Zurückgekehrte Expedition abholen. Bei vollem Vorrat wartet sie, außer der Charakter selbst wird gespielt (force)
-  G.expClaim = (i, force) => {
-    const ch = G.acc.chars[i], to = G.char();
-    if (!ch || !to || !G.expDone(ch)) return null;
-    if (!force && !G.restRoom()) return null;
-    const e = G.EXPS.find(x => x.h === ch.exp.h) || G.EXPS[0];
-    ch.exp = null;
-    const min = G.restAdd(to, e.rest);
-    G.recalc(); G.save(); G.dirty();
-    return { ch, to, min };
-  };
   G.restRoom = () => { const c = G.char(); return !!c && (c.rest || 0) < G.restCap() - 1; };
 })(window.G);

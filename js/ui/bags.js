@@ -133,7 +133,7 @@ function viewBags(ch) {
   const bankF = { all: () => true, weapon: it => it.k === 'weapon', armor: it => it.k === 'armor', jewel: it => it.k === 'jewel', blue: it => it.q >= 3 }[UI.bankF || 'all'];
   const bankUp = it => (it.k !== 'junk' && it.k !== 'bag' && G.upgradeSlot(ch, it)) || null;
   const bankL = G.acc.bank.filter(bankF).filter(it => matchQ(it, UI.bankQ)).sort(sortF);
-  const bank = (!bankL.length ? '' : set.bagView === 1 ? grid(bankL, { act: 'bankItem', up: bankUp, free: G.acc.bankSlots - G.acc.bank.length }) : bankL.map(it => itemRow(ch, it, 'bankItem', wgt, { up: bankUp(it), nouse: nouse(it) })).join('')) || `<div class="small muted">${G.acc.bank.length ? 'Nichts passt zum Filter.' : 'Die Bank ist leer. Tippe im Inventar einen Gegenstand an und wähle „Bearbeiten“, um ihn einzulagern.'}</div>`;
+  const bank = (!bankL.length ? '' : set.bagView === 1 ? grid(bankL, { act: 'bankItem', up: bankUp, free: G.acc.bankSlots - G.acc.bank.length }) : bankL.map(it => itemRow(ch, it, 'bankItem', wgt, { up: bankUp(it), nouse: nouse(it) })).join('')) || `<div class="small muted">${G.acc.bank.length ? 'Nichts passt zum Filter.' : 'Die Bank ist leer. Tippe im Inventar einen Gegenstand an und wähle „Verbessern“, um ihn einzulagern.'}</div>`;
   const bankCost = G.bankUpCost();
   const mats = Object.keys(G.acc.mats).filter(k => G.acc.mats[k] > 0);
   const chip = (k, v, n) => `<button class="${UI[k] === v ? 'on' : ''}" data-act="bagUi" data-v="${k}|${v}">${n}</button>`;
@@ -151,7 +151,7 @@ function viewBags(ch) {
     return head + secs('store', [matP, ['Bank', `<div class="panel">${h3('Bank', `${G.acc.bank.length} von ${G.acc.bankSlots} Plätzen`)}${fillBar(G.acc.bank.length, G.acc.bankSlots)}
         ${G.acc.bank.length ? find('bankQ') + filter('bankF', [['all', 'Alle'], ['weapon', 'Waffen'], ['armor', 'Rüstung'], ['jewel', 'Schmuck'], ['blue', 'Ab Blau']]) : '<div style="height:8px"></div>'}
         ${rows(bank)}
-        ${bankCost !== undefined ? setRow('➕', 'Bank erweitern', '10 weitere Plätze', `<button class="sm" data-act="bankUp" ${money < bankCost ? 'disabled' : ''}>${G.money(bankCost)}</button>`) : ''}</div>`]], { q: 'bankQ', scroll: 1 }) + `${help([['Materialien', 'Ein Lager für alle deine Helden. Tippe ein Material an, um zu sehen, wo es zu finden ist und welcher Beruf es braucht.'], ['Zeichen', '⛏️ Erz · 🌿 Kraut · 🧵 Stoff · 🥩 Fleisch · 🐟 Fisch · 💎 Edelstein · ✨ Verzauberung · 🧪 Trank · ⚗️ Elixier · 🍲 Essen · 🪨 Wetzstein'], ['Bank', 'Alle deine Helden teilen sich die Bank. Einlagern: Gegenstand antippen, dann „Bearbeiten“.']])}`;
+        ${bankCost !== undefined ? setRow('➕', 'Bank erweitern', '10 weitere Plätze', `<button class="sm" data-act="bankUp" ${money < bankCost ? 'disabled' : ''}>${G.money(bankCost)}</button>`) : ''}</div>`]], { q: 'bankQ', scroll: 1 }) + `${help([['Materialien', 'Ein Lager für alle deine Helden. Tippe ein Material an, um zu sehen, wo es zu finden ist und welcher Beruf es braucht.'], ['Zeichen', '⛏️ Erz · 🌿 Kraut · 🧵 Stoff · 🥩 Fleisch · 🐟 Fisch · 💎 Edelstein · ✨ Verzauberung · 🧪 Trank · ⚗️ Elixier · 🍲 Essen · 🪨 Wetzstein'], ['Bank', 'Alle deine Helden teilen sich die Bank. Einlagern: Gegenstand antippen, dann „Verbessern“.']])}`;
   }
   if (UI.sub.bags === 'shop') {
     const bb = ch.buyback || [], bbAll = UI.bbAll || bb.length <= 4, buyRows = (bbAll ? bb : bb.slice(0, 3)).map(it => shopItem(ch, it, wgt, priceBtn('buyBack', it.id, it.sell, !full))).join('');
@@ -184,25 +184,26 @@ function viewBags(ch) {
   return head + `${rewardTodo(ch)}${chestPanel(ch)}` + secs('inv', [['Inventar', `<div class="panel">${h3('Inventar', `${used} von ${cap} Plätzen`)}${fillBar(used, cap)}
       ${full ? '<div class="offnote">Taschen voll. Neue Beute wird sofort verkauft. Verkaufe Plunder oder kaufe größere Taschen beim Händler.</div>' : ''}
       ${used ? find('bagQ') + filter('bagF', [['all', 'Alle'], ['gear', 'Ausrüstung'], ['up', `▲ Besser${nUp ? ' ' + nUp : ''}`], ['junk', `Plunder${junk.length ? ' ' + junk.length : ''}`]]) : '<div style="height:8px"></div>'}
-      ${rows(items)}${tools}</div>`]], { q: 'bagQ', scroll: 1 }) + `${help([['Zeichen', 'Zahl = Gegenstandsstufe · ▲ besser · ◆ Set · ✧ Erbstück · ✦ verzaubert · ● ○ Sockel · ⚡ Effekt · ✕ nicht nutzbar · 🔒 geschützt'], ['Was heißt besser?', 'Es zählt, wie stark dein Held mit dem Teil wäre, mit Talenten, Sets, Sockeln und Effekten. Die Gegenstandsstufe allein entscheidet nichts.'], ['Schutz', 'Geschütztes wird nie verkauft oder entzaubert. Einschalten unter „Bearbeiten“. Eine Wiedergeburt übersteht nur, was in der Bank liegt.'], ['Schatztruhen', 'Jede Truhe stammt aus einem Gebiet oder Dungeon und bringt Rohstoffe, Ausrüstung und Sammelstücke von dort. Holz: Gold, Rohstoffe, oft ein Teil. Silber: mehr Gold und immer ein Teil, oft blau. Gold: viel Gold, ein Edelstein und ein blaues Teil, ab Stufe 40 manchmal episch. Die Beute passt zu dem Helden, der öffnet.']])}`;
+      ${rows(items)}${tools}</div>`]], { q: 'bagQ', scroll: 1 }) + `${help([['Zeichen', 'Zahl = Gegenstandsstufe · ▲ besser · ◆ Set · ✧ Erbstück · ✦ verzaubert · ● ○ Sockel · ⚡ Effekt · ✕ nicht nutzbar · 🔒 geschützt'], ['Qualität', 'Anfangs findest du meist <span class="q0">Graues</span> und <span class="q1">Weißes</span>, gelegentlich <span class="q2">Grünes</span>. Je stärker die Gegner, desto öfter Grünes und <span class="q3">Blaues</span>. Dungeon-Bosse geben Grünes oder Blaues, ihre Endbosse immer Blaues. <span class="q4">Episches</span> fällt vor allem in Schlachtzügen und heroischen Dungeons, in der Welt erst ab Stufe 50 und nur sehr selten.'], ['Was heißt besser?', 'Es zählt, wie stark dein Held mit dem Teil wäre, mit Talenten, Sets, Sockeln und Effekten. Die Gegenstandsstufe allein entscheidet nichts.'], ['Schutz', 'Geschütztes wird nie verkauft oder entzaubert. Einschalten unter „Verbessern“. Eine Wiedergeburt übersteht nur, was in der Bank liegt.'], ['Schatztruhen', 'Jede Truhe stammt aus einem Gebiet oder Dungeon und bringt Rohstoffe, Ausrüstung und Sammelstücke von dort. Holz: Gold, Rohstoffe, oft ein Teil. Silber: mehr Gold und immer ein Teil, oft blau. Gold: viel Gold, ein Edelstein und ein blaues Teil, ab Stufe 40 manchmal episch. Die Beute passt zu dem Helden, der öffnet.']])}`;
 }
 
 // ---------- Item-Hilfen: Sockel & Aufwertung ----------
 const findIt = (ch, id) => ch.inv.find(x => x.id === id) || G.SLOTS.map(s => ch.eq[s]).find(x => x && x.id === id);
-// Zeilen im Fenster „Bearbeiten“: Symbol, Name, Erklärung oder Kosten, rechts der Knopf
+// Zeilen im Fenster „Verbessern“: Symbol, Name, Erklärung oder Kosten, rechts der Knopf
 function itemEdits(ch, it) {
   const L = [], inv = ch.inv.includes(it), row = (i, t, d, act, btn, ok = true, v = it.id) => L.push(line(i, `<b>${t}</b><br><span class="small muted">${d}</span>`, `<button class="sm" data-act="${act}" data-v="${v}" ${ok ? '' : 'disabled'}>${btn}</button>`));
-  if (it.sock) row('💎', 'Sockel', `${it.sock.filter(Boolean).length} von ${it.sock.length} belegt${G.crafter(ch, 'jewel') ? ' · Juwelier fasst +20 %' : ''}`, 'sockOpen', 'Ansehen');
-  if (G.drillOk(it)) { const cr = G.crafter(ch, 'smith', G.DRILL_REQ), dc = G.drillCost(it); if (cr) row('🔩', 'Sockel bohren', `${G.money(dc.gold)}${Object.entries(dc.mats).map(([k, n]) => ` + ${n}× ${G.MATS[k].n}`).join('')}${G.byName(ch, cr)}`, 'drill', 'Bohren', G.acc.money >= dc.gold && G.hasMats(dc.mats)); }
+  L.push('<div class="kvh">Verbessern</div>'); const n0 = L.length;
   if (G.canUpgrade(it, ch) && it.q >= 2) {
     const c = G.upgradeCost(ch, it);
     const ore = Object.entries(c.mats).map(([k, n]) => ` + ${n}× ${G.MATS[k].n}`).join('');
     row('⚒️', `${c.master ? 'Meisteraufwertung' : 'Aufwerten'} auf +${c.next}`, `${G.money(c.gold)}${ore} · +${c.pct} % Werte${c.self ? ` (Schmied${c.cr && c.cr !== ch ? ' ' + G.esc(c.cr.name) : ''})` : ''}${c.noOre ? ' · mit Erz günstiger' : ''}`, 'upItem', 'Aufwerten', G.acc.money >= c.gold && G.hasMats(c.mats));
   } else if (it.q >= 2 && (it.up || 0) >= G.UPGRADE_MAX && ch.level < G.MAX_LEVEL && !it.heir) row('⚒️', 'Meisteraufwertung', `Ab Stufe ${G.MAX_LEVEL} bis +${G.UPGRADE_MASTER}, nur mit Gold`, 'upItem', 'Gesperrt', false);
-  if (it.rf) row('🔨', 'Umschmieden', 'Den umgewandelten Wert zurückholen, kostenlos', 'rfUndo', 'Rückgängig');
-  else if (it.st && Object.keys(it.st).some(k => G.REFORGE_TO.includes(k))) row('🔨', 'Umschmieden', `Einen Wert umwandeln · ${G.money(G.reforgeCost(it, ch))}`, 'rfOpen', 'Auswählen');
+  if (it.sock) row('💎', 'Sockel', `${it.sock.filter(Boolean).length} von ${it.sock.length} belegt${G.crafter(ch, 'jewel') ? ' · Juwelier fasst +20 %' : ''}`, 'sockOpen', 'Ansehen');
+  if (G.drillOk(it)) { const cr = G.crafter(ch, 'smith', G.DRILL_REQ), dc = G.drillCost(it); if (cr) row('🔩', 'Sockel bohren', `${G.money(dc.gold)}${Object.entries(dc.mats).map(([k, n]) => ` + ${n}× ${G.MATS[k].n}`).join('')}${G.byName(ch, cr)}`, 'drill', 'Bohren', G.acc.money >= dc.gold && G.hasMats(dc.mats)); }
   if (G.kitOk(it)) row('🧵', 'Rüstungsbesatz', it.kit ? G.esc(it.kit.n) : 'Noch keiner', 'kitOpen', 'Auswählen');
   if (it.k !== 'junk' && it.k !== 'bag' && G.enchOptions(ch, it).length) row('✨', 'Verzaubern', it.ench ? G.esc(it.ench.n.replace(/^Verzaubert: /, '')) : 'Noch nicht verzaubert', 'enOpen', 'Auswählen');
+  if (L.length === n0) L.push('<div class="small muted">Für dieses Teil gibt es nichts zu verbessern.</div>');
+  L.push('<div class="kvh">Verwalten</div>');
   if (inv && !it.lock && ch.prof.ench !== undefined && it.q >= 2) row('✨', 'Entzaubern', 'Zerlegt das Teil in Verzauberstoffe', 'de', 'Entzaubern');
   if (inv) row('🏦', 'Bank', 'Für alle Helden nutzbar', 'toBank', 'Einlagern');
   row(it.lock ? '🔒' : '🔓', 'Schutz', it.lock ? 'Wird nie verkauft oder entzaubert' : 'Nie verkaufen oder entzaubern', 'lock', it.lock ? 'Aufheben' : 'Schützen');

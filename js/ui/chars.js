@@ -1,32 +1,24 @@
 // Charakterübersicht und Charaktererstellung
 function viewChars() {
   const cs = G.acc.chars, A = G.acc.active, M = G.MAX_LEVEL, now = Date.now();
-  const back = cs.filter(c => G.expDone(c)), out = cs.filter(c => c.exp && !G.expDone(c)), idle = cs.filter((c, i) => i !== A && !c.exp);
   const card = (c, i) => {
-    const cls = G.CLASSES[c.cls], act = i === A, done = G.expDone(c), e = c.exp && G.EXPS.find(x => x.h === c.exp.h), sp = G.spec(c), rest = charRest(c);
+    const cls = G.CLASSES[c.cls], act = i === A, sp = G.spec(c), rest = charRest(c);
     const xp = c.level >= M ? [G.para(c).xp, G.paraNeed(G.para(c).lvl), `Paragon ${G.para(c).lvl}`] : [c.xp, G.xpNeed(c.level), ''];
     const tp = G.talentPoints(c), pf = G.paraFree(c), full = c.inv.length >= G.capacity(c);
-    const pills = [rest ? `<span class="pill gold">💤 ${restMin(rest)} Erholung</span>` : '', tp > 0 ? `<span class="pill gold">🌳 ${tp} ${tp > 1 ? 'Talentpunkte' : 'Talentpunkt'}</span>` : '', pf > 0 ? `<span class="pill gold">⭐ ${pf} Paragon</span>` : '', full ? '<span class="pill bad">🎒 Taschen voll</span>' : ''].join('');
-    let ex = '';
-    if (done) ex = `<div class="chex"><span class="small good">🧭 Zurück: ${e.n}</span><button class="sm pri" data-act="expClaim" data-v="${i}">+${e.rest} Min. Erholung</button></div>`;
-    else if (c.exp) ex = `<div class="chex"><span class="small">🧭 ${e.n}</span><span class="small muted">noch ${G.dur((c.exp.end - now) / 1000)}</span><div class="fill"><div style="width:${pct(now - c.exp.start, c.exp.end - c.exp.start)}%"></div></div></div>`;
-    else if (!act) ex = `<div class="chex"><span class="small muted">🧭 Expedition</span><span class="chgo">${G.EXPS.map(x => `<button class="sm" data-act="expGo" data-v="${i}|${x.h}" title="${x.n}">${x.h} Std.</button>`).join('')}</span></div>`;
+    const pills = [rest ? `<span class="pill gold">💤 ${restMin(rest)} Erholung</span>` : '', tp > 0 ? `<span class="pill gold">🌳 ${tp} ${tp > 1 ? 'Talentpunkte' : 'Talentpunkt'}</span>` : '', pf > 0 ? `<span class="pill gold">🔷 ${pf} Paragon</span>` : '', full ? '<span class="pill bad">🎒 Taschen voll</span>' : ''].join('');
     return `<div class="chcard ${act ? 'cur' : ''}" data-act="charInfo" data-v="${i}">
       <div class="chtop"><span class="eqic" style="border-color:${cls.c}">${CLS_ICON[c.cls]}</span>
         <span class="eqtx"><b style="color:${cls.c}">${G.esc(c.name)}</b>${c.prestige ? ` <span class="small gold" title="Wiedergeburten">✦${c.prestige}</span>` : ''}<br><span class="small">Stufe ${c.level} <span class="muted">${G.RACES[c.race].n} ${cls.n}</span></span><br><span class="small muted">${sp >= 0 ? cls.trees[sp] + ' · ' : ''}${G.locName(c)}</span></span>
-        ${act ? '<span class="pill gold">wird gespielt</span>' : `<button class="sm ${c.exp && !done ? '' : 'pri'}" data-act="play" data-v="${i}">${c.exp && !done ? 'Zurückrufen' : 'Spielen'}</button>`}</div>
+        ${act ? '<span class="pill gold">wird gespielt</span>' : `<button class="sm pri" data-act="play" data-v="${i}">Spielen</button>`}</div>
       <div class="chxp"><div class="fill"><div style="width:${pct(xp[0], xp[1])}%"></div></div><span class="small muted">${xp[2] ? xp[2] + ' · ' : ''}${Math.floor(pct(xp[0], xp[1]))} %</span></div>
-      ${pills ? `<div class="chpills">${pills}</div>` : ''}${ex}</div>`;
+      ${pills ? `<div class="chpills">${pills}</div>` : ''}</div>`;
   };
   const order = cs.map((c, i) => i).sort((a, b) => (b === A) - (a === A) || a - b);
-  const bulk = back.length > 1 ? todo(`🧭 <b>${back.length}</b> Helden sind zurück`, '<button class="pri" data-act="expAll">Alles abholen</button>')
-    : idle.length > 1 ? `<div class="panel">${setRow('🧭', 'Alle losschicken', `${idle.length} freie Helden`, `<span class="chgo">${G.EXPS.map(x => `<button class="sm" data-act="expSend" data-v="${x.h}" title="${x.n}">${x.h} Std.</button>`).join('')}</span>`)}</div>` : '';
-  return `${tiles([[cs.length, cs.length === 1 ? 'Held' : 'Helden'], [cs.filter(c => c.level >= M).length, `auf Stufe ${M}`], [out.length, 'auf Expedition']])}
-    ${bulk}${secs('chars', [...order.map(i => ['Helden', card(cs[i], i)]), ['Helden', '<button class="chnew wide" data-act="newChar">＋ Neuer Held</button>'], ...(cs.length > 1 ? charCompare() : [])])}
+  return `${tiles([[cs.length, cs.length === 1 ? 'Held' : 'Helden'], [cs.filter(c => c.level >= M).length, `auf Stufe ${M}`], [cs.reduce((n, c) => n + (c.prestige || 0), 0), 'Wiedergeburten']])}
+    ${secs('chars', [...order.map(i => ['Helden', card(cs[i], i)]), ['Helden', '<button class="chnew wide" data-act="newChar">＋ Neuer Held</button>'], ...(cs.length > 1 ? charCompare() : [])])}
     ${help([
       ['Helden', 'Gold, Lager, Bank, Ruf und Prestige teilen sich alle. Es kämpft nur, wer gerade spielt.'],
-      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel doppelt so schnell.`],
-      ['Expeditionen', 'Wer nicht spielt, kann auf Expedition ziehen und bringt Erholung mit. Längere Reisen lohnen sich etwas mehr, wer zu früh heimkehrt, bringt nichts.']
+      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel doppelt so schnell.`]
     ])}`;
 }
 // Erholung eines Charakters in Minuten und als Text
@@ -47,15 +39,8 @@ function charCompare() {
   const unit = { dps: 'Schaden pro Sekunde, geschätzt', hp: 'Gesundheit', il: 'Ausrüstungsstufe im Durchschnitt', para: 'Paragon-Stufe', tower: 'Höchste geschaffte Turm-Etage' }[k];
   // Berufe: wer ist darin am weitesten?
   const profs = Object.keys(G.PROFS).map(p => { const b = G.acc.chars.filter(c => c.prof[p] !== undefined).sort((x, y) => y.prof[p] - x.prof[p])[0]; return `<div class="srow ${b ? '' : 'muted'}"><span>${G.PROFS[p].i} ${G.PROFS[p].n}</span><span class="nw">${b ? `<span style="color:${G.CLASSES[b.cls].c}">${G.esc(b.name)}</span> <b>${b.prof[p]}</b>` : 'niemand'}</span></div>`; }).join('');
-  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Helden')}<div class="seg setseg" style="margin:0 0 6px">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted" style="margin-bottom:6px">${unit}</div>
+  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Helden')}<div class="seg setseg" style="margin:0 0 6px">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted mb6">${unit}</div>
       ${rows.sort((a, b) => b.v[k] - a.v[k]).map(r => `<div class="chbar"><div class="unit small"><span><b style="color:${G.CLASSES[r.c.cls].c}">${G.esc(r.c.name)}</b> <span class="muted">Stufe ${r.c.level}</span></span><b>${G.fmt(r.v[k])}</b></div><div class="fill"><div style="width:${pct(r.v[k], max)}%;background:${G.CLASSES[r.c.cls].c}"></div></div></div>`).join('')}</div>`, 'alle Helden'], ['Berufe', `<div class="panel">${h3('Berufe', 'alle Helden')}${profs}</div>`, 'wer kann was']];
-}
-// Zurückgekehrte Expeditionen abholen: die Erholung geht an den gespielten Charakter
-function expReport(ids, force) {
-  const res = ids.map(i => G.expClaim(i, force)).filter(Boolean);
-  if (!res.length) return UI.toast('Deine Erholung ist voll. Die Expedition wartet auf dich.');
-  const min = Math.round(res.reduce((s, x) => s + x.min, 0));
-  UI.restView({ t: res.length > 1 ? `${res.length} Helden sind zurück` : `${G.esc(res[0].ch.name)} ist zurück`, i: '🧭', min });
 }
 // ---------- Charaktererstellung ----------
 const RACE_I = { human: '🧑', dwarf: '⛏️', gnome: '🧑‍🔧', elf: '🧝', orc: '👹', troll: '🧌', undead: '🧟', horn: '🐂' };
@@ -96,7 +81,7 @@ function viewCreate() {
           <div class="setrow"><span class="si">${ra.i}</span><span class="eqtx"><b>${ra.n}</b> <span class="small muted">Volksfähigkeit</span><br><span class="small muted">${ra.d}</span></span></div>
           <div class="small muted">Startgebiet: ${G.ZONE_MAP[race.start].n}</div></div></div>`],
     ['Klasse', `<div class="panel"><h3>Klasse</h3><div class="cct three">${cts}</div>
-        ${race.cls.length < 9 ? `<div class="small muted" style="margin-top:6px">Blasse Klassen passen nicht zu diesem Volk. Tippst du sie an, wechselt das Volk.</div>` : ''}
+        ${race.cls.length < 9 ? `<div class="small muted mt6">Blasse Klassen passen nicht zu diesem Volk. Tippst du sie an, wechselt das Volk.</div>` : ''}
         <div class="ccd"><div>${cls.d}</div><div class="cctags">${tags.map(t => `<span class="pill">${t}</span>`).join('')}</div></div></div>`],
     ['Einzelheiten', `<div class="panel">${h3(cls.n, race.n)}
           <div class="kvh">Spielweisen</div>${cls.trees.map((t, i) => { const r = (infos[i] || {}).r || 'dmg'; return `<div class="srow"><span><b>${t}</b><br><span class="small muted">${(infos[i] || {}).d || ''}</span></span><span class="small nw">${ROLE_I[r]} ${ROLE_T[r]}</span></div>`; }).join('')}

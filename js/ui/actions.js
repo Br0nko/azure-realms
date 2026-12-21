@@ -106,17 +106,16 @@ const ACT = {
     const A = G.acc; if (!A.chars.length) return;
     const ord = A.chars.map((c, i) => i).sort((a, b) => (b === A.active) - (a === A.active) || a - b);
     UI.modal(`${mHead('⇄', 'Helden wechseln', `${A.chars.length} ${A.chars.length === 1 ? 'Held' : 'Helden'}`)}<div class="list">${ord.map(i => {
-      const c = A.chars[i], act = i === A.active, done = G.expDone(c), rest = act ? 0 : charRest(c);
-      const st = act ? '<span class="pill gold">wird gespielt</span>' : done ? '<span class="pill good">🧭 zurück</span>' : c.exp ? `<span class="small muted">🧭 noch ${G.dur((c.exp.end - Date.now()) / 1000)}</span>` : rest ? `<span class="small gold">💤 ${restMin(rest)}</span>` : '';
+      const c = A.chars[i], act = i === A.active, rest = act ? 0 : charRest(c);
+      const st = act ? '<span class="pill gold">wird gespielt</span>' : rest ? `<span class="small gold">💤 ${restMin(rest)}</span>` : '';
       return `<div class="shoprow swrow" ${act ? 'data-act="close"' : `data-act="swapTo" data-v="${i}"`}><span class="eqic" style="border-color:${G.CLASSES[c.cls].c}">${CLS_ICON[c.cls]}</span><span class="eqtx"><b style="color:${G.CLASSES[c.cls].c}">${G.esc(c.name)}</b><br><span class="small muted">Stufe ${c.level} ${G.CLASSES[c.cls].n} · ${G.locName(c)}</span></span><span class="eqlv">${st}</span></div>`;
     }).join('')}</div><div class="btns"><button data-act="swapAll">Alle Helden ansehen</button><button data-act="swapNew">＋ Neuer Held</button><button data-act="close">Schließen</button></div>`);
   },
   swapAll: () => { UI.close(); ACT.tab('chars'); },
   swapNew: () => { UI.close(); UI.creating = true; },
-  // Wechselt und bleibt im selben Fenster; laufende Expeditionen fragen erst nach
+  // Wechselt und bleibt im selben Fenster
   swapTo: v => {
     const c = G.acc.chars[+v], t = UI.tab; if (!c) return;
-    if (c.exp && !G.expDone(c)) return ACT.play(v);
     ACT.play(v); UI.creating = false; UI.sel = null; UI.sub.map = null; UI.tab = t;
   },
   // Schutz vor Verkaufen und Entzaubern
@@ -181,12 +180,12 @@ const ACT = {
   rewOpen: () => {
     const ch = G.char(), r = (ch.qrew || [])[0]; if (!r) return UI.close();
     const wgt = G.weights(ch);
-    UI.modal(`${mHead('🎁', 'Belohnung wählen', `${G.esc(r.b)}, ${G.esc(r.z)}`)}<div class="small muted" style="margin-bottom:4px">Du bekommst eines dieser drei Teile.</div>
+    UI.modal(`${mHead('🎁', 'Belohnung wählen', `${G.esc(r.b)}, ${G.esc(r.z)}`)}<div class="small muted mb4">Du bekommst eines dieser drei Teile.</div>
       ${r.items.map((it, i) => { const u = G.upgradeSlot(ch, it); return `<div class="shoprow">${itemTile(it)}${itemText(ch, it, wgt, { up: u, all: 1 })}<span class="eqlv"><button class="sm ${u ? 'pri' : ''}" data-act="rewTake" data-v="${i}">Nehmen</button></span></div>`; }).join('')}
       <div class="btns"><button data-act="close">Später</button></div>`);
   },
   rewTake: v => { const ch = G.char(), e = G.takeChoice(ch, +v); UI.toast(e || 'Belohnung erhalten.'); if (!e) { if (ch.qrew.length) ACT.rewOpen(); else UI.close(); } },
-  mile: v => { const [n, i] = v.split('|').map(Number); G.mileSetPick(G.char(), n, i); },
+  fameCh: v => { const [n, i] = v.split('|').map(Number); G.fameChPick(n, i); },
   meInfo: () => {
     const ch = G.char(), C = G.C, S = G.S; if (!C || !S) return;
     const list = encEf(ch).concat(myEffects(C));
@@ -218,7 +217,7 @@ const ACT = {
     let loot;
     if (m.boss && C.run) {
       const dd = C.run.d, named = (dd.loot || []).map(e => e[0]);
-      loot = `${dd.raid ? '2 epische' : '1 blauer'} Gegenstand${dd.raid ? 'e' : ''}${G.SET_SRC[dd.id] !== undefined ? ', mit Chance auf dein Klassen-Set' : ''}${G.ISET_MAP[dd.id] ? `, dazu ${dd.raid ? 25 : 20} % Chance auf ein Teil von ${G.esc(G.ISET_MAP[dd.id].n)}` : ''}${named.length ? `<br><span class="muted">Mögliche Beute: ${named.map(G.esc).join(', ')}</span>` : ''}${dd.raid && m.bossIdx === dd.bosses.length - 1 ? '<br><span class="q5">3 % Chance auf einen legendären Gegenstand</span>' : ''}`;
+      loot = `${dd.raid ? '2 epische Gegenstände' : G.bossBlueP(dd, m.bossIdx, C.run.L) >= 1 ? '1 blauer Gegenstand' : `1 grüner oder blauer Gegenstand (${Math.round(G.bossBlueP(dd, m.bossIdx, C.run.L) * 100)} % Blau)`}${G.SET_SRC[dd.id] !== undefined ? ', mit Chance auf dein Klassen-Set' : ''}${G.isetDrop(dd.id) ? `, dazu ${dd.raid ? 25 : 20} % Chance auf ein Teil von ${G.esc(G.isetDrop(dd.id).n)}` : ''}${named.length ? `<br><span class="muted">Mögliche Beute: ${named.map(G.esc).join(', ')}</span>` : ''}${dd.raid && m.bossIdx === dd.bosses.length - 1 ? '<br><span class="q5">3 % Chance auf einen legendären Gegenstand</span>' : ''}`;
     } else if (m.rare) loot = 'Garantiert ein blauer Gegenstand (5 % episch) mit höherer Gegenstandsstufe.';
     else loot = `Plunder, Gold, gelegentlich grüne${m.elite ? ' und blaue' : ''} Gegenstände${m.elite ? ' (Elite: 2,5× höhere Chance)' : ''}.`;
     UI.modal(`${mHead(mobIcon(m), G.esc(m.n), `<span class="${lvClass(d, ch.level)}">Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.elite ? ' · Elite' : ''}</span>`)}
@@ -235,18 +234,6 @@ const ACT = {
       <div class="kvh">Beute</div><div class="small">${loot}</div>
       <div class="btns"><button data-act="close">Schließen</button></div>`);
   },
-  rfOpen: v => {
-    const [id, from] = v.split('|'), ch = G.char(), it = findIt(ch, id); if (!it) return;
-    const w = G.weights(ch);
-    const fromBtns = Object.keys(it.st).filter(k => G.REFORGE_TO.includes(k)).map(k => `<button class="sm ${k === from ? 'pri' : ''}" data-act="rfOpen" data-v="${id}|${k}">+${it.st[k]} ${G.STAT_N[k]}</button>`).join('');
-    const toBtns = from ? G.REFORGE_TO.filter(k => k !== from).map(k => ({ k, v: G.reforgeVal(it, from, k) })).sort((a, b) => (w[b.k] || 0) * b.v - (w[a.k] || 0) * a.v)
-      .map(x => `<button class="sm" data-act="rfDo" data-v="${id}|${from}|${x.k}">→ +${x.v} ${G.STAT_N[x.k]}${(w[x.k] || 0) > 0.5 ? '' : ' <span class="muted">(wenig nützlich)</span>'}</button>`).join('') : '';
-    UI.modal(`${mHead('🔨', 'Umschmieden', qn(it), `<span class="small">${G.money(G.reforgeCost(it, ch))}</span>`)}
-      <div class="small muted">Wandelt einen Wert in einen anderen um, ${Math.round(G.reforgeRate(ch) * 100)} % davon bleiben erhalten${ch.prof.smith !== undefined ? ' (als Schmied, zum halben Preis)' : '. Schmiede behalten 75 % und zahlen die Hälfte'}. Einmal je Gegenstand, kostenlos rückgängig zu machen.</div>
-      <div class="kvh">Diesen Wert</div><div class="btns">${fromBtns}</div>
-      ${from ? `<div class="kvh">Umwandeln in (nützlichste zuerst)</div><div class="btns">${toBtns}</div>` : ''}
-      <div class="btns ibtns"><button data-act="itMore" data-v="${id}">Zurück</button><button data-act="close">Schließen</button></div>`);
-  },
   // Verzaubern: beim Verzauberer kaufen (70 %) oder als Verzauberer selbst (volle Wirkung, mit Materialien)
   enOpen: v => {
     const ch = G.char(), it = findIt(ch, v); if (!it) return;
@@ -260,7 +247,7 @@ const ACT = {
     }).join('');
     const cur = it.ench ? `${G.esc(it.ench.n.replace(/^Verzaubert: /, ''))}<br><span class="small muted">${it.ench.proc ? G.procDesc(it.ench.proc) : G.enchDesc(it.ench.st)}</span>` : '<span class="muted">Noch nicht verzaubert</span>';
     UI.modal(`${mHead('✨', 'Verzaubern', qn(it))}<div class="srow"><span>${cur}</span></div>
-      <div class="small muted" style="margin-top:4px">Von Verzaubererhand wirkt es voll und kostet nur Materialien, gekauft wirkt es zu 70 %. Auch deine anderen Helden mit Verzauberkunst können helfen. Eine neue ersetzt die alte.</div>
+      <div class="small muted mt4">Von Verzaubererhand wirkt es voll und kostet nur Materialien, gekauft wirkt es zu 70 %. Auch deine anderen Helden mit Verzauberkunst können helfen. Eine neue ersetzt die alte.</div>
       ${list}<div class="btns ibtns"><button data-act="itMore" data-v="${it.id}">Zurück</button><button data-act="close">Schließen</button></div>`);
   },
   enBuy: v => {
@@ -283,23 +270,12 @@ const ACT = {
     const buy = `<div class="srow"><span><b>Beim Händler</b> <span class="small muted">Stufe ${t}</span><br><span class="small">${G.enchDesc(G.kitSt(t, 0.7))}</span></span><button class="sm" data-act="kitBuy" data-v="${it.id}" ${G.acc.money < G.kitBuyCost(t) ? 'disabled' : ''}>${G.money(G.kitBuyCost(t))}</button></div>`;
     const cur = it.kit ? `${G.esc(it.kit.n)}<br><span class="small muted">${G.enchDesc(it.kit.st)}</span>` : '<span class="muted">Noch kein Besatz</span>';
     UI.modal(`${mHead('🧵', 'Rüstungsbesatz', qn(it))}<div class="srow"><span>${cur}</span></div>
-      <div class="small muted" style="margin-top:4px">Aufgenähte Verstärkung für Brust, Schultern, Beine und Füße, zusätzlich zur Verzauberung. Von Schneiderhand aus Stoff in voller Stärke, gekauft wirkt sie zu 70 %.</div>
+      <div class="small muted mt4">Aufgenähte Verstärkung für Brust, Schultern, Beine und Füße, zusätzlich zur Verzauberung. Von Schneiderhand aus Stoff in voller Stärke, gekauft wirkt sie zu 70 %.</div>
       ${own}${buy}<div class="btns ibtns"><button data-act="itMore" data-v="${it.id}">Zurück</button><button data-act="close">Schließen</button></div>`);
   },
   kitBuy: v => { const ch = G.char(), it = findIt(ch, v); if (!it) return; const err = G.kitBuy(ch, it); UI.toast(err || '🧵 Besatz aufgenäht!'); if (!err) ACT.itMore(v); },
   kitSelf: v => { const ch = G.char(), it = findIt(ch, v); if (!it) return; const err = G.kitSelf(ch, it); UI.toast(err || '🧵 Selbst genäht!'); if (!err) ACT.itMore(v); },
   drill: v => { const ch = G.char(), it = findIt(ch, v); if (!it) return; const err = G.drill(ch, it); UI.toast(err || '🔩 Neuer Sockel gebohrt!'); if (!err) ACT.itMore(v); },
-  rfDo: v => {
-    const [id, from, to] = v.split('|'), ch = G.char(), it = findIt(ch, id); if (!it) return;
-    const err = G.reforge(ch, it, from, to); UI.toast(err || 'Umgeschmiedet!');
-    if (!err) ACT.itBack(id);
-  },
-  rfUndo: v => {
-    const ch = G.char(), it = findIt(ch, v); if (!it) return;
-    G.unReforge(ch, it); UI.toast('Umschmieden rückgängig gemacht.');
-    ACT.itBack(v);
-  },
-  abCond: (val, el) => { const ch = G.char(), id = el.dataset.v; ch.cond = ch.cond || {}; if (val) ch.cond[id] = val; else delete ch.cond[id]; UI.toast(val ? `${G.ABIL[id].n}: ${G.CONDS[val].n}` : `${G.ABIL[id].n}: automatisch`); UI.abKey = null; },
   orderGo: v => { const e = G.orderDeliver(G.char(), v); UI.toast(e || '📦 Auftrag erfüllt!'); },
   orderDrop: v => { G.orderDrop(v); UI.toast('Auftrag abgelehnt.'); },
   bountySwap: v => { const e = G.bountySwap(G.char(), v); UI.toast(e || 'Neuer Steckbrief.'); },
@@ -342,30 +318,22 @@ const ACT = {
   cmpK: v => { UI.cmpK = v; },
   charInfo: v => {
     const i = +v, c = G.acc.chars[i]; if (!c) return;
-    const cls = G.CLASSES[c.cls], act = i === G.acc.active, n = charNums(c), sp = G.spec(c), M = G.MAX_LEVEL, rest = charRest(c), done = G.expDone(c);
+    const cls = G.CLASSES[c.cls], act = i === G.acc.active, n = charNums(c), sp = G.spec(c), M = G.MAX_LEVEL, rest = charRest(c);
     const row = (t, x) => `<div class="srow"><span>${t}</span><span style="text-align:right">${x}</span></div>`;
     const xp = c.level >= M ? `Paragon ${G.para(c).lvl} <span class="muted">· ${Math.floor(pct(G.para(c).xp, G.paraNeed(G.para(c).lvl)))} %</span>` : `${G.fmt(c.xp)} / ${G.fmt(G.xpNeed(c.level))} EP`;
     const pr = Object.keys(c.prof).map(p => `${G.PROFS[p].i} ${G.PROFS[p].n} ${c.prof[p]}`).join('<br>');
-    const exp = act ? '' : c.exp ? `<div class="offnote">🧭 ${G.EXPS.find(e => e.h === c.exp.h).n}: ${done ? `zurück, bringt ${G.EXPS.find(e => e.h === c.exp.h).rest} Min. Erholung mit.` : `noch ${G.dur((c.exp.end - Date.now()) / 1000)} unterwegs.`}</div>`
-      : `<div class="kvh">Auf Expedition schicken</div>${G.EXPS.map(e => `<div class="srow" style="align-items:center"><span><b>${e.h} Std.</b> ${e.n}<br><span class="small muted">+${e.rest} Min. Erholung für deinen gespielten Helden</span></span><button class="sm" data-act="expGo" data-v="${i}|${e.h}">Los</button></div>`).join('')}`;
     UI.modal(`${mHead(CLS_ICON[c.cls], G.esc(c.name), `${G.RACES[c.race].n} ${cls.n}, ${G.FACTIONS[G.RACES[c.race].f].n}`, `<b>Stufe ${c.level}</b>`, { c: cls.c })}
       ${tiles([[G.fmt(n.dps), 'Schaden/Sek.'], [G.fmt(n.hp), 'Gesundheit'], [n.il, 'Ausrüstungsstufe']], 'off')}
       ${row('Erfahrung', xp)}${rest >= 1 ? row('Erholung', `<span class="gold">${restMin(rest)}</span>`) : ''}${row('Talente', c.level < G.TAL_LVL ? `<span class="muted">ab Stufe ${G.TAL_LVL}</span>` : sp >= 0 ? `${cls.trees[sp]} <span class="muted">(${G.treePoints(c).join(' / ')})</span>` : '<span class="muted">noch keine</span>')}
       ${row('Aufenthaltsort', G.locName(c))}${row('Taschen', `${c.inv.length} / ${G.capacity(c)}`)}${c.prestige ? row('Wiedergeburten', '✦' + c.prestige) : ''}${c.tower && c.tower.best ? row('Turm-Rekord', 'Etage ' + c.tower.best) : ''}${row('Besiegte Gegner', G.fmt(c.kills || 0))}${row('Berufe', pr || '<span class="muted">keine</span>')}
-      ${exp}<div class="btns">${done ? `<button class="pri" data-act="expClaim" data-v="${i}">Abholen</button>` : ''}${act ? '' : `<button class="${done ? '' : 'pri'}" data-act="play" data-v="${i}">${c.exp && !done ? 'Zurückrufen' : 'Spielen'}</button>`}<button data-act="close">Schließen</button><span class="grow" style="flex:1"></span><button class="danger" data-act="delChar" data-v="${i}">Löschen …</button></div>`);
+      <div class="btns">${act ? '' : `<button class="pri" data-act="play" data-v="${i}">Spielen</button>`}<button data-act="close">Schließen</button><span class="grow" style="flex:1"></span><button class="danger" data-act="delChar" data-v="${i}">Löschen …</button></div>`);
   },
   play: v => {
     const c = G.acc.chars[+v]; if (!c) return;
-    if (c.exp && !G.expDone(c)) return UI.modal(`${mHead('🧭', `${G.esc(c.name)} zurückrufen?`)}<div class="small">In ${G.dur((c.exp.end - Date.now()) / 1000)} ist die Expedition beendet. Rufst du ${G.esc(c.name)} jetzt zurück, bringt die Expedition nichts mit.</div><div class="btns"><button class="danger" data-act="playForce" data-v="${v}">Zurückrufen und spielen</button><button data-act="close">Weiter warten</button></div>`);
     UI.close();
     G.selectChar(+v); UI.tab = 'combat';
-    if (G.expDone(c)) expReport([+v], true);
   },
   playForce: v => { UI.close(); G.selectChar(+v); UI.tab = 'combat'; },
-  expGo: v => { const [i, h] = v.split('|').map(Number); G.expStart(i, h); UI.close(); UI.toast(`🧭 ${G.acc.chars[i].name} bricht auf (${h} Std.).`); },
-  expSend: v => { let n = 0; G.acc.chars.forEach((c, i) => { if (i !== G.acc.active && !c.exp) { G.expStart(i, +v); n++; } }); UI.toast(`🧭 ${n} Helden brechen auf (${v} Std.).`); },
-  expClaim: v => expReport([+v]),
-  expAll: () => expReport(G.acc.chars.map((c, i) => i).filter(i => G.expDone(G.acc.chars[i]))),
   delChar: v => {
     const c = G.acc.chars[+v], last = G.acc.chars.length === 1;
     UI.modal(`${mHead('🗑️', `${G.esc(c.name)} löschen?`)}${charLine(c)}<div class="offnote">Ausrüstung, Tascheninhalt, Berufe und Fortschritt dieses Helden gehen verloren. Das lässt sich nicht rückgängig machen. Gold, Bank, Ruf und Prestige-Boni bleiben.${last ? ' Danach erstellst du einen neuen Helden.' : ''}</div><div class="btns"><button class="danger" data-act="delCharOk" data-v="${v}">Endgültig löschen</button><button data-act="close">Abbrechen</button></div>`);
@@ -373,13 +341,12 @@ const ACT = {
   delCharOk: v => { G.deleteChar(+v); UI.close(); if (!G.acc.chars.length) UI.creating = true; },
   close: () => UI.close(),
   events: () => UI.events(),
-  evClear: () => { G.acc.events = []; UI.events(); },
   reload: () => { G.save(); location.reload(); },
   eqitem: v => {
     const ch = G.char(), it = ch.eq[v]; if (!it) return;
-    UI.modal(G.itemTooltip(ch, it) + `<div class="btns ibtns"><button data-act="itMore" data-v="${it.id}">Bearbeiten …</button><button data-act="unequip" data-v="${v}">Ablegen</button><button data-act="close">Schließen</button></div>`);
+    UI.modal(G.itemTooltip(ch, it) + `<div class="btns ibtns"><button data-act="itMore" data-v="${it.id}">Verbessern …</button><button data-act="unequip" data-v="${v}">Ablegen</button><button data-act="close">Schließen</button></div>`);
   },
-  // Sockel, Aufwerten, Umschmieden, Entzaubern, Bank und Schutz in einem eigenen Fenster
+  // Verbessern (Aufwerten, Sockel, Besatz, Verzaubern) und Verwalten (Entzaubern, Bank, Schutz) in einem Fenster
   itMore: v => {
     const ch = G.char(), it = findIt(ch, v); if (!it) return UI.close();
     UI.modal(`${G.itemHead(ch, it)}${itemEdits(ch, it)}<div class="btns ibtns"><button data-act="itBack" data-v="${v}">Zurück</button><button data-act="close">Schließen</button></div>`);
@@ -400,8 +367,6 @@ const ACT = {
     if (!err) ACT.itMore(v);
   },
   petType: v => { const ch = G.char(); ch.petType = v; G.recalc(); },
-  gsetSave: v => { G.saveGearSet(G.char(), +v); UI.toast('Ausrüstung gespeichert.'); },
-  gsetLoad: v => { const err = G.loadGearSet(G.char(), +v); UI.toast(err || 'Ausrüstung angelegt.'); },
   heirBuy: v => { const err = G.buyHeirloom(v); UI.toast(err || 'Erbstück freigeschaltet!'); },
   heirGet: v => { const ch = G.char(); if (ch.inv.length >= G.capacity(ch)) return UI.toast('Taschen sind voll.'); G.giveHeirlooms(ch); UI.toast('Erbstück erhalten.'); },
   // Fähigkeit im Kampf selbst einsetzen; Dauereffekte zeigen ihre Erklärung
@@ -417,7 +382,7 @@ const ACT = {
     const nr = has ? G.nextRank(ch, a) : null, gain = nr ? rankGain(ch, a, nr) : '', cur = (ch.cond || {})[v];
     const state = !has ? (a.lvl > ch.level ? `Ab Stufe ${a.lvl}` : a.talent && !G.grants(ch)[v] ? 'Durch ein Talent' : 'In anderer Gestalt') : race ? 'Volksfähigkeit' : a.save ? 'Im Notfall von selbst' : pas ? 'Dauereffekt' : act ? `Platz ${pos}` : 'Im Zauberbuch';
     UI.modal(`${mHead(a.i, a.n, `${has && G.trainable(a) ? `Rang ${G.rankOf(ch, a)} von ${rankMax(ch, a)} · ` : ''}${abFacts(ch, a)}`, `<span class="pill ${has && (act || pas || race) ? 'good' : ''}">${state}</span>`)}
-      ${a.d ? `<div class="small" style="margin-top:8px">${a.d}</div>` : ''}
+      ${a.d ? `<div class="small mt8">${a.d}</div>` : ''}
       ${has ? `<div class="kvh">Wirkung mit deinen Werten</div>
       <div class="small">${(tidy(p.lines).map(l => `<div>${l}</div>`).join('') + (p.aoe ? '<div class="muted">Trifft alle Gegner der Gruppe.</div>' : '')) || '<div class="muted">Keine direkte Wirkung</div>'}</div>` : ''}
       ${has && !a.pre && (G.isStrong(v) || G.isGuard(v)) ? `<div class="kvh">Wenn du sie selbst antippst</div><div class="small">${G.isStrong(v) ? '<div>✋ Wirkt um die Hälfte länger oder stärker.</div>' : ''}${G.isGuard(v) ? `<div>🛡️ Wehrt ${G.GUARD_SEC} Sek. lang Flächenschaden ab (80 % weniger) und bremst den Wutanfall eines Bosses.</div>` : ''}</div>` : ''}
@@ -463,12 +428,12 @@ const ACT = {
         return rows ? `<div class="kvh">Wichtig für diese Berufe</div>${rows}` : '';
       })()}
       <div class="kvh">Herkunft</div><div class="small">${G.esc(G.matSource(k)) || 'Händler, Truhen und Begegnungen'}</div>
-      ${(() => { const zs = G.matZones(k); return zs.length ? `<div class="small muted" style="margin-top:4px">${zs.length} ${zs.length === 1 ? 'Gebiet' : 'Gebiete'}${zs.some(x => x.spec) ? ', (×2) mit doppelter Chance' : ''}. Jedes Gebiet liefert immer seine eigenen Rohstoffe, egal wie hoch deine Stufe ist.</div>` : ''; })()}
+      ${(() => { const zs = G.matZones(k); return zs.length ? `<div class="small muted mt4">${zs.length} ${zs.length === 1 ? 'Gebiet' : 'Gebiete'}${zs.some(x => x.spec) ? ', (×2) mit doppelter Chance' : ''}. Jedes Gebiet liefert immer seine eigenen Rohstoffe, egal wie hoch deine Stufe ist.</div>` : ''; })()}
       ${ord.length ? `<div class="kvh">Aufträge</div>${ord.map(o => `<div class="srow"><span>📦 ${o.n}× abliefern</span><b class="small">${G.money(G.orderReward(ch, o).gold)}</b></div>`).join('')}` : ''}
       <div class="kvh">Gebraucht für</div>${mine.slice(0, 8).map(rl).join('') || '<div class="small muted">Keines deiner bekannten Rezepte.</div>'}
-      ${other.length ? `<div class="small muted" style="margin-top:4px">Dazu ${other.length} ${other.length === 1 ? 'Rezept' : 'Rezepte'} beim Lehrer.</div>` : ''}
-      ${/^ore/.test(k) ? '<div class="small muted" style="margin-top:4px">Erz brauchst du außerdem zum Aufwerten von Ausrüstung.</div>' : ''}
-      ${(() => { const z = G.matZone(ch, k); return z ? `<div class="small muted" style="margin-top:6px">Passendes Gebiet für dich: <b>${G.esc(z.n)}</b> (Stufe ${z.lv[0]}–${z.lv[1]})${ch.loc.id === z.id ? ', da bist du gerade' : ''}.</div>` : ''; })()}
+      ${other.length ? `<div class="small muted mt4">Dazu ${other.length} ${other.length === 1 ? 'Rezept' : 'Rezepte'} beim Lehrer.</div>` : ''}
+      ${/^ore/.test(k) ? '<div class="small muted mt4">Erz brauchst du außerdem zum Aufwerten von Ausrüstung.</div>' : ''}
+      ${(() => { const z = G.matZone(ch, k); return z ? `<div class="small muted mt6">Passendes Gebiet für dich: <b>${G.esc(z.n)}</b> (Stufe ${z.lv[0]}–${z.lv[1]})${ch.loc.id === z.id ? ', da bist du gerade' : ''}.</div>` : ''; })()}
       <div class="btns">${(() => { const z = G.matZone(ch, k); return z && ch.loc.id !== z.id ? `<button class="pri" data-act="matGo" data-v="${z.id}">Hinreisen</button>` : ''; })()}<button data-act="close">Schließen</button></div>`);
   },
   // Rückblick nach einer Niederlage gegen einen Boss: Zahlen und bis zu drei Tipps
@@ -495,7 +460,7 @@ const ACT = {
     const st = ch.q[z.id] || { i: 0, p: 0 }, qs = G.zoneQuests(z), I = { kill: '⚔️', collect: '🧺', escort: '🧭', defend: '⏳', boss: '👑' };
     UI.modal(`${mHead('📜', G.esc(z.n), `${Math.min(st.i, qs.length)} von ${qs.length} Aufträgen erledigt`)}
       ${qs.map((q, i) => `<div class="srow ${i > st.i ? 'muted' : ''}"><span>${I[q.type]} ${i === st.i ? `<b>${q.d}</b>` : q.d}</span><b class="nw ${i < st.i ? 'good' : ''}">${i < st.i ? '✓' : i === st.i ? `${st.p}/${q.n}` : q.n > 1 ? q.n : ''}</b></div>`).join('')}
-      <div class="small muted" style="margin-top:6px">Geleit und Verteidigung bringen Ausrüstung, beim Gebietsboss wählst du eines von drei blauen Teilen.</div>
+      <div class="small muted mt6">Geleit und Verteidigung bringen Ausrüstung, beim Gebietsboss wählst du eines von drei blauen Teilen.</div>
       <div class="btns"><button class="pri" data-act="close">Schließen</button></div>`);
   },
 
@@ -509,7 +474,7 @@ const ACT = {
     if (G.canEquip(ch, it)) btns.push(`<button class="pri" data-act="equip" data-v="${it.id}|${s}">Anlegen</button>`);
     if (it.k === 'bag') btns.push(`<button class="pri" data-act="useBag" data-v="${it.id}">Tasche anlegen</button>`);
     if (!it.lock) btns.push(`<button data-act="sell" data-v="${it.id}">Verkaufen <span class="small nw">${G.money(it.sell)}</span></button>`);
-    if (gear) btns.push(`<button data-act="itMore" data-v="${it.id}">Bearbeiten …</button>`);
+    if (gear) btns.push(`<button data-act="itMore" data-v="${it.id}">Verbessern …</button>`);
     else if (it.k === 'bag') btns.push(`<button data-act="toBank" data-v="${it.id}">In die Bank</button>`);
     btns.push(`<button data-act="close">Schließen</button>`);
     UI.modal((use ? G.itemCompare(ch, it, s) : G.itemTooltip(ch, it)) + `<div class="btns ibtns">${btns.join('')}</div>`);
@@ -566,10 +531,10 @@ const ACT = {
     if (m) ACT.meInfo();
   },
   specEdit: v => {
-    const ch = G.char(), i = +v, x = G.specInfo(ch, i), act = G.specInfo(ch, ch.specI || 0), g = ch.gsets || [null, null];
+    const ch = G.char(), i = +v, x = G.specInfo(ch, i), act = G.specInfo(ch, ch.specI || 0);
     UI.modal(`${mHead(specIcon(ch, x), G.esc(x.name), x.sum ? specDist(x) : 'Noch keine Talente', x.cur ? '<span class="pill gold">aktiv</span>' : '')}
       <div class="setblock"><b>Name</b><div class="seg setseg"><input id="spname" class="spname" data-spec="${i}" maxlength="18" value="${x.own ? G.esc(x.name) : ''}" placeholder="${x.own ? '' : G.esc(x.name)}" aria-label="Name" autocomplete="off" spellcheck="false"></div></div>
-      ${pick('Ausrüstung mitwechseln', x.gset < 0 ? 'Beim Wechsel bleibt an, was du trägst.' : 'Wird beim Wechsel angelegt. Findest du bessere Teile, merkt sich das Set sie.', [[x.gset < 0, 'specGear', `${i}|-1`, 'Nein']].concat(g.map((s, k) => [x.gset === k, 'specGear', `${i}|${k}`, s ? G.esc(s.n) : `Platz ${k + 1} (leer)`])))}
+      ${pick('Eigene Ausrüstung', x.gset < 0 ? 'Beim Wechsel bleibt an, was du trägst.' : 'Diese Spezialisierung merkt sich ihre Ausrüstung und legt sie beim Wechsel an. Findest du bessere Teile, merkt sie sich die.', [[x.gset < 0, 'specGear', `${i}|0`, 'Nein'], [x.gset >= 0, 'specGear', `${i}|1`, 'Ja, merken']])}
       ${!x.cur && !x.sum && act.sum ? setRow('📋', 'Talente übernehmen', `Kopiert „${G.esc(act.name)}“ hierher.`, `<button class="sm" data-act="specCopy" data-v="${i}">Kopieren</button>`) : ''}
       <div class="btns">${x.cur ? '' : `<button class="pri" data-act="specTo" data-v="${i}">Wechseln</button>`}<button data-act="close">Schließen</button></div>`);
   },
@@ -618,8 +583,8 @@ const ACT = {
     }
     UI.modal(`${mHead(talIcon(t), t.n, `${tree.n}${t.fx.grant ? ' · neue Fähigkeit' : t.cap ? ' · Endtalent' : t.xor ? ' · entweder-oder' : G.isMechTal(t) ? ' · besonderer Effekt' : ''}`, `<span class="eqlv">${pips(rank, t.max)}<span class="small muted" style="font-size:12px;margin-top:3px">Rang ${rank}/${t.max}</span></span>`)}
       <div class="talcmp">${rank ? `<div class="on"><span>${rank >= t.max ? 'Höchster Rang' : 'Jetzt'}</span>${talFx(t, rank)}</div>` : ''}${rank < t.max ? `<div><span>${rank ? 'Nächster Rang' : 'Rang 1'}</span>${talFx(t, rank + 1)}</div>` : ''}</div>
-      ${q && !why ? `<div class="small muted" style="margin-top:6px">🔗 Baut auf ${q.n} auf.</div>` : ''}${t.kids.map(k => `<div class="small muted" style="margin-top:6px">🔗 Voll ausgebaut öffnet es <b>${G.TAL[k].n}</b>: ${talFx(G.TAL[k], 1)}</div>`).join('')}
-      ${(t.xor || []).map(x => `<div class="small muted" style="margin-top:6px">⚖️ Entweder dieses Talent oder <b>${G.TAL[x].n}</b>: ${talFx(G.TAL[x], 1)}</div>`).join('')}
+      ${q && !why ? `<div class="small muted mt6">🔗 Baut auf ${q.n} auf.</div>` : ''}${t.kids.map(k => `<div class="small muted mt6">🔗 Voll ausgebaut öffnet es <b>${G.TAL[k].n}</b>: ${talFx(G.TAL[k], 1)}</div>`).join('')}
+      ${(t.xor || []).map(x => `<div class="small muted mt6">⚖️ Entweder dieses Talent oder <b>${G.TAL[x].n}</b>: ${talFx(G.TAL[x], 1)}</div>`).join('')}
       ${swap ? '' : prev}${why ? `<div class="offnote">${why}</div>` : ''}
       <div class="btns">${swap ? `<button class="pri" data-act="talUp" data-v="${v}">Hierhin wechseln</button>` : rank < t.max ? `<button class="pri" data-act="talUp" data-v="${v}" ${can ? '' : 'disabled'}>Punkt planen${can ? ` <span class="small">(${G.talentPoints(ch)} frei)</span>` : ''}</button>` : ''}${G.canDropTalent(ch, v) ? `<button data-act="talDown" data-v="${v}">− Zurücknehmen</button>` : ''}<button data-act="close">Schließen</button></div>`);
   },
@@ -647,7 +612,7 @@ const ACT = {
     UI.modal(`${mHead('✨', `Empfehlung: ${G.esc(tree.n)}`, `${ROLE_I[tree.info.r]} ${ROLE_T[tree.info.r]} · ${total} Punkte`)}
       <div class="reclist">${list}</div>
       <div class="kvh">Geschätzte Änderung</div>${cmp('Schaden/Sek.', G.estDps(ch, S0), G.estDps(ch2, S1))}${cmp('Gesundheit', S0.hp, S1.hp)}${cmp('Rüstung', S0.armor, S1.armor)}
-      ${cost ? `<div class="small muted" style="margin-top:6px">${cost}</div>` : ''}
+      ${cost ? `<div class="small muted mt6">${cost}</div>` : ''}
       <div class="btns"><button class="pri" data-act="recBuildOk" data-v="${ti}">Übernehmen</button><button data-act="close">Abbrechen</button></div>`);
   },
   recBuildOk: v => { const ch = G.char(), old = ch.tal, p = G.talCompare(ch, G.recBuild(ch, +v)), e = G.applyRecBuild(ch, +v); UI.close(); if (e) return UI.toast(e); talDone(ch, old, p); },
@@ -695,7 +660,7 @@ const ACT = {
   lootDef: () => { const d = G.newAccount().settings; LOOT_KEYS.forEach(k => { G.acc.settings[k] = d[k]; }); G.save(); UI.toast('Beute-Regeln zurückgesetzt.'); },
   export: () => {
     G.save();
-    UI.modal(`${mHead('📤', 'Spielstand-Code')}<div class="small" style="margin-bottom:8px">Kopiere den ganzen Code und bewahre ihn sicher auf, oder füge ihn auf dem anderen Gerät unter Einstellungen → Allgemein ein.</div>
+    UI.modal(`${mHead('📤', 'Spielstand-Code')}<div class="small mb8">Kopiere den ganzen Code und bewahre ihn sicher auf, oder füge ihn auf dem anderen Gerät unter Einstellungen → Allgemein ein.</div>
       <textarea id="saveio" readonly aria-label="Spielstand-Code"></textarea>
       <div class="btns"><button class="pri" data-act="expCopy">Code kopieren</button><button data-act="close">Schließen</button></div>`);
     $('saveio').value = G.exportSave();
@@ -705,7 +670,7 @@ const ACT = {
     if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => UI.toast('Code kopiert.'), no); else no();
     UI.keepView = true;
   },
-  import: () => UI.modal(`${mHead('📥', 'Spielstand einfügen')}<div class="small" style="margin-bottom:8px">Füge hier den vollständigen Code ein. Geladen wird erst nach deiner Bestätigung.</div>
+  import: () => UI.modal(`${mHead('📥', 'Spielstand einfügen')}<div class="small mb8">Füge hier den vollständigen Code ein. Geladen wird erst nach deiner Bestätigung.</div>
     <textarea id="saveio" placeholder="Spielstand-Code" aria-label="Spielstand-Code"></textarea><div id="imperr"></div>
     <div class="btns"><button class="pri" data-act="impCheck">Prüfen</button><button data-act="close">Abbrechen</button></div>`),
   impCheck: () => {

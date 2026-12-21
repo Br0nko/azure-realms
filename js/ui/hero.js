@@ -2,7 +2,7 @@
 // ---------- Held ----------
 function viewHero(ch) {
   const S = G.S, page = UI.sub.hero, dot = '<span class="dot"></span>';
-  const head = subTabs('hero', [['gear', '🛡️ Ausrüstung'], ['abil', '✨ Fähigkeiten' + (G.trainTotal(ch) ? dot : '')], ['tal', '🌳 Talente' + (G.talentPoints(ch) > 0 || G.paraFree(ch) > 0 || G.mileOpen(ch) > 0 ? dot : '')]]);
+  const head = subTabs('hero', [['gear', '🛡️ Ausrüstung'], ['abil', '✨ Fähigkeiten' + (G.trainTotal(ch) ? dot : '')], ['tal', '🌳 Talente' + (G.talentPoints(ch) > 0 || G.paraFree(ch) > 0 > 0 ? dot : '')]]);
   if (page === 'tal') return head + viewTalents(ch);
   if (page === 'abil') return head + viewAbil(ch);
   return head + `<div class="tap" data-act="goSub" data-v="hero|stats" title="Alle Werte ansehen">${heroTiles(ch, S)}</div>` + viewGear(ch);
@@ -36,7 +36,6 @@ function viewGear(ch) {
   const rowsEq = l => l.map(eqRow).join('');
   const filled = G.SLOTS.filter(s => ch.eq[s]).length, total = G.SLOTS.filter(s => !blocked(s)).length, nUp = Object.keys(ups).length;
 
-  const gsets = (ch.gsets || [null, null]).map((s, i) => setRow('🧷', s ? G.esc(s.n) : `Platz ${i + 1}`, s ? `${Object.keys(s.ids).length} Teile` : 'leer', `${s ? `<button class="sm pri" data-act="gsetLoad" data-v="${i}">Anlegen</button>` : ''}<button class="sm" data-act="gsetSave" data-v="${i}">Speichern</button>`)).join('');
   // Begleiter oder Gestalt
   const pets = G.PETS[ch.cls], feral = ch.cls === 'druid' && ch.level >= 20 && G.spec(ch) === 1;
   let style = '';
@@ -62,12 +61,11 @@ function viewGear(ch) {
       ['Rüstung', `<div class="panel">${h3('Rüstung')}${rowsEq(['head', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'])}</div>`],
       setTxt && ['Sets', `<div class="panel">${h3('Sets')}${setTxt}</div>`, `${Object.values(sets).reduce((a, b) => a + b, 0)} Teile`],
       G.relicList().length && ['Relikte', relicPanel(ch), `${G.relicsOn(ch).length} von ${G.relicSlots()} getragen`],
-      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze']),
-      ['Gespeichert', `<div class="panel">${h3('Gespeicherte Ausrüstung', `${(ch.gsets || []).filter(Boolean).length} belegt`)}${gsets}</div>`, `${(ch.gsets || []).filter(Boolean).length} von 2 belegt`]
+      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze'])
     ])}${help([
       ['Zeichen', 'Zahl = Gegenstandsstufe · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ✧ Erbstück · ⚡ Effekt · 🔒 geschützt'],
       ['Werte', 'Tippe einen Wert an, um zu sehen, woher er kommt. ★ zählt für deine Spielweise besonders.'],
-      ['Gespeicherte Ausrüstung', 'Merkt sich, was du trägst, etwa für Schaden oder fürs Überleben. Gespeichertes wird nie verkauft.'],
+      ['Eigene Ausrüstung', 'Jede Spezialisierung kann sich ihre Ausrüstung merken (Held → Talente → Spezialisierungen). Gemerkte Teile werden nie verkauft.'],
       pets && ['Begleiter', 'Er wächst mit jedem Sieg, solange er lebt. Ab Stufe 10 lenkt er mehr Angriffe auf sich, ab 20 trifft er öfter kritisch. Seine Stufe gilt für alle Arten und bleibt über die Wiedergeburt.']
     ])}`;
 }
@@ -230,7 +228,7 @@ function statsPanel(ch, S, cls, race, red) {
     <span>Verfehlen ${cls.ranged ? 'Waffe' : 'Nahkampf'}</span>${miss('melee')}
     ${mana ? `<span>Verfehlen Zauber</span>${miss('spell')}` : ''}
     <span>Gegner weicht aus</span>${cols.map(d => `<span>${P(Math.max(0, 5 + d * 0.5))}</span>`).join('')}</div>
-    <div class="small muted" style="margin-top:4px">Dungeon-Bosse sind 1 Stufe, Schlachtzug-Bosse 3 Stufen über dir. Trefferwertung senkt das Verfehlen.</div>`;
+    <div class="small muted mt4">Dungeon-Bosse sind 1 Stufe, Schlachtzug-Bosse 3 Stufen über dir. Trefferwertung senkt das Verfehlen.</div>`;
   // Boni aus Fortschritt (Ahnenbaum, Paragon, Ruf, Erfolge, Volk)
   const prog = [['xpPct', 'Erfahrung'], ['goldPct', 'Gold'], ['dropPct', 'Beutechance'], ['gatherPct', 'Sammeln'], ['restPct', 'Rasttempo'], ['profPct', 'Berufe'], ['travelPct', 'Reisetempo']]
     .filter(([k]) => md(k)).map(([k, n]) => `<div class="srow"><span>${n}</span><b class="good">+${G.dec(md(k), 0)} %</b></div>`).join('');
@@ -238,10 +236,6 @@ function statsPanel(ch, S, cls, race, red) {
   const now = Date.now();
   const buffs = [['🧪', ch.elix], ['🍳', ch.food], ['🪨', ch.stone]].filter(([, b]) => b && b.until > now)
     .map(([i, b]) => `<div class="srow"><span>${i} ${G.esc(b.n)}<br><span class="small muted">${Object.entries(b.st).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(", ")}</span></span><b class="small">${G.dur((b.until - now) / 1000)}</b></div>`).join('');
-  // Waffenfertigkeit: gerade geführte Art zuerst
-  const cw = G.wskWeapon(ch), wl = Object.entries(Object.assign(cw ? { [cw]: 0 } : {}, ch.wsk)).filter(([t]) => G.WEAP[t]).sort((a, b) => (b[0] === cw) - (a[0] === cw) || b[1] - a[1]);
-  const wsk = `${wl.map(([t, v]) => `<div class="qprog wskr"><span class="small">${G.WEAP[t].tn}${t === cw ? ' <span class="pill gold">in der Hand</span>' : ''}</span><div class="fill"><div style="width:${v}%"></div></div><b class="small">${Math.floor(v)}</b></div>`).join('') || '<div class="small muted">Lege eine Waffe an.</div>'}
-      <div class="small muted" style="margin-top:6px">Jetzt: ${cw && (ch.wsk || {})[cw] >= 1 ? G.fxDesc(G.wskFx(ch)).replace(/(\d)\.(\d)/g, '$1,$2') : 'noch kein Bonus'}. Bei 100: +${G.WSK.hit} % Trefferchance und +${G.WSK.dmg} % Schaden mit dieser Waffenart.</div>`;
   const part = (t, h) => (h ? `<div class="kvh">${t}</div>${h}` : '');
-  return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Waffenfertigkeit', wsk)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;
+  return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;
 }

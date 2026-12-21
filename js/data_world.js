@@ -1,5 +1,5 @@
 // Welt: besondere Quests, Questbelohnungen, Schatztruhen, Fahrender Händler, schwere Gebiete,
-// Klassen-Vermächtnis, Paragon-Meilensteine, Waffenfertigkeit, Gegenstandsschutz
+// Klassen-Vermächtnis, Wahl-Wirkungen (Ruhm-Meilensteine), Gegenstandsschutz
 (function (G) {
   const mod = k => (((G.S && G.S.mod[k]) || 0) / 100);
 
@@ -158,7 +158,8 @@
       if (c.L >= 20 && G.chance(d.gem)) give('gem_' + G.gemFor(ch) + (c.L >= 58 ? 3 : c.L >= 40 ? 2 : 1), 1);
       G.chestCurio(ch, c, out);
       if (G.chance(d.item) || !G.acc.stats.chests) {
-        const q = d.epic && c.L >= 40 && G.chance(d.epic) ? 4 : G.chance(d.blue) ? 3 : 2;
+        // Niedrige Truhen geben seltener Blau; Episches erst auf Stufe 58 und höher
+        const q = d.epic && c.L >= 58 && G.chance(d.epic) ? 4 : G.chance(d.blue * G.clamp(0.3 + c.L / 40, 0.3, 1)) ? 3 : 2;
         const it = G.chestItem(ch, c, q);
         const m0 = G.acc.money; G.gainItem(ch, it);
         out.items.push({ it, s: G.SLOTS.some(s => ch.eq[s] === it) ? 'angelegt' : ch.inv.includes(it) ? 'in den Taschen' : G.acc.money > m0 ? 'verkauft' : 'entzaubert' });
@@ -295,22 +296,5 @@
     [{ n: 'Vollstrecker', i: '☠️', fx: { execPct: 10 } }, { n: 'Zweiter Atem', i: '🛡️', fx: { lowHpDrPct: 12 } }, { n: 'Wissensdurst', i: '📖', fx: { xpPct: 6 } }]
   ];
   G.mileSet = n => G.MILE[(n / 10 - 1) % G.MILE.length];
-  G.mileList = ch => { const out = []; for (let n = 10; n <= ((ch.para && ch.para.lvl) || 0); n += 10) out.push(n); return out; };
-  G.mileOpen = ch => G.mileList(ch).filter(n => !((ch.para.ms || {})[n] >= 0)).length;
-  G.mileSetPick = (ch, n, i) => { if (!G.mileList(ch).includes(n) || !G.mileSet(n)[i]) return; const p = G.para(ch); p.ms = p.ms || {}; p.ms[n] = i; G.recalc(); G.dirty(); };
-
-  // ---------- Waffenfertigkeit (0–100 je Waffenart) ----------
-  G.WSK = { hit: 2, dmg: 4 };
-  G.wskWeapon = ch => { const r = G.CLASSES[ch.cls].ranged && G.rangedWeapon(ch), w = r || ch.eq.main; return w && G.WEAP[w.t] ? w.t : null; };
-  G.wskFx = ch => { const t = G.wskWeapon(ch), s = (t && (ch.wsk || {})[t]) || 0; return s >= 1 ? { hitAdd: G.WSK.hit * Math.floor(s) / 100, dmgPct: G.WSK.dmg * Math.floor(s) / 100 } : {}; };
-  G.wskGain = (ch, kills) => {
-    const w = ch.wsk || (ch.wsk = {}), types = new Set([G.wskWeapon(ch), G.offWeapon(ch) && ch.eq.off.t].filter(Boolean));
-    types.forEach(t => {
-      const a = w[t] || 0; if (a >= 100) return;
-      // nähert sich 100: nach rund 1.000 Siegen gemeistert
-      const b = Math.min(100, 110 - (110 - a) * Math.exp(-0.25 / 110 * (kills || 1)));
-      w[t] = Math.round(b * 1000) / 1000;
-      if (Math.floor(b) > Math.floor(a)) { if (Math.floor(b / 25) > Math.floor(a / 25)) G.log(`🗡️ Waffenfertigkeit ${G.WEAP[t].tn}: ${Math.floor(b)}`, 'lvl'); G.recalc(); }
-    });
-  };
+  // Seit v99 wählt man diese Wirkungen auf Ruhm-Stufe 5, 11, 17 und 27 (G.FAME_M), für alle Helden
 })(window.G);

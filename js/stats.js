@@ -46,8 +46,8 @@
     for (const id in ch.tal) { const t = G.TAL[id]; if (t) add(t.fx, ch.tal[id]); }
     for (const id in G.acc.ptree) { const p = G.PTREE_MAP[id]; if (p) add(p.fx, G.acc.ptree[id]); }
     if (ch.para && G.PARA) for (const k in ch.para.pts) { const p = G.PARA[k]; if (p) add(p.fx, ch.para.pts[k]); }
-    if (ch.para && ch.para.ms && G.MILE) for (const n in ch.para.ms) { const o = G.mileSet(+n)[ch.para.ms[n]]; if (o) add(o.fx, 1); }
-    if (G.wskFx) add(G.wskFx(ch), 1);
+    // Waffenkunde (früher Waffenfertigkeit zum Hochzählen) gehört jetzt zum Grundwert jedes Helden
+    add({ hitAdd: 2, dmgPct: 4 }, 1);
     if (G.advFx) add(G.advFx(ch), 1);
     for (const s of G.SLOTS) {
       const it = ch.eq[s]; if (!it) continue;

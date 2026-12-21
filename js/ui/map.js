@@ -33,7 +33,7 @@ function viewMap(ch) {
       const hunted = new Set(bl.filter(b => b.k === 'boss' && b.id.split('|')[0] === d.id).map(b => +b.id.split('|')[1]));
       lines.push(`<span class="small muted">👑 ${d.bosses.map((b, i) => down.has(i) ? `<span class="good">✓ ${G.esc(b)}</span>` : hunted.has(i) ? `<span class="gold">🎯 ${G.esc(b)}</span>` : G.esc(b)).join(' · ')}</span>`);
       if (run) lines.push(`<div class="qprog"><span class="small gold">Durchgang: ${down.size} von ${d.bosses.length} Bossen</span><div class="fill"><div style="width:${down.size / d.bosses.length * 100}%"></div></div></div>`);
-      const is = G.ISET_MAP[d.id], isn = is ? Object.keys(G.isetOwned(ch, is.id)).length : 0;
+      const is = G.isetDrop(d.id), isn = is ? Object.keys(G.isetOwned(ch, is.id)).length : 0;
       const tr = G.curiosAt(d.id)[0], trh = tr && G.curioHas(tr.id);
       lines.push(`<span class="small muted">${cl ? `✓ ${cl}× geschafft` : 'Noch nicht geschafft'}${G.SET_SRC[d.id] !== undefined ? ' · <span class="gold">◆ Set-Teile</span>' : ''}${is ? ` · <span class="${isn >= is.size ? 'good' : 'gold'}">◇ Rüstzeug ${isn}/${is.size}</span>` : ''}${tr && cl ? ` · <span class="${trh ? 'good' : ''}" title="Trophäe aus der Truhe im Schatzraum">🏺 ${trh ? '✓' : '0/1'}</span>` : ''}</span>`);
 
@@ -86,7 +86,7 @@ function viewMap(ch) {
     const hard = L >= G.MAX_LEVEL ? `<div class="panel">${h3('Schwere Gebiete', 'mit bevorzugter Beute')}<div class="hzs">${G.HARD_ZONES.map(z => {
       const st = ch.q[z.id] || { i: 0 }, n = G.zoneQuests(z).length, here = ch.loc.id === z.id;
       return `<button class="${here ? 'on' : ''}" data-act="travel" data-v="zone:${z.id}" title="Hinreisen"><span class="hi">${CAT_I[z.cat]}</span><span class="ht"><b>${G.esc(G.ZONE_MAP[z.base].n)}</b><span class="small muted">${G.CAT_N[z.cat]} · ${here ? '<span class="gold">📍 hier</span>' : st.i >= n ? '✓' : `${st.i}/${n}`}</span></span></button>`;
-    }).join('')}</div><div class="small muted" style="margin-top:6px">Antippen reist sofort dorthin. Die Zahl zeigt erledigte Quests.</div></div>` : '';
+    }).join('')}</div><div class="small muted mt6">Antippen reist sofort dorthin. Die Zahl zeigt erledigte Quests.</div></div>` : '';
     // Höhere und niedrigere Gebiete stehen in einem eigenen Fenster, nichts klappt in der Seite auf
     const otherZ = other.length && ['Andere Gebiete', `<div class="panel">${h3('Andere Gebiete', `${other.length} weitere`)}${high.length ? `<div class="kvh">Höher</div>${high.map(z => row('zone', z)).join('')}` : ''}${low.length ? `<div class="kvh">Niedriger</div>${low.map(z => row('zone', z)).join('')}` : ''}</div>`, [high.length && `${high.length} höher`, low.length && `${low.length} niedriger`].filter(Boolean).join(' · ')];
     return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen · ${3 - ((ch.bounty.done || 0) % 3)} bis Bonus`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${swZone()}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], ['Meisterschaft', `Ein Gebiet ist gemeistert, wenn alle Helden zusammen seine Quests erledigt, den seltenen Gegner besiegt, ein Kopfgeld auf ihn erfüllt und alle Sammelstücke von dort gefunden haben. Dann gilt dort für immer: ${G.mastDesc()}, auch im schweren Gebiet. Jedes gemeisterte Gebiet gibt +${G.FAME.mast} Ruhm.`], bountyHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Stufen, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
@@ -117,5 +117,5 @@ function towerPanel(ch) {
     <div class="srow"><span>Wutanfall</span><b>nach ${G.TOWER.enrage} Sek.</b></div>
     <div class="small gold">Rolle: Ruhm. Je 10 Etagen Rekord +${G.FAME.tower} Ruhm, bis Etage 100.</div>
     <div class="srow"><span>Belohnung für Etage ${t.best + 1}</span><span style="text-align:right">${G.money(Math.round(G.mobMoney(60) * (4 + (t.best + 1) * 0.6)))} · Paragon-EP${(t.best + 1) % 10 === 0 && t.best < 100 ? ` · +${G.FAME.tower} Ruhm` : ''}</span></div>
-    ${here ? '<div class="small good" style="margin-top:8px">✓ Du bist im Turm.</div>' : `<button class="pri wide" data-act="towerGo" ${ok ? '' : 'disabled'}>Turm betreten${ok ? '' : ` (ab Stufe ${G.MAX_LEVEL})`}</button>`}</div>`;
+    ${here ? '<div class="small good mt8">✓ Du bist im Turm.</div>' : `<button class="pri wide" data-act="towerGo" ${ok ? '' : 'disabled'}>Turm betreten${ok ? '' : ` (ab Stufe ${G.MAX_LEVEL})`}</button>`}</div>`;
 }

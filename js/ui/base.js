@@ -120,7 +120,7 @@ UI.sheetDraw = () => {
   UI.mOwn = 'sheet'; UI.sheetSt = 0; M.classList.remove('hidden'); B.scrollTop = st;
 };
 // Frühere Unterfenster, die jetzt Abschnitte sind: [Reiter, Abschnitt]
-const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Schlachtzüge'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['ach', 'Statistik'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
+const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Schlachtzüge'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
 UI.go = v => { const [t, k] = v.split('|'), a = GO[v] || [k]; UI.sheetOff(); UI.tab = t; if (k) UI.sub[t] = a[0]; UI.jump = a[1] || null; UI.sel = null; };
 
 UI.init = () => {
@@ -199,9 +199,9 @@ UI.render = force => {
   const dots = ch && !UI.creating ? {
     combat: !!(G.C && G.C.enc) || !!(G.delveRun(ch) || {}).pick,
     map: !!G.zoneAdvice(ch),
-    hero: G.talentPoints(ch) > 0 || G.trainTotal(ch) > 0 || G.paraFree(ch) > 0 || G.mileOpen(ch) > 0,
+    hero: G.talentPoints(ch) > 0 || G.trainTotal(ch) > 0 || G.paraFree(ch) > 0,
     bags: G.acc.chests.length > 0 || (ch.qrew || []).length > 0,
-    fame: ch.level >= G.MAX_LEVEL,
+    fame: ch.level >= G.MAX_LEVEL || G.fameChOpen() > 0,
     profs: Object.keys(ch.prof).some(p => ch.prof[p] >= G.profCap(ch, p) && G.profNext(ch, p)) || !!(G.acc.orders && G.acc.orders.list.some(o => (G.acc.mats[o.mat] || 0) >= o.n))
   } : {};
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.v === tabOn); const t = b.dataset.v, open = G.tabOpen(t), lab = b.lastElementChild; b.classList.toggle('dot', open && (!!dots[t] || !!(ch && G.acc.fresh[t]))); b.classList.toggle('locked', !open);
@@ -252,18 +252,20 @@ function viewError(e) {
     <div class="btns"><button data-act="tab" data-v="combat">⚔️ Zum Kampf</button><button data-act="reload">↻ Neu laden</button></div></div>`;
 }
 // Ereignis-Verlauf
-UI.events = () => {
+// Wichtige Ereignisse (bleiben über Sitzungen erhalten): erscheinen im Kampflog unter „Wichtiges“
+const eventRows = () => {
   const ev = (G.acc.events || []).slice().reverse();
-  G.acc.evUnread = 0; renderTop(G.char());
   const day = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? 'Heute' : new Date(n - 864e5).toDateString() === d.toDateString() ? 'Gestern' : d.toLocaleDateString('de-DE'); };
   let last = '';
-  const rows = ev.map(e => {
-    const d = day(e.t), head = d !== last ? `<div class="kvh" style="margin-top:6px">${d}</div>` : ''; last = d;
+  return ev.map(e => {
+    const d = day(e.t), head = d !== last ? `<div class="kvh">${d}</div>` : ''; last = d;
     return head + `<div class="evrow"><span class="muted small">${new Date(e.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span><span class="small ${e.c === 'loot' ? '' : e.c}">${e.m}${e.who && G.acc.chars.length > 1 ? ` <span class="muted">· ${G.esc(e.who)}</span>` : ''}</span></div>`;
   }).join('');
-  UI.modal(`${mHead('📜', 'Ereignisse', `Die letzten ${G.EVENT_MAX}`)}
-    <div class="evlist">${rows || '<div class="small muted">Noch keine Ereignisse. Hier landen Stufenaufstiege, gute Beute, Erfolge und Hinweise.</div>'}</div>
-    <div class="btns">${ev.length ? '<button data-act="evClear">Leeren</button>' : ''}<button data-act="close">Schließen</button></div>`);
+};
+// Knopf 📜 oben: öffnet den Kampflog in der Ansicht „Wichtiges“
+UI.events = () => {
+  G.acc.evUnread = 0; G.acc.settings.logFilter = 2; UI.close(); UI.sheetOff(); UI.tab = 'combat'; UI.sub.combat = 'log'; UI.logN = -1; UI.render(true);
+  const lg = $('log'); if (lg) { lg.scrollTop = 0; lg.scrollIntoView({ block: 'nearest' }); }
 };
 const restTxt = ch => (ch.rest >= 1 ? ` · ⏩ ${restMin(ch.rest)}` : '');
 function renderTop(ch) {
@@ -274,10 +276,9 @@ function renderTop(ch) {
   $('clvl').innerHTML = `Stufe ${ch.level} <i class="race">${G.RACES[ch.race].n} </i>${cls.n}${ch.prestige ? ' · ✦' + ch.prestige : ''}`;
   $('money').innerHTML = G.money(G.acc.money);
   const eb = $('evbtn'); if (eb) eb.classList.toggle('dot', (G.acc.evUnread || 0) > 0);
-  // Charakterwechsel-Symbol: 🧭 wenn eine Expedition fertig ist
   const sw = document.querySelector('#top .swap');
-  if (sw) { const done = G.restRoom() && G.acc.chars.some(c => G.expDone(c)); sw.textContent = done ? '🧭' : '⇄'; sw.classList.toggle('gold', done); }
-  if (ch.level >= G.MAX_LEVEL) { const p = G.para(ch), need = G.paraNeed(p.lvl); $('xpfill').style.width = pct(p.xp, need) + '%'; $('xptext').textContent = `⭐ Paragon ${p.lvl}: ${G.fmt(p.xp)} / ${G.fmt(need)} (${G.dec(pct(p.xp, need), 1)} %)` + restTxt(ch); }
+  if (sw) { sw.textContent = '⇄'; sw.classList.remove('gold'); }
+  if (ch.level >= G.MAX_LEVEL) { const p = G.para(ch), need = G.paraNeed(p.lvl); $('xpfill').style.width = pct(p.xp, need) + '%'; $('xptext').textContent = `🌟 Ruhm ${G.fameLv()} · 🔷 Paragon ${p.lvl}: ${G.fmt(p.xp)} / ${G.fmt(need)} (${G.dec(pct(p.xp, need), 1)} %)` + restTxt(ch); }
   else { const need = G.xpNeed(ch.level); $('xpfill').style.width = pct(ch.xp, need) + '%'; $('xptext').textContent = `EP ${G.fmt(ch.xp)} / ${G.fmt(need)} (${G.dec(pct(ch.xp, need), 1)} %)` + restTxt(ch); }
 }
 

@@ -74,7 +74,7 @@ function trialPanel(ch) {
   const T = G.acc.trials || {}, ids = Object.keys(G.TRIALS), n = ids.filter(id => T[id]).length, cur = ch.trial;
   return `<div class="panel">${h3('Prüfungen', `${n}/${ids.length} · für alle Helden`)}
     ${ids.map(id => { const t = G.TRIALS[id], on = cur && cur.id === id; return line(t.i, `<b>${t.n}</b><br><span class="small muted">${t.d}</span><br><span class="small gold">${T[id] ? '' : '🎁 '}🌟 +${G.FAME.trial} Ruhm</span>${on ? `<div class="small gold">Läuft: Stufe ${ch.level}/${G.MAX_LEVEL}${id === 'life' ? ` · ${cur.deaths || 0} von ${G.TRIAL_DEATHS} Niederlagen` : ''}</div>` : ''}`, T[id] ? '<span class="good">✓ aktiv</span>' : on ? '<button class="sm danger" data-act="trialStop">Abbrechen</button>' : '', T[id] ? 'own' : ''); }).join('')}
-    <div class="small muted" style="margin-top:6px">Du wählst eine Prüfung bei der Wiedergeburt.</div></div>`;
+    <div class="small muted mt6">Du wählst eine Prüfung bei der Wiedergeburt.</div></div>`;
 }
 
 Object.assign(ACT, {

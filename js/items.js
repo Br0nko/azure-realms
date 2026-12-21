@@ -132,35 +132,7 @@
     if (G.chance([0, 0, 0, 0.3, 0.6, 1][it.q])) it.proc = { id: G.pick(Object.keys(G.PROCS)), v: it.ilvl };
   }
 
-  // ---------- Umschmieden: einen Wert eines Gegenstands in einen anderen umwandeln ----------
-  G.REFORGE_TO = ['str', 'agi', 'sta', 'int', 'spi', 'ap', 'sp', 'crit', 'hit', 'haste'];
-  // Für alle mit Gold; Schmiede zahlen die Hälfte und behalten 75 % statt 60 %
-  G.reforgeRate = (ch = G.char()) => (ch && G.crafter(ch, 'smith') ? 0.75 : 0.6);
-  G.reforgeCost = (it, ch = G.char()) => Math.round((it.ilvl * it.ilvl * 3 + 200) * (ch && G.crafter(ch, 'smith') ? 0.5 : 1));
-  G.reforgeVal = (it, from, to, ch = G.char()) => {
-    const v = it.st[from] * G.STAT_COST[from] / G.STAT_COST[to] * G.reforgeRate(ch);
-    return G.PCT_ST[to] ? Math.max(0.1, Math.round(v * 10) / 10) : Math.max(1, Math.round(v));
-  };
-  G.reforge = (ch, it, from, to) => {
-    if (!it || it.rf) return 'Bereits umgeschmiedet.';
-    if (!it.st[from] || from === to || !G.REFORGE_TO.includes(to)) return 'Ungültige Auswahl.';
-    const cost = G.reforgeCost(it, ch);
-    if (G.acc.money < cost) return 'Nicht genug Gold.';
-    G.acc.money -= cost;
-    const v = G.reforgeVal(it, from, to, ch);
-    it.rf = { from, to, old: it.st[from], v };
-    delete it.st[from];
-    it.st[to] = (it.st[to] || 0) + v;
-    G.recalc(); G.dirty();
-    return null;
-  };
-  G.unReforge = (ch, it) => {
-    if (!it || !it.rf) return;
-    const r = it.rf;
-    it.st[r.to] -= r.v; if (it.st[r.to] <= 0) delete it.st[r.to];
-    it.st[r.from] = r.old; delete it.rf;
-    G.recalc(); G.dirty();
-  };
+
 
   G.genJunk = ilvl => ({ id: G.uid(), k: 'junk', q: 0, n: G.pick(G.JUNK), ilvl, sell: Math.round(ilvl * ilvl * 0.35 + ilvl * 4 + 2) });
   G.genBag = slots => { const b = G.BAG_SHOP.find(x => x.slots === slots) || G.BAG_SHOP[0]; return { id: G.uid(), k: 'bag', q: 1, n: b.n, slots, ilvl: slots * 3, sell: Math.round(b.price / 4) }; };
@@ -494,7 +466,7 @@
   };
 
   // ---------- Gegenstandsfenster ----------
-  // Immer gleicher Aufbau: Kopf, Wirkung beim Anlegen, Werteliste, Besonderheiten. Alles Seltene liegt unter „Bearbeiten“.
+  // Immer gleicher Aufbau: Kopf, Wirkung beim Anlegen, Werteliste, Besonderheiten. Alles Seltene liegt unter „Verbessern“.
   const isGear = it => it.k !== 'junk' && it.k !== 'bag', cap = t => t[0].toUpperCase() + t.slice(1);
   const itemHead = G.itemHead = (ch, it) => {
     const gear = isGear(it), kind = it.k === 'junk' ? 'Plunder' : it.k === 'bag' ? 'Tasche' : [G.SLOT_N[it.slot] || it.slot, it.k === 'weapon' ? G.WEAP[it.t].tn : it.k === 'armor' && G.ARMOR_SLOTS.includes(it.slot) ? G.ARMOR_N[it.t] : '', it.req > 1 ? `<span class="nw${it.req > ch.level ? ' bad' : ''}">ab Stufe ${it.req}</span>` : ''].filter(Boolean).join(' · ');
@@ -521,7 +493,7 @@
     else {
       if (!G.canUseType(ch, it)) L.push(`<div class="offnote bad">✕ ${G.esc(G.CLASSES[ch.cls].n)} kann das nicht tragen</div>`);
       const w = G.weights(ch), use = G.canUseType(ch, it), V = Object.entries(vals(it, w)), nIdle = use ? V.filter(([k]) => idleStat(k, w)).length : 0;
-      L.push(`<div class="ictab one">${V.map(([k, x]) => { const c = use && idleStat(k, w) ? 'muted' : x.hi ? 'gold' : ''; return `<span class="${c === 'muted' ? c : ''}">${x.n}</span><b class="${c}">${x.t}</b>`; }).join('')}</div>${nIdle ? '<div class="small muted ictn">Blasse Werte nutzen deinem Helden nicht.</div>' : ''}`, perkList(perks(it, ch)), setBox(ch, it), it.q >= 5 ? '<div class="small lore" style="margin-top:6px">Ein Stück, von dem man noch lange in den Tavernen erzählen wird.</div>' : '');
+      L.push(`<div class="ictab one">${V.map(([k, x]) => { const c = use && idleStat(k, w) ? 'muted' : x.hi ? 'gold' : ''; return `<span class="${c === 'muted' ? c : ''}">${x.n}</span><b class="${c}">${x.t}</b>`; }).join('')}</div>${nIdle ? '<div class="small muted ictn">Blasse Werte nutzen deinem Helden nicht.</div>' : ''}`, perkList(perks(it, ch)), setBox(ch, it), it.q >= 5 ? '<div class="small lore mt6">Ein Stück, von dem man noch lange in den Tavernen erzählen wird.</div>' : '');
     }
     return `<div class="tt">${L.join('')}</div>`;
   };
@@ -539,7 +511,6 @@
     if (free) L.push(`<span class="muted">○ ${free > 1 ? free + ' leere' : 'Leerer'} Sockel</span>`);
     if (it.uniq && G.SAGA_MAP && G.SAGA_MAP[it.uniq]) L.push(`<span class="gold">📖 Einzigartig${ch ? `: Lohn der Saga „${G.esc(G.SAGA_MAP[it.uniq].n)}“` : ''}</span>`);
     if (it.fx) L.push(G.fxDesc(it.fx));
-    if (it.rf) L.push(`<span class="gold">Umgeschmiedet: ${statName(it.rf.from)} → ${statName(it.rf.to)}</span>`);
     if (it.up) L.push(`<span class="gold">Aufgewertet +${it.up}</span>`);
     if (it.heir) L.push(`<span class="gold">✧ Erbstück${ch ? ', wächst mit deiner Stufe' : ''}</span>`);
     if (it.lock) L.push(`<span class="gold">🔒 Geschützt${ch ? ' vor Verkaufen und Entzaubern' : ''}</span>`);

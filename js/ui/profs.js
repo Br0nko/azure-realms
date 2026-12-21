@@ -4,7 +4,7 @@ function specRow(ch, p) {
   const S = G.PSPEC[p]; if (!S) return '';
   const cur = G.pspec(ch, p), skill = ch.prof[p] || 0;
   if (skill < G.PSPEC_REQ && !cur) return `<div class="small muted" style="padding:2px 0 8px">🎓 Spezialisierung ab Fertigkeit ${G.PSPEC_REQ}: ${Object.values(S).map(x => x.n).join(' oder ')}</div>`;
-  return `<div class="kvh" style="margin-top:8px">Spezialisierung</div>${Object.entries(S).map(([k, x]) => line('', `<b>${x.n}</b><br><span class="small muted">${x.d}</span>`, cur === k ? '<span class="good">✓ aktiv</span>' : `<button class="sm" data-act="pspec" data-v="${p}|${k}">${cur ? 'Wechseln · ' + G.money(G.PSPEC_COST) : 'Wählen'}</button>`)).join('')}`;
+  return `<div class="kvh mt8">Spezialisierung</div>${Object.entries(S).map(([k, x]) => line('', `<b>${x.n}</b><br><span class="small muted">${x.d}</span>`, cur === k ? '<span class="good">✓ aktiv</span>' : `<button class="sm" data-act="pspec" data-v="${p}|${k}">${cur ? 'Wechseln · ' + G.money(G.PSPEC_COST) : 'Wählen'}</button>`)).join('')}`;
 }
 // Bonus des Berufs für diesen Charakter: jetzt und bei 300
 function perkLine(ch, p, has) {
@@ -33,8 +33,8 @@ function viewProfs(ch) {
       ${bar('rep r' + G.profRank(ch, k), skill, cap, `${skill} / ${cap}`)}
       ${perkLine(ch, k, true)}
       <div class="small muted pinfo"><span>${rankTxt}${tgt && skill < tgt && !p.sec ? ` · <span class="nw" title="Bis zu dieser Fertigkeit (5 Punkte je Stufe) steigt der Beruf schneller.">Aufholen bis ${tgt}</span>` : ''}</span>${CRAFTS.includes(k) || canTrain ? '' : `<button class="linkbtn" data-act="unlearn" data-v="${k}">Verlernen</button>`}</div>
-      ${k === lagK ? `<div class="small" style="margin-top:4px">💡 Dein Handwerk hinkt hinterher. Stelle Rezepte her oder lass es nebenbei üben: <button class="linkbtn" data-act="apSkill">Fertigkeit steigern einschalten</button></div>` : ''}
-      ${CRAFTS.includes(k) || canTrain ? `<div class="btns" style="margin-top:6px">${CRAFTS.includes(k) ? `<button class="sm" data-act="recipes" data-v="${k}">📖 Rezepte</button>` : ''}${canTrain ? `<button class="sm pri" data-act="profTrain" data-v="${k}" ${nx.okGold ? '' : 'disabled'}>${nx.r.n} lernen · ${G.money(nx.r.cost)}</button>` : ''}<span class="grow"></span><button class="linkbtn" data-act="unlearn" data-v="${k}">Verlernen</button></div>` : ''}
+      ${k === lagK ? `<div class="small mt4">💡 Dein Handwerk hinkt hinterher. Stelle Rezepte her oder lass es nebenbei üben: <button class="linkbtn" data-act="apSkill">Fertigkeit steigern einschalten</button></div>` : ''}
+      ${CRAFTS.includes(k) || canTrain ? `<div class="btns mt6">${CRAFTS.includes(k) ? `<button class="sm" data-act="recipes" data-v="${k}">📖 Rezepte</button>` : ''}${canTrain ? `<button class="sm pri" data-act="profTrain" data-v="${k}" ${nx.okGold ? '' : 'disabled'}>${nx.r.n} lernen · ${G.money(nx.r.cost)}</button>` : ''}<span class="grow"></span><button class="linkbtn" data-act="unlearn" data-v="${k}">Verlernen</button></div>` : ''}
       ${specRow(ch, k)}</div>` };
   });
   const recipes = {};
@@ -92,14 +92,14 @@ function viewProfs(ch) {
     recipes[p] = secs('rec' + p, [['Rezepte', `<div class="panel">${h3(G.PROFS[p].n, G.PROF_RANKS[G.profRank(ch, p)].n)}
       ${bar('rep r' + G.profRank(ch, p), skill, cap, `${skill} / ${cap}`)}
       <div class="small" style="margin:4px 0 6px">${nextTxt}</div>${bestBox}
-      ${known.length ? `<div class="seg" style="margin-bottom:6px">${fChip('all', 'Alle')}${fChip('can', 'Herstellbar')}${fChip('skill', '▲ Bringt Fertigkeit')}</div>` : ''}
+      ${known.length ? `<div class="seg mb6">${fChip('all', 'Alle')}${fChip('can', 'Herstellbar')}${fChip('skill', '▲ Bringt Fertigkeit')}</div>` : ''}
       ${groups || `<div class="small muted">${known.length ? 'Kein Rezept passt zum Filter.' : 'Noch keine Rezepte.'}</div>`}</div>`], ['Lehrer', shop, nLearn ? `● ${nLearn} ${nLearn === 1 ? 'neues Rezept' : 'neue Rezepte'}` : 'nichts Neues']]);
   }
   // Gelernte Berufe oben, die übrigen eingeklappt
   const apN = Object.keys(G.AUTOPROF).filter(k => G.apOn(ch, k)).length;
   const autoPanel = Object.keys(ch.prof).length ? `<div class="panel">${h3('Automatik', apN ? `${apN} von ${Object.keys(G.AUTOPROF).length} an` : 'ausgeschaltet')}
     ${Object.entries(G.AUTOPROF).map(([k, x]) => setRow(AP_ICON[k] || '⚒️', x.n, x.d, `<input type="checkbox" class="sw" data-act-change="autoProf" value="${k}" ${G.apOn(ch, k) ? 'checked' : ''}>`, 1)).join('')}
-    <div class="small muted" style="margin-top:8px">Gilt nur für ${G.esc(ch.name)} und läuft außerhalb von Kämpfen, solange du spielst.</div></div>` : '';
+    <div class="small muted mt8">Gilt nur für ${G.esc(ch.name)} und läuft außerhalb von Kämpfen, solange du spielst.</div></div>` : '';
   const mine = list.filter(x => x.has && !x.sec).map(x => x.html).join('') || `<div class="unit"><span class="small muted">Noch kein Hauptberuf erlernt. Du kannst zwei lernen.</span><button class="pri" data-act="sheet" data-v="Beruf lernen">Beruf wählen</button></div>`;
   const rest = list.filter(x => !x.has && !x.sec).map(x => x.html).join('');
   const side = list.filter(x => x.sec).map(x => x.html).join('');
@@ -120,7 +120,7 @@ function viewProfs(ch) {
   // Ungelernte Hauptberufe stehen in einem eigenen Fenster statt in einer aufklappbaren Liste
   const free = 2 - known.length;
   return head + secs('profs', [['Hauptberufe', `<div class="panel">${h3('Hauptberufe', `${known.length}/2`)}${mine}</div>`],
-    rest && ['Beruf lernen', `<div class="panel">${h3(free > 0 ? 'Beruf lernen' : 'Andere Berufe', free > 0 ? `${free} ${free === 1 ? 'Platz' : 'Plätze'} frei` : 'beide Plätze belegt')}${free > 0 ? '' : '<div class="small muted" style="margin-bottom:4px">Um einen anderen zu lernen, verlerne erst einen deiner Hauptberufe.</div>'}${rest}</div>`, free > 0 ? `● ${free} ${free === 1 ? 'Platz' : 'Plätze'} frei` : 'zum Ansehen'],
+    rest && ['Beruf lernen', `<div class="panel">${h3(free > 0 ? 'Beruf lernen' : 'Andere Berufe', free > 0 ? `${free} ${free === 1 ? 'Platz' : 'Plätze'} frei` : 'beide Plätze belegt')}${free > 0 ? '' : '<div class="small muted mb4">Um einen anderen zu lernen, verlerne erst einen deiner Hauptberufe.</div>'}${rest}</div>`, free > 0 ? `● ${free} ${free === 1 ? 'Platz' : 'Plätze'} frei` : 'zum Ansehen'],
     ['Nebenberufe', `<div class="panel">${h3('Nebenberufe', 'zählen nicht zum Limit')}${side}</div>`, `${list.filter(x => x.sec && x.has).length} von ${list.filter(x => x.sec).length} gelernt`], ['Aufträge', orderPanel], ['Automatik', autoPanel, apN ? `${apN} von ${Object.keys(G.AUTOPROF).length} an` : 'aus']]) + `${help([
       ['Berufe', 'Sammler arbeiten beim Kämpfen, Angler auf Reisen und in der Rast. Tränke, Elixiere, Wetzsteine und Essen nutzt dein Held von selbst.'],
       ['Bonus', 'Jeder Beruf stärkt den Helden, der ihn beherrscht, voll ab Fertigkeit 300. Hergestelltes können alle deine Helden nutzen.'],

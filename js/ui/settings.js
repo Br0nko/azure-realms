@@ -25,7 +25,7 @@ function setLoot(ch) {
       ${s.autoEquip ? '<div class="srow"><span>Verbesserungen</span><b class="good">werden angelegt</b></div>' : ''}
       ${[['Grau', 0], ['Weiß', 1], ['Grün', 2], ['Blau', 3], ['Episch und besser', 4]].map(([n, q]) => `<div class="srow fate"><span class="q${q}">${n}</span><span>${fate(q)}</span></div>`).join('')}
       ${warn}
-      <div class="small muted" style="margin-top:8px">Eigene Set-Teile, Erbstücke und gespeicherte Ausrüstung bleiben immer erhalten. Verkauftes ab Grün kannst du beim Händler zurückkaufen (die letzten ${G.BUYBACK_MAX}).</div></div>`, resTxt], ['Anlegen', `<div class="panel">${h3('Anlegen und benutzen', 'für alle Helden')}
+      <div class="small muted mt8">Eigene Set-Teile, Erbstücke und gespeicherte Ausrüstung bleiben immer erhalten. Verkauftes ab Grün kannst du beim Händler zurückkaufen (die letzten ${G.BUYBACK_MAX}).</div></div>`, resTxt], ['Anlegen', `<div class="panel">${h3('Anlegen und benutzen', 'für alle Helden')}
       ${setSw('autoEquip', '⬆️', 'Bessere Ausrüstung anlegen', '')}
       ${setSw('autoGem', '💎', 'Edelsteine einsetzen', 'Füllt leere Sockel mit deinem besten Stein.')}
       ${setSw('useCons', '🧪', 'Tränke und Elixiere nutzen', 'Auch Wetzsteine, Zauberöl und Essen.')}
@@ -44,7 +44,7 @@ function setAuto(ch) {
       ${cb('chest', '🧰', 'Truhen öffnen', 'Öffnet gefundene Truhen nach dem Kampf, solange Platz ist.')}
       ${cb('order', '📦', 'Aufträge abliefern', 'Liefert ab, sobald die Waren da sind.')}
       ${cb('rew', '🎁', 'Questbelohnung wählen', 'Nimmt nach einer Minute Bedenkzeit das beste Teil.')}
-      <div class="small muted" style="margin-top:6px">Was hier aus ist, erledigt der Knopf „🧹 Dinge erledigen“ im Kampffenster mit einem Tipp.</div></div>`],
+      <div class="small muted mt6">Was hier aus ist, erledigt der Knopf „🧹 Dinge erledigen“ im Kampffenster mit einem Tipp.</div></div>`],
     ['Reisen', `<div class="panel">${h3('Reisen', 'Weiterziehen gilt für alle Helden')}
       ${swZone()}
       ${cb('dFirst', '🏰', 'Neue Dungeons mitnehmen', `Nur ${G.esc(ch.name)}, bis Stufe ${M - 1}: bezwingt jeden neuen Dungeon einmal und kehrt zurück. Nach 45 Min. ohne Erfolg geht es weiter.`)}</div>`,
@@ -59,7 +59,7 @@ function setAuto(ch) {
 // Anzeige, Ton und Hinweise
 function setShow() {
   const s = G.acc.settings, perm = 'Notification' in window ? Notification.permission : 'none';
-  const nd = perm === 'none' ? 'Dein Browser unterstützt keine Benachrichtigungen.' : perm === 'denied' ? '<span class="bad">Im Browser blockiert. Erlaube sie dort für diese Seite.</span>' : 'Nur wenn das Spiel im Hintergrund läuft: Stufenaufstieg, epische Beute, volle Taschen, Erfolge, Expeditionen.';
+  const nd = perm === 'none' ? 'Dein Browser unterstützt keine Benachrichtigungen.' : perm === 'denied' ? '<span class="bad">Im Browser blockiert. Erlaube sie dort für diese Seite.</span>' : 'Nur wenn das Spiel im Hintergrund läuft: Stufenaufstieg, epische Beute, volle Taschen, Erfolge.';
   return [['Anzeige', `<div class="panel">${h3('Anzeige und Ton')}
       ${setSw('floats', '💥', 'Schwebende Schadenszahlen', 'Zeigt Treffer und Heilung über den Kämpfern.')}
       ${setSw('anim', '🤺', 'Bewegungen im Kampf', 'Kleine Stöße bei Treffern, Aufblitzen bei kritischen Treffern, Auftritt der Bosse.')}
@@ -80,7 +80,7 @@ function setSave() {
       ${A.created ? `<div class="srow"><span>Begonnen am</span><b>${new Date(A.created).toLocaleDateString('de-DE')}</b></div>` : ''}
       <div class="srow"><span>Zuletzt gespeichert</span><b>${ago(A.lastSaved)}</b></div>
       <button class="sm wide" data-act="saveNow">Jetzt speichern</button>
-      <div class="small muted" style="margin-top:8px">Das Spiel speichert alle 15 Sek. und beim Schließen, aber nur in diesem Browser. Löschst du die Browserdaten, ist der Spielstand weg.</div>
+      <div class="small muted mt8">Das Spiel speichert alle 15 Sek. und beim Schließen, aber nur in diesem Browser. Löschst du die Browserdaten, ist der Spielstand weg.</div>
       <div class="kvh">Sichern und übertragen</div>
       ${setRow('📤', 'Code erstellen', 'Als Sicherung oder für ein anderes Gerät.', '<button class="sm pri" data-act="export">Erstellen</button>')}
       ${setRow('📥', 'Code einfügen', 'Vor dem Laden siehst du, was darin steckt.', '<button class="sm" data-act="import">Einfügen</button>')}

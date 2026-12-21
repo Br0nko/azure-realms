@@ -2,7 +2,7 @@
 // ---------- Talente ----------
 const ROLE_I = { dmg: '⚔️', tank: '🛡️', heal: '💚' }, ROLE_T = { dmg: 'Schaden', tank: 'Robust', heal: 'Kampfheiler' };
 // Symbol eines Talents: gelernte/verstärkte Fähigkeit, sonst nach der ersten Wirkung
-const TAL_ICON = { twoHPct: '🔨', dualPct: '⚔️', shieldHPct: '🛡️', armorAp: '🛡️', spiSp: '🕯️', hpSp: '❤️', fifthPct: '🖐️', castShieldPct: '🔰', counterCh: '↩️', resDmgPct: '💧', dotSpread: '🦠', petShare: '🤝', petHastePct: '🐾', petTwin: '🐺', critBuild: '📈', comboKeepCh: '♻️', comboStart: '🎬', stunPct: '🧊', openStun: '🪤', manaShieldPct: '🔵', healDmgPct: '🌟', overShieldPct: '🔰', shieldDmgPct: '🔰', instCritCh: '⚡', venomPct: '🧪', openCrit: '🎯', execAt: '⚰️', ohAbility: '🗡️', secondWind: '🌬️', extraChain: '⛓️', extraDouble: '🌪️', perDotPct: '🥀', afterPct: '👁️', echoFull: '🔊', clearDmgPct: '🎁', stunHitCh: '❄️', chaosPct: '🎲', eclipsePct: '🌗', hotPct: '🌱', hpRegPct: '💧', dodgeDmgPct: '💨', strPct: '💪', agiPct: '🤸', staPct: '❤️', intPct: '🧠', spiPct: '🕯️', apPct: '💪', dmgPct: '⚔️', physPct: '⚔️', spellPct: '✨', healPct: '💚', critAdd: '🎯', spellCritAdd: '🎯', hitAdd: '🏹', dodgeAdd: '💨', armorPct: '🛡️', hpPct: '❤️', manaPct: '💧', hastePct: '⚡', regenPct: '💧', petPct: '🐾', dotPct: '🩸', costPct: '🔹', critDmg: '💥', dmgTakenPct: '🧱', ohPct: '🗡️', firePct: '🔥', frostPct: '❄️', arcanePct: '🔮', shadowPct: '🌑', naturePct: '🌿', holyPct: '🌟', execPct: '☠️', freshPct: '🌅', bossPct: '👑', packPct: '👥', rampPct: '📈', critHealPct: '💗', killHealPct: '🍖', killResPct: '🔋', lowHpDrPct: '🧱', ignitePct: '🔥', extraAtkCh: '⚔️', cdResetCh: '🔁', clearCh: '🎁', thornsPct: '🌵', openShieldPct: '🔰', armorPen: '🪓', echoCh: '🔊', leechPct: '🧛', splashPct: '🌊', woundPct: '🩹', highHpDmgPct: '💯', lowHpDmgPct: '😤', killHastePct: '🏃', critHastePct: '⏩', critResPct: '🔋', dotCritCh: '🎲', cdrPct: '⏳', guardCh: '🔰', dodgeHealPct: '🍃', magicDrPct: '🔕', bossDrPct: '🐲', cheatPct: '🪽', xpPct: '📖', goldPct: '💰', dropPct: '🍀', gatherPct: '🧺', travelPct: '🥾', restPct: '🏕️', allPct: '⭐' };
+const TAL_ICON = { twoHPct: '🔨', dualPct: '⚔️', shieldHPct: '🛡️', armorAp: '🛡️', spiSp: '🕯️', hpSp: '❤️', fifthPct: '🖐️', castShieldPct: '🔰', counterCh: '↩️', resDmgPct: '💧', dotSpread: '🦠', petShare: '🤝', petHastePct: '🐾', petTwin: '🐺', critBuild: '📈', comboKeepCh: '♻️', comboStart: '🎬', stunPct: '🧊', openStun: '🪤', manaShieldPct: '🔵', healDmgPct: '🌟', overShieldPct: '🔰', shieldDmgPct: '🔰', instCritCh: '⚡', venomPct: '🧪', openCrit: '🎯', execAt: '⚰️', ohAbility: '🗡️', secondWind: '🌬️', extraChain: '⛓️', extraDouble: '🌪️', perDotPct: '🥀', afterPct: '👁️', echoFull: '🔊', clearDmgPct: '🎁', stunHitCh: '❄️', chaosPct: '🎲', eclipsePct: '🌗', hotPct: '🌱', hpRegPct: '💧', dodgeDmgPct: '💨', strPct: '💪', agiPct: '🤸', staPct: '❤️', intPct: '🧠', spiPct: '🕯️', apPct: '💪', dmgPct: '⚔️', physPct: '⚔️', spellPct: '✨', healPct: '💚', critAdd: '🎯', spellCritAdd: '🎯', hitAdd: '🏹', dodgeAdd: '💨', armorPct: '🛡️', hpPct: '❤️', manaPct: '💧', hastePct: '⚡', regenPct: '💧', petPct: '🐾', dotPct: '🩸', costPct: '🔹', critDmg: '💥', dmgTakenPct: '🧱', ohPct: '🗡️', firePct: '🔥', frostPct: '❄️', arcanePct: '🔮', shadowPct: '🌑', naturePct: '🌿', holyPct: '🌟', execPct: '☠️', freshPct: '🌅', bossPct: '👑', packPct: '👥', rampPct: '📈', critHealPct: '💗', killHealPct: '🍖', killResPct: '🔋', lowHpDrPct: '🧱', ignitePct: '🔥', extraAtkCh: '⚔️', cdResetCh: '🔁', clearCh: '🎁', thornsPct: '🌵', openShieldPct: '🔰', armorPen: '🪓', echoCh: '🔊', leechPct: '🧛', splashPct: '🌊', woundPct: '🩹', highHpDmgPct: '💯', lowHpDmgPct: '😤', killHastePct: '🏃', critHastePct: '⏩', critResPct: '🔋', dotCritCh: '🎲', cdrPct: '⏳', guardCh: '🔰', dodgeHealPct: '🍃', magicDrPct: '🔕', bossDrPct: '🐲', cheatPct: '🪽', xpPct: '📖', goldPct: '💰', dropPct: '🍀', gatherPct: '🧺', travelPct: '🥾', restPct: '🏕️', allPct: '💠' };
 const talIcon = t => { const k = Object.keys(t.fx)[0], a = k === 'grant' ? G.ABIL[t.fx[k]] : k.startsWith('ab_') ? G.ABIL[k.slice(3)] : null; return (a && a.i) || TAL_ICON[k] || '✦'; };
 // Wirkung bei einem Rang, ohne „Erlernt:“ und HTML; kurz = für die Kacheln
 const talFx = (t, r, kurz) => {
@@ -72,39 +72,31 @@ function viewTalents(ch) {
       ${all ? (same ? '<span class="small good">✓ Empfohlen</span>' : `<button class="sm" data-act="recBuild" data-v="${ti}">✨ Empfehlung</button>`) : ''}<button class="sm" data-act="treeBig">${UI.treeBig ? '✕ Verkleinern' : '⤢ Vergrößern'}</button></div>
     <div class="tscroll"><div class="small muted tdesc">${inf.d}</div>${rows}</div>${planBar(ch)}</div>`;
   // Spezialisierungen und Zurücksetzen
-  const gs = ch.gsets || [], cost = G.money(G.respecCost(ch));
+  const cost = G.money(G.respecCost(ch));
   const manage = !all ? '' : `<div class="panel">${h3('Spezialisierungen', 'Wechsel jederzeit gratis')}
-    ${G.specs(ch).map((s, i) => { const x = G.specInfo(ch, i); return setRow(specIcon(ch, x), `${i + 1}. ${G.esc(x.name)}`, `${x.sum ? specDist(x) : 'Noch keine Talente'}${x.gset >= 0 ? ` · 🧷 ${gs[x.gset] ? G.esc(gs[x.gset].n) : `Platz ${x.gset + 1}`}` : ''}`, `${x.cur ? '<span class="pill gold">aktiv</span>' : `<button class="sm pri" data-act="specGo" data-v="${i}">Wechseln</button>`}<button class="sm" data-act="specEdit" data-v="${i}" title="Name und Ausrüstung" aria-label="Bearbeiten">✎</button>`); }).join('')}
+    ${G.specs(ch).map((s, i) => { const x = G.specInfo(ch, i); return setRow(specIcon(ch, x), `${i + 1}. ${G.esc(x.name)}`, `${x.sum ? specDist(x) : 'Noch keine Talente'}${x.gset >= 0 ? ' · 🧷 eigene Ausrüstung' : ''}`, `${x.cur ? '<span class="pill gold">aktiv</span>' : `<button class="sm pri" data-act="specGo" data-v="${i}">Wechseln</button>`}<button class="sm" data-act="specEdit" data-v="${i}" title="Name und Ausrüstung" aria-label="Bearbeiten">✎</button>`); }).join('')}
     ${G.specPlan(ch) ? setRow('📋', G.specs(ch)[ch.specI || 0].planNew ? 'Wieder im bisherigen Baum verteilen' : 'Wie früher verteilen', G.specs(ch)[ch.specI || 0].planNew ? 'Vergibt deine freien Punkte nach der Empfehlung für diesen Baum.' : 'Vergibt deine freien Punkte wie vor der Wiedergeburt.', '<button class="sm pri" data-act="specPlan">Verteilen</button>') : ''}
     ${used > 0 ? setRow('↩️', 'Talente zurücksetzen', `Nur die aktive Spezialisierung. ${G.respecFree(ch) ? 'Heute gratis.' : `Kosten: ${cost}. Einmal am Tag gratis.`}`, '<button class="sm danger" data-act="respec">Zurücksetzen</button>') : ''}</div>`;
-  const mOpen = G.mileOpen(ch) > 0, para = paragonPanel(ch, mOpen), pf = G.paraFree(ch);
+  const para = paragonPanel(ch), pf = G.paraFree(ch);
   const treeS = ['Baum', treeP];
-  return secs('tal', [treeS, ['Paragon', para, pf ? `● ${pf} ${pf === 1 ? 'Punkt' : 'Punkte'} frei` : mOpen ? '● Meilenstein wählen' : `Stufe ${G.para(ch).lvl}`], ['Spezialisierungen', manage, 'gratis wechseln'], ['Wirkungen', sumHtml, 'im Überblick']]) + `${help([
-    all && ['Spezialisierungen', 'Vier Plätze mit eigenen Talenten, Fähigkeiten und Gestalt oder Begleiter. Wechseln kostet nichts, auch im Kampf: Tippe dort deinen Helden an. Den aktiven Platz benennst du mit einem Tipp.'],
-    ['Talente', 'Ab Stufe 10 bringt jede Stufe einen Punkt. Jede Reihe verlangt 5 Punkte mehr im Baum, nach 20 wartet eine neue Fähigkeit. Lila Talente verändern deine Spielweise.'],
+  return secs('tal', [treeS, ['Paragon', para, pf ? `● ${pf} ${pf === 1 ? 'Punkt' : 'Punkte'} frei` : `Stufe ${G.para(ch).lvl}`], ['Spezialisierungen', manage, 'gratis wechseln'], ['Wirkungen', sumHtml, 'im Überblick']]) + `${help([
+    all && ['Spezialisierungen', 'Vier Plätze mit eigenen Talenten, Fähigkeiten, Gestalt oder Begleiter und auf Wunsch eigener Ausrüstung. Wechseln kostet nichts, auch im Kampf: Tippe dort deinen Helden an. Den aktiven Platz benennst du mit einem Tipp.'],
+    ['Talente', 'Ab Stufe 10 bringt jede Stufe einen Punkt. Jede Reihe verlangt 5 Punkte mehr im Baum, nach 20 wartet eine neue Fähigkeit. Türkis markierte Talente verändern deine Spielweise.'],
     ['Ein Baum oder mehrere', 'Am Grund jedes Baums ruht ein mächtiges Endtalent für 45 Punkte. Wer aufteilt, verzichtet darauf, gewinnt aber Fähigkeiten aus zwei Bäumen.'],
     ['Entweder-oder', 'Stehen Talente mit „oder“ nebeneinander, gilt nur eines davon. Mit ⇄ wechselst du zum anderen.'],
     ['Planen', 'Mit + und − probierst du aus und siehst sofort, was sich ändert. Erst „Übernehmen“ zählt. Übernommene Punkte zurückzunehmen ist einmal am Tag gratis.'],
-    para && ['Paragon', 'Auf Stufe 60 füllt Erfahrung die Paragon-Leiste. Jede volle Leiste gibt einen Punkt, alle zehn Stufen wählst du eine stärkere Wirkung. Paragon bleibt über die Wiedergeburt.']
+    para && ['Paragon', 'Auf Stufe 60 füllt Erfahrung die Paragon-Leiste. Jede volle Leiste gibt einen Punkt für deine Werte. Paragon bleibt über die Wiedergeburt.']
   ])}`;
 }
 
 // Paragon-Punkte (ab Stufe 60)
-function paragonPanel(ch, mOpen) {
+function paragonPanel(ch) {
   if (ch.level < G.MAX_LEVEL && !(ch.para && ch.para.lvl)) return '';
   const p = G.para(ch), free = G.paraFree(ch), auto = G.PARA[ch.autoPara] ? ch.autoPara : '';
-  return `<div class="panel ${free > 0 || mOpen ? 'teach' : ''}">${h3('Paragon', `${free > 0 ? `<b class="gold">${free} ${free === 1 ? 'freier Punkt' : 'freie Punkte'}</b> · ` : mOpen ? '<b class="gold">Meilenstein wählen</b> · ' : ''}Stufe ${p.lvl}`)}
-    ${mOpen ? mileHtml(ch) : ''}
+  return `<div class="panel ${free > 0 ? 'teach' : ''}">${h3('Paragon', `${free > 0 ? `<b class="gold">${free} ${free === 1 ? 'freier Punkt' : 'freie Punkte'}</b> · ` : ''}Stufe ${p.lvl}`)}
     ${ch.level >= G.MAX_LEVEL ? `<div class="paraxp">${bar('xp', p.xp, G.paraNeed(p.lvl), `${G.fmt(p.xp)} / ${G.fmt(G.paraNeed(p.lvl))} EP`)}</div>` : '<div class="small muted">Deine Boni wirken weiter. Neue Paragon-Stufen gibt es wieder ab Stufe 60.</div>'}
     ${Object.entries(G.PARA).map(([k, x]) => { const n = p.pts[k] || 0; return `<div class="shoprow"><span class="eqic">${x.i}</span><span class="eqtx"><b>${x.n}</b> <span class="small muted">${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span><br><span class="small">${n ? `<span class="gold">${G.fxDesc(x.fx, n)}</span>` : `<span class="muted">${G.fxDesc(x.fx)} pro Punkt</span>`}</span></span>
       <span class="nw">${free > 1 ? `<button class="sm" data-act="paraMax" data-v="${k}">alle</button> ` : ''}<button class="sm ${free > 0 ? 'pri' : ''}" data-act="paraAdd" data-v="${k}" ${free > 0 ? '' : 'disabled'}>+1</button></span></div>`; }).join('')}
-    ${setRow('⭐', 'Neue Punkte automatisch verteilen', '', `<select data-act-change="paraAutoSet"><option value="">Aus</option>${Object.entries(G.PARA).map(([k, x]) => `<option value="${k}" ${auto === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select>`)}
-    ${p.lvl - free > 0 ? '<button class="sm wide" data-act="paraReset">Punkte neu verteilen (gratis)</button>' : ''}
-    ${mOpen ? '' : mileHtml(ch)}</div>`;
-}
-// Meilensteine: offene zuerst, gewählte darunter; stehen im Kasten Paragon
-function mileHtml(ch) {
-  const p = G.para(ch), ml = G.mileList(ch), ms = p.ms || {}, isOpen = n => !(ms[n] >= 0), nextM = (Math.floor(p.lvl / 10) + 1) * 10;
-  return `<div class="kvh">Meilensteine · nächster auf Paragon ${nextM}</div>${ml.slice().sort((a, b) => isOpen(b) - isOpen(a) || b - a).map(n => { const s = G.mileSet(n), c = ms[n]; return pick(`Paragon ${n}`, isOpen(n) ? s.map(o => `${o.n}: ${G.fxDesc(o.fx)}`).join('<br>') : G.fxDesc(s[c].fx), s.map((o, i) => [c === i, 'mile', `${n}|${i}`, `${o.i} ${o.n}`])); }).join('')}
-    <div class="small muted" style="margin-top:6px">Zur Wahl stehen dann: ${G.mileSet(nextM).map(o => o.n).join(', ')}.</div>`;
+    ${setRow('🔷', 'Neue Punkte automatisch verteilen', '', `<select data-act-change="paraAutoSet"><option value="">Aus</option>${Object.entries(G.PARA).map(([k, x]) => `<option value="${k}" ${auto === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select>`)}
+    ${p.lvl - free > 0 ? '<button class="sm wide" data-act="paraReset">Punkte neu verteilen (gratis)</button>' : ''}</div>`;
 }

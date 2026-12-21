@@ -201,6 +201,29 @@ window.G = window.G || {};
       const all = [...a.bank, ...a.chars.flatMap(ch => [...ch.inv, ...Object.values(ch.eq)])];
       all.forEach(it => { const S = it && it.uniq && G.SAGA_MAP[it.uniq]; if (S) ['a', 'b'].forEach(p => { if (S.rw[p].n === it.n) (a.sagaPath[S.id] = a.sagaPath[S.id] || {})[p] = 1; }); });
     }
+    // v99: Umschmieden entfällt (alte Werte zurück, Gold zurück); Expeditionen entfallen (fertige bringen ihre Erholung noch mit)
+    [...a.bank, ...a.chars.flatMap(c => [...c.inv, ...Object.values(c.eq)])].forEach(it => {
+      if (!it || !it.rf) return; const r = it.rf;
+      if (it.st) { it.st[r.to] = (it.st[r.to] || 0) - r.v; if (it.st[r.to] <= 0) delete it.st[r.to]; it.st[r.from] = r.old; }
+      a.money = (a.money || 0) + Math.round((it.ilvl || 1) * (it.ilvl || 1) * 3 + 200); delete it.rf;
+    });
+    a.chars.forEach(c => { if (c.exp) { if (Date.now() >= c.exp.end) c.rest = (c.rest || 0) + ({ 1: 6, 4: 26, 8: 55 }[c.exp.h] || 0); delete c.exp; } delete c.wsk; });
+    // v99: Gespeicherte Ausrüstung gehört zur Spezialisierung (Platz i = Spezialisierung i)
+    a.chars.forEach(c => {
+      if (c.gsV === 99) return; const old = c.gsets || [], ng = [null, null, null, null];
+      (c.specs || []).forEach((s, i) => { if (s && s.gset >= 0) { if (old[s.gset]) ng[i] = old[s.gset]; s.gset = ng[i] ? i : -1; } else if (s) s.gset = -1; });
+      c.gsets = ng; c.gsV = 99;
+    });
+    // v99: Paragon-Meilensteine werden Wahl-Meilensteine der Ruhm-Stufe (für alle Helden). Die Wahl des Helden mit dem höchsten Paragon wird übernommen
+    if (!a.fameCh) {
+      a.fameCh = {};
+      const best = a.chars.filter(c => c.para && c.para.ms && Object.keys(c.para.ms).length).sort((x, y) => (y.para.lvl || 0) - (x.para.lvl || 0))[0];
+      if (best && G.FAME_M) G.FAME_M.filter(m => m.pick >= 0).forEach(m => {
+        const n = Object.keys(best.para.ms).map(Number).sort((x, y) => x - y).find(n => (n / 10 - 1) % 4 === m.pick);
+        if (n !== undefined && best.para.ms[n] >= 0) a.fameCh[m.lv] = best.para.ms[n];
+      });
+    }
+    a.chars.forEach(c => { if (c.para) delete c.para.ms; });
     // v97: Saga-Teile werden zu Relikten. Gegangene Wege sichern, getragene Teile als Relikt anlegen, alte Wirkung entfernen
     if (a.saga && G.SAGA_MAP) {
       a.sagaPath = a.sagaPath || {};

@@ -54,7 +54,7 @@ function viewSaga(ch) {
     return line(S.i, `<b>${G.esc(S.n)}</b><br><span class="small muted">${state}</span><br><span class="small">${bonus}</span>`, btn, lock ? 'locked' : on ? 'own' : '');
   };
   const all = `<div class="panel">${h3('Heldensagen', `${done} von ${G.SAGAS.length} vollendet`)}${G.SAGAS.map(card).join('')}
-    <div class="small muted" style="margin-top:6px">Es läuft immer nur eine Saga. Ruht sie, bleibt dein Fortschritt erhalten.</div></div>`;
+    <div class="small muted mt6">Es läuft immer nur eine Saga. Ruht sie, bleibt dein Fortschritt erhalten.</div></div>`;
   const rl = G.relicList(), on = G.relicsOn(ch), slots = G.relicSlots();
   return secs('saga', [c && ['Laufende Saga', cur], ['Alle Sagen', all, c ? `${done} von ${G.SAGAS.length} vollendet` : ''],
     ['Relikte', relicPanel(ch), rl.length ? `${on.length} von ${slots} getragen` : 'noch keine'],
@@ -75,7 +75,7 @@ function relicPanel(ch) {
     const worn = on.includes(r.rid), same = on.find(x => x !== r.rid && x.split(':')[0] === r.id);
     const btn = worn ? `<button class="sm" data-act="relicToggle" data-v="${r.rid}">Ablegen</button>` : `<button class="sm ${on.length < slots || same ? 'pri' : ''}" data-act="relicToggle" data-v="${r.rid}" ${on.length >= slots && !same ? 'disabled' : ''}>${same ? 'Tauschen' : 'Tragen'}</button>`;
     return line(r.S.i, `<b class="q4">${G.esc(r.R.n)}</b> <span class="small muted">Stufe ${r.lv}/${G.RELIC_MAX}</span><br><span class="small ${worn ? 'good' : ''}">${G.fxDesc(G.relicFx(r.rid))}</span>`, btn, worn ? 'own' : '');
-  }).join('')}${on.length >= slots && slots < 3 ? `<div class="small muted" style="margin-top:6px">Weitere Plätze ab Ruhm-Stufe ${slots === 1 ? 10 : 32}.</div>` : ''}</div>`;
+  }).join('')}${on.length >= slots && slots < 3 ? `<div class="small muted mt6">Weitere Plätze ab Ruhm-Stufe ${slots === 1 ? 10 : 32}.</div>` : ''}</div>`;
 }
 // Epilog: die Endgegner vollendeter Sagen auf Stufe 60
 function epiPanel(ch) {
@@ -85,7 +85,7 @@ function epiPanel(ch) {
     const coming = C.sagaFoe && C.sagaFoe.epi && C.sagaFoe.id === S.id || C.mob && C.mob.epi && C.mob.saga === S.id;
     const btn = max ? '<span class="good">✓ höchste Stufe</span>' : coming ? '<span class="small gold">Kommt als Nächstes</span>' : here ? `<button class="sm pri" data-act="sagaEpi" data-v="${S.id}">⚔️ Herausfordern</button>` : `<button class="sm" data-act="sagaEpiGo" data-v="${S.id}">Hinreisen</button>`;
     return line(S.i, `<b>${G.esc(f.f)}</b><br><span class="small muted">${G.esc(G.ZONE_MAP[f.z].n)} · Relikt-Stufe ${lv}/${G.RELIC_MAX}${max ? '' : ` · Epilog ${lv}`}</span>`, btn, max ? 'own' : '');
-  }).join('')}<div class="small muted" style="margin-top:6px">Jeder Epilog ist härter als der vorige. Ab Stufe 3 brauchst du meist Ausrüstung aus dem Schlachtzug.</div></div>`;
+  }).join('')}<div class="small muted mt6">Jeder Epilog ist härter als der vorige. Ab Stufe 3 brauchst du meist Ausrüstung aus dem Schlachtzug.</div></div>`;
 }
 
 Object.assign(ACT, {

@@ -73,7 +73,7 @@ function fightHead(f, live, items) {
 }
 function logHtml(C, lf) {
   if (lf === 3) return C.logImp.filter(l => /^🤖/.test(l.m)).reverse().map(l => logRow(l, 1)).join('') || '<div class="muted">Hier steht, was deine Automatiken erledigt haben. Einschalten unter ⚙️ Beute & Automatik.</div>';
-  if (lf === 2) return C.logImp.slice().reverse().map(l => logRow(l, 1)).join('') || '<div class="muted">Hier landen große Funde, Stufenaufstiege, Erfolge und Niederlagen.</div>';
+  if (lf === 2) { G.acc.evUnread = 0; return eventRows() || '<div class="muted">Hier landen große Funde, Stufenaufstiege, Erfolge und Niederlagen. Sie bleiben auch nach dem Schließen erhalten.</div>'; }
   const rows = (lf === 1 ? C.logImp.filter(l => !l.item) : C.log.concat(C.logImp)).sort((a, b) => b.n - a.n);
   const by = {}, loose = [], known = {}; C.fights.forEach(f => { known[f.id] = 1; });
   rows.forEach(l => { if (!l.f) loose.push(l); else if (known[l.f]) (by[l.f] = by[l.f] || []).push(l); });
@@ -109,8 +109,8 @@ function sessionView(ch, C) {
     ${s.parry ? `<span>Flächenschaden abgewehrt</span><span class="good">${s.parry}×</span>` : ''}
     <span>Niederlagen</span><span class="${s.deaths ? 'bad' : ''}">${s.deaths || 0}</span>
     <span>Beute</span><span>${loot}</span></div>
-    ${s.best && s.best.length ? `<div class="small muted" style="margin-top:6px">Beste Funde</div><div class="small">${s.best.slice().sort((a, b) => b.q - a.q).map(b => `${b.i} <span class="q${b.q}">${G.esc(b.n)}</span>`).join('<br>')}</div>` : ''}
-    <div class="small muted" style="margin-top:6px">Die Sitzung beginnt beim Laden des Spiels oder beim Heldenwechsel.</div>`;
+    ${s.best && s.best.length ? `<div class="small muted mt6">Beste Funde</div><div class="small">${s.best.slice().sort((a, b) => b.q - a.q).map(b => `${b.i} <span class="q${b.q}">${G.esc(b.n)}</span>`).join('<br>')}</div>` : ''}
+    <div class="small muted mt6">Die Sitzung beginnt beim Laden des Spiels oder beim Heldenwechsel.</div>`;
 }
 // Schadensaufschlüsselung je Fähigkeit (laufende Sitzung)
 function dmgTable(C) {
@@ -118,7 +118,7 @@ function dmgTable(C) {
   const tot = rows.reduce((s, [, x]) => s + x.sum, 0);
   if (!tot) return '<div class="small muted">Noch kein Schaden verursacht.</div>';
   const ft = Math.max(1, (C.ses.fightT || 0) - (C.dmgT0 || 0));
-  return `<div class="unit small" style="margin-bottom:6px"><span>Gesamt <b>${G.fmt(tot)}</b></span><span>im Kampf <b class="gold">${G.fmt(tot / ft)}</b> Schaden/Sek.</span></div>
+  return `<div class="unit small mb6"><span>Gesamt <b>${G.fmt(tot)}</b></span><span>im Kampf <b class="gold">${G.fmt(tot / ft)}</b> Schaden/Sek.</span></div>
     <div class="dmgt">${rows.map(([n, s]) => {
       const p = s.sum / tot * 100, hits = s.n + (s.miss || 0);
       return `<div class="drow"><div class="unit small"><b>${G.esc(n)}</b><span>${G.fmt(s.sum)} · <b>${G.dec(p, 1)} %</b></span></div>
@@ -145,8 +145,6 @@ G.nextGoal = ch => {
   // Dungeon geschafft: Abschluss ansehen
   const lr = G.C && G.C.lastRun;
   if (lr && !lr.seen && Date.now() - lr.t < 90000) return { t: `<b>${G.esc(lr.n)}</b> geschafft <span class="muted">· Beute ansehen</span>`, act: 'runSum', v: '', i: '🏆', cls: 'one' };
-  const back = G.acc.chars.find(c => G.expDone(c));
-  if (back && G.restRoom()) return { t: `${G.esc(back.name)} ist zurück und bringt Erholung mit`, act: 'tab', v: 'chars' };
   if (ch.inv.length >= G.capacity(ch)) return { t: 'Taschen voll: Plunder verkaufen oder größere Taschen kaufen', act: 'goSub', v: 'bags|inv' };
   const adv = G.zoneAdvice(ch);
   if (adv && (!G.acc.settings.autoZone || ch.stay === ch.loc.id)) return { t: G.questsDone(ch, G.ZONE_MAP[ch.loc.id]) && G.ZONE_MAP[ch.loc.id].lv[1] >= ch.level - 2 ? `Aufträge erfüllt: neue Quests in ${G.esc(adv.n)}` : `${G.esc(G.locName(ch))} ist zu leicht: weiter nach ${G.esc(adv.n)}`, act: 'travel', v: 'zone:' + adv.id };
@@ -161,7 +159,7 @@ G.nextGoal = ch => {
   if (tp > 0) return { t: `${tp} Talentpunkt${tp > 1 ? 'e' : ''} verteilen`, act: 'goSub', v: 'hero|tal' };
   const pf = G.paraFree(ch);
   if (pf > 0) return { t: `${pf} Paragon-Punkt${pf > 1 ? 'e' : ''} verteilen`, act: 'goSub', v: 'hero|tal' };
-  if (G.mileOpen(ch)) return { t: 'Paragon-Meilenstein wählen', act: 'goSub', v: 'hero|tal' };
+  if (G.fameChOpen()) return { t: 'Ruhm-Meilenstein wählen', act: 'goSub', v: 'fame|ms' };
   if (G.trader(ch).here && !G.acc.trader.seen) return { t: 'Ein Fahrender Händler ist da', act: 'goSub', v: 'bags|shop' };
   const tc = G.trainTotal(ch);
   if (tc > 0) return { t: `Neue Ränge beim Lehrer${money >= tc ? '' : ' (noch ' + G.money(tc - money) + ' sparen)'}`, act: 'goSub', v: 'hero|abil' };
@@ -233,7 +231,7 @@ function drainFloats() {
     const el = document.createElement('span');
     el.className = `float f-${f.kind}${f.crit ? ' crit' : ''}`;
     el.textContent = typeof f.v === 'number' ? G.fmt(f.v) : f.v;
-    if (f.kind === 'miss' || f.kind === 'pmiss') el.textContent = String(f.v).replace('Ausgewichen', 'Ausgew.').replace('Absorbiert', 'Absorb.');
+    if (f.kind === 'miss' || f.kind === 'pmiss') el.textContent = String(f.v).replace('Ausgewichen', 'Ausweichen').replace('Absorbiert', 'Schild');
     // abwechselnd links und rechts vom Porträt
     UI.fside = !UI.fside;
     el.style[UI.fside ? 'left' : 'right'] = (2 + Math.random() * 14) + '%';
