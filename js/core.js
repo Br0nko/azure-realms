@@ -56,7 +56,7 @@ window.G = window.G || {};
   G.newAccount = () => ({
     version: G.VERSION, money: 0, mats: {}, pp: 0, ppTotal: 0, ptree: {},
     chars: [], active: -1,
-    settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoEquip: true, autoDE: false, useCons: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, autoGem: true, sellWorseBlue: true, sound: false, volume: 50 },
+    settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoEquip: true, autoDE: true, autoStock: true, useCons: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, autoGem: true, sellWorseBlue: true, sound: false, volume: 50 },
     bank: [], bankSlots: 20, rep: {}, ach: {}, heir: {}, tut: 0, rares: {}, chests: [], trader: null, legacy: {}, trials: {}, qv: 3, top: 0, fresh: {}, hints: {},
     stats: { kills: 0, deaths: 0, time: 0, gold: 0, bosses: 0, loot: [0, 0, 0, 0, 0, 0], best: null },
     lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0
@@ -113,7 +113,7 @@ window.G = window.G || {};
       num(ch, 'level', 1, 1); if (ch.level > (G.MAX_LEVEL || 60)) ch.level = G.MAX_LEVEL || 60;
       num(ch, 'xp', 0, 0); num(ch, 'kills', 0, 0); num(ch, 'prestige', 0, 0);
       if (ch.rest !== undefined) num(ch, 'rest', 0, 0);
-      ['tal', 'q', 'prof', 'off', 'runBosses', 'bk', 'eq', 'htier', 'hmax'].forEach(k => obj(ch, k, {}));
+      ['tal', 'q', 'off', 'runBosses', 'bk', 'eq', 'htier', 'hmax'].forEach(k => obj(ch, k, {}));
       obj(ch, 'inv', []); obj(ch, 'bags', [null, null, null, null]);
       ch.inv = ch.inv.filter(it => it && typeof it === 'object');
       for (const s in ch.eq) if (ch.eq[s] && typeof ch.eq[s] !== 'object') { delete ch.eq[s]; fix('eq.' + s); }
@@ -124,7 +124,6 @@ window.G = window.G || {};
       if (ch.delve && ch.delve.run && !(Array.isArray(ch.delve.run.rooms) && ch.delve.run.loot && Array.isArray(ch.delve.run.loot.items))) { delete ch.delve.run; fix('delve'); }
       if (ch.bounty && (!Array.isArray(ch.bounty.list))) { delete ch.bounty; fix('bounty'); }
     });
-    if (a.orders && !Array.isArray(a.orders.list)) { delete a.orders; fix('orders'); }
     if (typeof a.active !== 'number' || a.active >= a.chars.length || a.active < -1) { a.active = a.chars.length ? 0 : -1; fix('active'); }
     return a;
   };
@@ -153,7 +152,7 @@ window.G = window.G || {};
     for (const k in d.stats) if (a.stats[k] === undefined) a.stats[k] = d.stats[k];
     (a.bank || []).forEach(it => { if (it && (it.t === 'held' || it.t === 'shield') && it.slot === '1h') it.slot = 'off'; });
     (a.chars || []).forEach(ch => {
-      const def = { inv: [], bags: [null, null, null, null], tal: {}, q: {}, prof: {}, off: {}, rot: null, prestige: 0, runBosses: {}, bk: {}, kills: 0, eq: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null] };
+      const def = { inv: [], bags: [null, null, null, null], tal: {}, q: {}, off: {}, rot: null, prestige: 0, runBosses: {}, bk: {}, kills: 0, eq: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null] };
       for (const k in def) if (ch[k] === undefined) ch[k] = def[k];
       // Erste Abschlüsse in diesem Leben: aus den besiegten Endbossen ableiten
       if (!ch.dfirst || typeof ch.dfirst !== 'object') { ch.dfirst = {}; (G.DUNGEONS || []).concat(G.RAIDS || []).forEach(x => { if (ch.runBosses[x.bosses[x.bosses.length - 1]]) ch.dfirst[x.id] = 1; }); }
@@ -172,16 +171,6 @@ window.G = window.G || {};
       // Schreibfehler in alten Gegenstandsnamen
       const fixN = it => { if (it && it.n) it.n = it.n.replace(/^Einfache (Wams|Kettenhemd)$/, 'Einfaches $1').replace('Kraske Dornenkrone', 'Krasks Dornenkrone').replace('Kerkermeisters Schlüsselbund', 'Schlüsselbund des Kerkermeisters'); };
       ch.inv.forEach(fixN); Object.values(ch.eq).forEach(fixN);
-      // Ältere Spielstände: Berufsrang passend zur vorhandenen Fertigkeit
-      if (ch.profR === undefined) {
-        ch.profR = {};
-        for (const p in ch.prof) ch.profR[p] = [75, 150, 225, 300].findIndex(m => ch.prof[p] < m || m === 300);
-      }
-      // Ältere Spielstände: alle Rezepte bis zur aktuellen Fertigkeit gelten als bekannt
-      if (ch.recipes === undefined) {
-        ch.recipes = {};
-        (G.RECIPES || []).forEach(r => { if (ch.prof[r.p] !== undefined && ch.prof[r.p] >= r.req) ch.recipes[r.id] = 1; });
-      }
       // v1-Spielstände: Fähigkeiten gelten als voll trainiert
       if (ch.train === undefined) {
         ch.train = {};
@@ -200,6 +189,17 @@ window.G = window.G || {};
       a.sagaPath = {};
       const all = [...a.bank, ...a.chars.flatMap(ch => [...ch.inv, ...Object.values(ch.eq)])];
       all.forEach(it => { const S = it && it.uniq && G.SAGA_MAP[it.uniq]; if (S) ['a', 'b'].forEach(p => { if (S.rw[p].n === it.n) (a.sagaPath[S.id] = a.sagaPath[S.id] || {})[p] = 1; }); });
+    }
+    // v100: Berufe entfallen, Händler und Werkstatt übernehmen. Alte Materialien werden zu Rohstoffen und Essenz
+    if (!a.v100 && G.migrateProfs) {
+      const r = G.migrateProfs(a); a.v100 = 1;
+      if (a.ach && a.ach.prof300) { a.ach.work10 = a.ach.prof300; delete a.ach.prof300; }
+      if (r.raw || r.ess || r.gold) (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `⚒️ Die Berufe sind dem Händler gewichen. Deine Materialien wurden zu ${r.raw} Rohstoffen und ${r.ess} Essenz${r.gold ? `, für gelernte Berufsränge gab es ${Math.floor(r.gold / 1e4)} Gold zurück` : ''}.` }); a.evUnread = (a.evUnread || 0) + 1;
+    }
+    // v101: Vorräte werden zu Proviant, jeder Held hat eigene Händlerware, „Zerlegen“ ist von Anfang an eingeschaltet
+    if (!a.v101 && G.migrateStock) {
+      const n = G.migrateStock(a), old = a.settings.autoDE === false && (a.chars || []).length; a.v101 = 1; delete a.trader; a.settings.autoDE = true;
+      if (n || old) { (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `🍲 ${n ? `Deine Tränke und Vorräte sind jetzt ${n} Rationen Proviant. ` : ''}Überflüssige Ausrüstung ab Grün wird nun zu Essenz zerlegt statt verkauft (Einstellungen → Beute).` }); a.evUnread = (a.evUnread || 0) + 1; }
     }
     // v99: Umschmieden entfällt (alte Werte zurück, Gold zurück); Expeditionen entfallen (fertige bringen ihre Erholung noch mit)
     [...a.bank, ...a.chars.flatMap(c => [...c.inv, ...Object.values(c.eq)])].forEach(it => {

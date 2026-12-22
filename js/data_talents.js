@@ -358,7 +358,7 @@
       { r: 'tank', d: 'Schild und Rüstung werden zur Waffe: Rüstung stärkt deine Angriffe, und wer dich trifft, bekommt einen Gegenschlag.' }
     ],
     paladin: [
-      { r: 'heal', d: 'Kampfheiler: Deine Heilung verbrennt den Gegner als Heiligschaden, Zauber können ein Echo auslösen.' },
+      { r: 'heal', d: 'Heiler: Deine Heilung verbrennt den Gegner als Heiligschaden, Zauber können ein Echo auslösen.' },
       { r: 'tank', d: 'Schild und Gesundheit: Mehr Gesundheit gibt dir mehr Zaubermacht, Angreifer verletzen sich an deiner Aura.' },
       { r: 'dmg', d: 'Zweihandwaffe: Jeder fünfte Treffer ist ein Urteil und schlägt besonders hart ein.' }
     ],
@@ -374,13 +374,13 @@
     ],
     priest: [
       { r: 'tank', d: 'Solange ein Schild auf dir liegt, richtest du mehr Schaden an. Am Ende gibt dir jeder Zauber einen neuen.' },
-      { r: 'heal', d: 'Kampfheiler: Heilung verbrennt den Gegner, und nach kritischen Treffern wirkt der nächste Zauber sofort.' },
+      { r: 'heal', d: 'Heiler: Heilung verbrennt den Gegner, und nach kritischen Treffern wirkt der nächste Zauber sofort.' },
       { r: 'dmg', d: 'Jeder Schaden über Zeit auf dem Gegner verstärkt alles andere. Lange Kämpfe liegen dir.' }
     ],
     shaman: [
       { r: 'dmg', d: 'Blitze, die ein zweites Mal einschlagen. Am Ende des Baums treffen die Echos viel härter.' },
       { r: 'dmg', d: 'Nahkampf statt Blitzschlag: Der Windzorn schenkt dir Zusatzangriffe, am Ende gleich zwei auf einmal.' },
-      { r: 'heal', d: 'Kampfheiler: Ein ständiger Strom heilt dich und schadet dem Gegner, Totems verbrennen ihn.' }
+      { r: 'heal', d: 'Heiler: Ein ständiger Strom heilt dich und schadet dem Gegner, Totems verbrennen ihn.' }
     ],
     mage: [
       { r: 'dmg', d: 'Mana ist Macht: Volles Mana erhöht deinen Schaden, Freizauber treffen viel härter, und dein Mana fängt Schaden ab.' },
@@ -395,10 +395,10 @@
     druid: [
       { r: 'dmg', d: 'Sonne und Mond wechseln sich alle 8 Sek. ab: erst mehr Schaden, dann mehr kritische Treffer.' },
       { r: 'dmg', d: 'Katze oder Bär: Jede offene Wunde verstärkt den nächsten Hieb, Krallen schlagen zusätzlich zu.' },
-      { r: 'heal', d: 'Kampfheiler: Solange Heilung über Zeit auf dir wirkt, richtest du mehr Schaden an. Dornen schützen dich.' }
+      { r: 'heal', d: 'Heiler: Solange Heilung über Zeit auf dir wirkt, richtest du mehr Schaden an. Dornen schützen dich.' }
     ]
   };
-  G.ROLE_N = { dmg: '⚔️ Schaden', tank: '🛡️ Robust', heal: '💚 Kampfheiler' };
+  G.ROLE_N = { dmg: '⚔️ DPS', tank: '🛡️ Tank', heal: '💚 Heiler' };
 
   G.TAL = {};      // id -> Talent
   G.TALENTS = {};  // cls -> [ {n, info, rows, ids:[]} ]
@@ -434,8 +434,8 @@
     dotPct: ' % Schaden über Zeit', costPct: ' % geringere Kosten', critDmg: ' % kritischer Schaden', dmgTakenPct: ' % erlittener Schaden',
     ohPct: ' % Nebenhand-Schaden', firePct: ' % Feuerschaden', frostPct: ' % Frostschaden', arcanePct: ' % Arkanschaden', shadowPct: ' % Schattenschaden',
     mobDmgPct: ' % verursachter Schaden', naturePct: ' % Naturschaden', holyPct: ' % Heiligschaden', xpPct: ' % Erfahrung', goldPct: ' % Gold', dropPct: ' % Beutechance', restPct: ' % Rastgeschwindigkeit',
-    restMax: ' Min. größerer Vorrat an Erholung', restFill: ' % schnellere Erholung, während du weg bist', bagSlots: ' Taschenplätze', chestPct: ' % öfter Truhen', startLvl: ' Startstufen nach der Wiedergeburt', gatherPct: ' % Sammelchance',
-    profPct: ' % Fertigkeitsgewinn in Berufen', travelPct: ' % kürzere Wege', towerStart: ' Startetagen im Turm (höchstens bis zum Rekord)', heirXp: ' % Erfahrung je Erbstück', critDmgMeta: ' % kritischer Schaden', leechPct: ' % des Schadens als Heilung',
+    restMax: ' Min. größerer Vorrat an Erholung', restFill: ' % schnellere Erholung, während du weg bist', bagSlots: ' Taschenplätze', chestPct: ' % öfter Truhen', startLvl: ' Startstufen nach der Wiedergeburt', rawPct: ' % öfter Rohstoffe',
+    workPct: ' % günstigere Werkstatt', travelPct: ' % kürzere Wege', towerStart: ' Startetagen im Turm (höchstens bis zum Rekord)', heirXp: ' % Erfahrung je Erbstück', critDmgMeta: ' % kritischer Schaden', leechPct: ' % des Schadens als Heilung',
     // Mechaniken
     execPct: ' % Schaden gegen Gegner unter 35 % Gesundheit', freshPct: ' % Schaden gegen Gegner über 80 % Gesundheit', bossPct: ' % Schaden gegen Elite & Bosse',
     packPct: ' % Schaden, solange mindestens 2 Gegner kämpfen', rampPct: ' % Schaden je 3 Sek. Kampf (bis 5×)', critHealPct: ' % des kritischen Schadens als Heilung',
@@ -461,7 +461,7 @@
     venomPct: ' % des Waffenschadens zusätzlich als Gift (6 Sek.)', openCrit: ' Sek. lang sind alle Treffer zu Kampfbeginn kritisch', execAt: ' % früher', secondWind: ' % Gesundheit sofort, wenn du unter 30 % fällst (alle 60 Sek.)',
     extraDouble: ' % Chance, dass ein Zusatzangriff gleich zweimal trifft', perDotPct: ' % Schaden je Schaden über Zeit auf dem Gegner', echoFull: ' % mehr Grundstärke der Zauber-Echos', clearDmgPct: ' % Schaden mit Freizaubern',
     stunHitCh: ' % Chance, dass ein Zauber den Gegner 3 Sek. einfriert (höchstens alle 12 Sek.)', chaosPct: ' % Schaden im Höchstfall, bei jedem Treffer neu ausgewürfelt', eclipsePct: ' % Schaden oder kritische Trefferchance, alle 8 Sek. im Wechsel',
-    consPct: ' % Wirkung von Tränken, Elixieren, Wetzsteinen und Zauberöl', enchPct: ' % Wirkung deiner Verzauberungen', gemPct: ' % Wirkung deiner Edelsteine', foodPct: ' % Wirkung von Essen',
+    enchPct: ' % Wirkung deiner Verzauberungen', gemPct: ' % Wirkung deiner Edelsteine',
     hotPct: ' % Schaden, solange Heilung über Zeit auf dir wirkt', hpRegPct: ' % deiner Gesundheit alle 5 Sek. im Kampf geheilt', dodgeDmgPct: ' % Schaden für 6 Sek., nachdem du ausgewichen bist'
   };
   // Wirkungen, die ein ganzer Satz besser beschreibt als eine Zahl

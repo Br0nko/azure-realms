@@ -1,7 +1,7 @@
 // Grundgerüst: gemeinsame Bausteine, Start, Hauptrender, Kopfzeile
 // Die Dateien in js/ui teilen sich einen gemeinsamen Namensraum: Funktionen und Konstanten gelten in allen Fenstern.
 const $ = id => document.getElementById(id);
-const UI = G.UI = { tab: 'combat', more: 'profs', tree: 0, dirtyFlag: true, cc: { f: 'crown' }, creating: false, lastFull: 0, logN: -1, bagF: 'all', bagS: 'q', sel: null };
+const UI = G.UI = { tab: 'combat', more: 'shop', tree: 0, dirtyFlag: true, cc: { f: 'crown' }, creating: false, lastFull: 0, logN: -1, bagF: 'all', bagS: 'q', sel: null };
 
 const pct = (a, b) => (b > 0 ? G.clamp(a / b * 100, 0, 100) : 0);
 const bar = (cls, cur, max, text, id) => `<div class="bar ${cls}"${id ? ` id="${id}"` : ''}><div style="width:${pct(cur, max)}%"></div><span>${text}</span></div>`;
@@ -15,7 +15,7 @@ const itemDps = it => G.dec((it.min + it.max) / 2 / it.spd, 1);
 // Wertezeile: was nicht mehr ganz hineinpasst, fällt weg (o.all zeigt alles); Gold = wichtig für die Klasse
 const itemStatLine = (it, wgt, all) => {
   const l = itemStats(it, wgt);
-  if (it.min) l.unshift([itemDps(it), 'Schaden/Sek.']); else if (it.armor) l.unshift([G.fmt(it.armor), 'Rüstung']);
+  if (it.min) l.unshift([itemDps(it), 'DPS']); else if (it.armor) l.unshift([G.fmt(it.armor), 'Rüstung']);
   return l.length ? `<span class="ist${all ? ' all' : ''}">${l.map(([v, n, hi]) => `<span${hi ? ' class="hi"' : ''}><b>${v}</b> ${n}</span>`).join('')}</span>` : '';
 };
 // Symbol mit Qualitätsfarbe, Gegenstandsstufe und ▲ für Verbesserungen
@@ -44,7 +44,7 @@ const itemKind = it => {
 const fillBar = (n, cap) => { const p = Math.min(100, n / Math.max(1, cap) * 100); return `<div class="fill cap ${p >= 90 ? 'hi' : p >= 75 ? 'mid' : ''}"><div style="width:${p}%"></div></div>`; };
 const RES_N = { mana: 'Mana', rage: 'Wut', energy: 'Energie' };
 // Unterreiter je Hauptreiter (gemerkt pro Sitzung)
-UI.sub = { hero: 'gear', bags: 'inv', map: null, profs: 'all', fame: 'prestige', combat: 'log', settings: 'play' };
+UI.sub = { hero: 'gear', bags: 'inv', map: null, shop: 'buy', fame: 'prestige', combat: 'log', settings: 'play' };
 // ab 5 Einträgen: Symbol über dem Text, damit alles ohne Scrollen passt
 const subTabs = (tab, list) => { const many = true; /* einheitlich: Symbol über Text, gleiche Höhe in jedem Reiter */ return `<div class="subtabs${many ? ' many' : ''}">${list.map(([k, n]) => { const s = String(n), i = s.indexOf(' '), lab = many && i > 0 && !s.startsWith('<') ? `<i>${s.slice(0, i)}</i><span>${s.slice(i + 1)}</span>` : s; return `<button class="${UI.sub[tab] === k ? 'on' : ''}" data-act="sub" data-v="${tab}|${k}">${lab}</button>`; }).join('')}</div>`; };
 // Einklappbare Erklärung statt dauerhaft sichtbarer Fließtexte
@@ -120,11 +120,13 @@ UI.sheetDraw = () => {
   UI.mOwn = 'sheet'; UI.sheetSt = 0; M.classList.remove('hidden'); B.scrollTop = st;
 };
 // Frühere Unterfenster, die jetzt Abschnitte sind: [Reiter, Abschnitt]
-const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Schlachtzüge'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
+const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Raids'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
 UI.go = v => { const [t, k] = v.split('|'), a = GO[v] || [k]; UI.sheetOff(); UI.tab = t; if (k) UI.sub[t] = a[0]; UI.jump = a[1] || null; UI.sel = null; };
 
 UI.init = () => {
-  let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => UI.render(true), 120); });
+  // Beim Tippen nicht neu zeichnen: Die Handytastatur verkleinert das Bild, das Feld verlöre sonst den Fokus
+  let rs; const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|range/.test(a.type))); };
+  window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (!typing()) UI.render(true); }, 120); });
   // Während gescrollt wird, zeichnet das Spiel das Fenster nicht neu
   ['scroll', 'touchmove'].forEach(t => document.addEventListener(t, () => { UI.scrollAt = Date.now(); }, { capture: true, passive: true }));
   // Fähigkeiten im Kampf: Tippen setzt sie ein, gedrückt halten (oder Rechtsklick) erklärt sie
@@ -193,7 +195,7 @@ UI.render = force => {
   if (UI.tab === 'combat') UI.jump = null;
   if (UI.sheet && (UI.sheetAt !== here() || UI.creating)) UI.sheetOff();
   renderTop(ch);
-  // Hauptreiter: Hervorhebung + Hinweis-Punkte (Held: Talentpunkte/Training, Ruhm: Wiedergeburt möglich, Berufe: Obergrenze)
+  // Hauptreiter: Hervorhebung + Hinweis-Punkte (Held: Talentpunkte/Training, Ruhm: Wiedergeburt möglich, Händler: neue Ware)
   if (!G.tabOpen(UI.tab)) UI.tab = 'combat';
   const tabOn = UI.tab === 'chars' || UI.tab === 'settings' ? null : UI.tab;
   const dots = ch && !UI.creating ? {
@@ -201,8 +203,8 @@ UI.render = force => {
     map: !!G.zoneAdvice(ch),
     hero: G.talentPoints(ch) > 0 || G.trainTotal(ch) > 0 || G.paraFree(ch) > 0,
     bags: G.acc.chests.length > 0 || (ch.qrew || []).length > 0,
-    fame: ch.level >= G.MAX_LEVEL || G.fameChOpen() > 0,
-    profs: Object.keys(ch.prof).some(p => ch.prof[p] >= G.profCap(ch, p) && G.profNext(ch, p)) || !!(G.acc.orders && G.acc.orders.list.some(o => (G.acc.mats[o.mat] || 0) >= o.n))
+    fame: G.fameChOpen() > 0 || (ch.level >= G.MAX_LEVEL && G.endGoals(ch).rec.id === 'reb'),
+    shop: !G.trader(ch).seen
   } : {};
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.v === tabOn); const t = b.dataset.v, open = G.tabOpen(t), lab = b.lastElementChild; b.classList.toggle('dot', open && (!!dots[t] || !!(ch && G.acc.fresh[t]))); b.classList.toggle('locked', !open);
     if (!b.dataset.n) b.dataset.n = lab.textContent; const n = open ? b.dataset.n : 'Stufe ' + G.UNLOCK[t]; if (lab.textContent !== n) lab.textContent = n; });
@@ -220,7 +222,7 @@ UI.render = force => {
   const now = Date.now();
   const ae = document.activeElement;
   const busy = ae && /^(SELECT|INPUT|TEXTAREA)$/.test(ae.tagName) && ae.type !== 'checkbox';
-  const key = [UI.tab, UI.sub.hero, UI.sub.bags, UI.sub.map, UI.sub.profs, UI.sub.fame, UI.sub.settings, UI.tree].join('|');
+  const key = [UI.tab, UI.sub.hero, UI.sub.bags, UI.sub.map, UI.sub.shop, UI.sub.fame, UI.sub.settings, UI.tree].join('|');
   if (force || (UI.dirtyFlag && !busy && now - UI.lastFull > 1500 && now - (UI.scrollAt || 0) > 1200) || UI.shell !== key) {
     const v = $('view'), st = v.scrollTop;
     // offene Erklärungen beim Neuzeichnen offen lassen
@@ -228,7 +230,7 @@ UI.render = force => {
     const ts = same && v.querySelector('.tscroll'), tst = ts ? ts.scrollTop : 0;
 
     let html;
-    try { html = { hero: viewHero, bags: viewBags, map: viewMap, profs: viewProfs, fame: viewFame, chars: viewChars, settings: viewSave }[UI.tab](ch); }
+    try { html = { hero: viewHero, bags: viewBags, map: viewMap, shop: viewShop, fame: viewFame, chars: viewChars, settings: viewSave }[UI.tab](ch); }
     catch (e) { html = viewError(e); }
     v.innerHTML = html;
     v.querySelectorAll('details > summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
@@ -278,7 +280,9 @@ function renderTop(ch) {
   const eb = $('evbtn'); if (eb) eb.classList.toggle('dot', (G.acc.evUnread || 0) > 0);
   const sw = document.querySelector('#top .swap');
   if (sw) { sw.textContent = '⇄'; sw.classList.remove('gold'); }
-  if (ch.level >= G.MAX_LEVEL) { const p = G.para(ch), need = G.paraNeed(p.lvl); $('xpfill').style.width = pct(p.xp, need) + '%'; $('xptext').textContent = `🌟 Ruhm ${G.fameLv()} · 🔷 Paragon ${p.lvl}: ${G.fmt(p.xp)} / ${G.fmt(need)} (${G.dec(pct(p.xp, need), 1)} %)` + restTxt(ch); }
+  // Auf 60 zählt der Ruhm (Balken in Gold); Paragon steht als Zahl daneben, sein Balken im Reiter Talente
+  const max = ch.level >= G.MAX_LEVEL; $('xpfill').classList.toggle('fame', max);
+  if (max) { const per = G.FAME.per, now = Date.now(); if (!UI.fameP || now - UI.fameT > 3000) { UI.fameP = { v: G.famePts() }; UI.fameT = now; } const lv = Math.floor(UI.fameP.v / per), into = UI.fameP.v - lv * per; $('xpfill').style.width = pct(into, per) + '%'; $('xptext').textContent = `🌟 Ruhm-Stufe ${lv}: ${into} / ${per} · 🔷 Paragon ${G.para(ch).lvl}` + restTxt(ch); }
   else { const need = G.xpNeed(ch.level); $('xpfill').style.width = pct(ch.xp, need) + '%'; $('xptext').textContent = `EP ${G.fmt(ch.xp)} / ${G.fmt(need)} (${G.dec(pct(ch.xp, need), 1)} %)` + restTxt(ch); }
 }
 

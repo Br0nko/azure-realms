@@ -9,7 +9,7 @@ function viewHero(ch) {
 }
 // Die vier wichtigsten Werte; Antippen öffnet alle
 const avgIlvl = ch => { const f = G.SLOTS.filter(s => ch.eq[s]); return Math.round(f.reduce((a, s) => a + ch.eq[s].ilvl, 0) / Math.max(1, f.length)); };
-const heroTiles = (ch, S) => tiles([[G.fmt(G.estDps(ch, S)), 'Schaden/Sek.'], [G.fmt(S.hp), 'Gesundheit'], [G.fmt(S.armor), 'Rüstung'], [avgIlvl(ch), 'Ausrüstungsstufe']]);
+const heroTiles = (ch, S) => tiles([[G.fmt(G.estDps(ch, S)), 'DPS'], [G.fmt(S.hp), 'Gesundheit'], [G.fmt(S.armor), 'Rüstung'], [avgIlvl(ch), 'Itemlevel']]);
 function viewGear(ch) {
   const cls = G.CLASSES[ch.cls], S = G.S;
   const sets = G.setCounts(ch);
@@ -41,7 +41,7 @@ function viewGear(ch) {
   let style = '';
   if (pets) {
     const pb = G.petBonus(ch), pl = G.petL(ch);
-    style = `<div class="panel">${h3('Begleiter', G.hasPet(ch) ? `Stufe ${pl.lvl}/${G.PET_MAX}` : `ab Stufe ${cls.petLvl}`)}
+    style = `<div class="panel">${h3('Begleiter', G.hasPet(ch) ? `Stufe ${pl.lvl}/${G.PET_MAX}` : `🔒 ab Stufe ${cls.petLvl}`)}
       ${pl.lvl < G.PET_MAX ? progBar('xp', pl.xp, G.petNeed(pl.lvl), `${pl.xp} / ${G.petNeed(pl.lvl)} EP`) : ''}
       <div class="small muted">+${Math.round((pb.dmg - 1) * 100)} % Schaden · +${Math.round((pb.hp - 1) * 100)} % Gesundheit${pb.aggro > 1 ? ' · Spott' : ''}${pb.crit ? ' · +10 % kritische Treffer' : ''}</div>
       ${pick('Art', G.petInfo(ch).d, Object.entries(pets).map(([k, p]) => [G.petInfo(ch) === p, 'petType', k, `${p.i} ${p.n}`]))}
@@ -52,7 +52,7 @@ function viewGear(ch) {
   }
   // Verbesserungen als festes Feld oben: die Seite verschiebt sich nicht, wenn eine dazukommt
   const upRows = Object.entries(ups).map(([s, u]) => `<div class="eqrow2 one" data-act="item" data-v="${u.it.id}">${itemTile(u.it)}${itemText(ch, u.it, wgt, { r: `<span class="eqsl">${SL[s] || G.SLOT_N[s]}</span>`, up: [s, u.gain] })}</div>`).join('');
-  const upPanel = `<div class="panel ${nUp ? 'teach' : ''}">${h3('Verbesserungen', nUp ? 'in den Taschen' : '')}${nUp ? `${upRows}<button class="pri wide" data-act="equipUps" style="margin-top:8px">Alle anlegen</button>` : '<div class="small muted">Gerade liegt nichts Besseres in den Taschen. Neue Beute wird automatisch verglichen.</div>'}</div>`;
+  const upPanel = `<div class="panel ${nUp ? 'teach' : ''}">${h3('Verbesserungen', nUp ? 'in den Taschen' : '')}${nUp ? `${upRows}<button class="pri wide mt8" data-act="equipUps">Alle anlegen</button>` : '<div class="small muted">Gerade liegt nichts Besseres in den Taschen. Neue Beute wird automatisch verglichen.</div>'}</div>`;
   return `${secs('gear', [
       ['Verbesserungen', upPanel, nUp ? `● ${nUp} in den Taschen` : 'nichts Besseres'],
       ['Aufwerten', upAllPanel(ch), upAllInfo(ch)],
@@ -61,9 +61,9 @@ function viewGear(ch) {
       ['Rüstung', `<div class="panel">${h3('Rüstung')}${rowsEq(['head', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'])}</div>`],
       setTxt && ['Sets', `<div class="panel">${h3('Sets')}${setTxt}</div>`, `${Object.values(sets).reduce((a, b) => a + b, 0)} Teile`],
       G.relicList().length && ['Relikte', relicPanel(ch), `${G.relicsOn(ch).length} von ${G.relicSlots()} getragen`],
-      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze'])
+      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `🔒 ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze'])
     ])}${help([
-      ['Zeichen', 'Zahl = Gegenstandsstufe · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ✧ Erbstück · ⚡ Effekt · 🔒 geschützt'],
+      ['Zeichen', 'Zahl = Itemlevel · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ✧ Erbstück · ⚡ Effekt · 🔒 geschützt'],
       ['Werte', 'Tippe einen Wert an, um zu sehen, woher er kommt. ★ zählt für deine Spielweise besonders.'],
       ['Eigene Ausrüstung', 'Jede Spezialisierung kann sich ihre Ausrüstung merken (Held → Talente → Spezialisierungen). Gemerkte Teile werden nie verkauft.'],
       pets && ['Begleiter', 'Er wächst mit jedem Sieg, solange er lebt. Ab Stufe 10 lenkt er mehr Angriffe auf sich, ab 20 trifft er öfter kritisch. Seine Stufe gilt für alle Arten und bleibt über die Wiedergeburt.']
@@ -154,14 +154,13 @@ function upAllInfo(ch) {
   return `${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} · ${G.moneyTxt(sum)}`;
 }
 function upAllPanel(ch) {
-  const l = G.upAllList(ch), sum = l.reduce((a, x) => a + x.c.gold, 0), mats = {};
-  l.forEach(x => { for (const k in x.c.mats) mats[k] = (mats[k] || 0) + x.c.mats[k]; });
-  const ore = Object.entries(mats).map(([k, n]) => `${n}× ${G.esc(G.MATS[k].n)}${(G.acc.mats[k] || 0) < n ? ' <span class="bad">(fehlt)</span>' : ''}`).join(', ');
+  const l = G.upAllList(ch), sum = l.reduce((a, x) => a + x.c.gold, 0), raw = l.reduce((a, x) => a + (x.c.raw || 0), 0);
+  const ore = raw ? `${G.fmt(raw)} ⛏️ Rohstoffe` : '';
   const max = G.upMax(ch), master = l.filter(x => x.c.master).length;
   return `<div class="panel">${h3('Aufwerten', `bis +${max}`)}
     ${l.length ? `<div class="srow"><span><b>${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} um eine Stufe</b>${ore ? `<br><span class="small muted">dazu ${ore}</span>` : ''}</span><b>${G.money(sum)}</b></div>
-      <button class="pri wide" data-act="upAll" style="margin:6px 0 4px" ${G.acc.money < l[0].c.gold ? 'disabled' : ''}>${G.acc.money >= sum ? 'Alle um eine Stufe aufwerten' : 'Aufwerten, soweit das Gold reicht'}</button>
-      <div class="small muted">Jede Stufe bringt +${l[0].c.pct} % Werte${l[0].c.self ? ` (Schmied${l[0].c.cr && l[0].c.cr !== ch ? ' ' + G.esc(l[0].c.cr.name) : ''}, mit Erz günstiger, 10 % Chance auf ein Meisterwerk)` : ', Schmiede schaffen +4 %'}. Das günstigste Teil kommt zuerst dran.${master ? ' Meisteraufwertungen kosten nur Gold.' : ch.level < G.MAX_LEVEL ? ` Ab Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}.` : ''}</div>
+      <button class="pri wide mt6 mb4" data-act="upAll" ${G.acc.money < l[0].c.gold ? 'disabled' : ''}>${G.acc.money >= sum ? 'Alle um eine Stufe aufwerten' : 'Aufwerten, soweit das Gold reicht'}</button>
+      <div class="small muted">Jede Stufe bringt +${l[0].c.pct} % Werte, mit 10 % Chance auf ein Meisterwerk (doppelt). Rohstoffe machen es günstiger. Das günstigste Teil kommt zuerst dran.${master ? ' Meisteraufwertungen kosten nur Gold.' : ch.level < G.MAX_LEVEL ? ` Ab Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}.` : ''}</div>
       <div class="kvh">Einzeln</div>${l.map(({ it, c }) => `<div class="srow"><span><span class="q${it.q}">${G.esc(it.n)}</span><br><span class="small muted">auf +${c.next}${c.master ? ' · Meisteraufwertung' : ''}</span></span><b class="small">${G.money(c.gold)}</b></div>`).join('')}`
       : `<div class="small muted">Alle angelegten Teile sind auf +${max}.</div>`}</div>`;
 }
@@ -204,7 +203,7 @@ function statsPanel(ch, S, cls, race, red) {
     !caster || cls.melee ? row('Kritische Treffer', P(S.crit, 2), `Grundwert 5 % · Beweglichkeit +${G.dec(S.prim.agi / 20, 2)} %${md('critAdd') ? ` · Talente & Boni +${G.dec(md('critAdd'), 1)} %` : ''}. Kritische Treffer machen doppelten Schaden.`) : '',
     caster ? row('Kritische Zaubertreffer', P(S.scrit, 2), `Grundwert 1 % · Intelligenz +${G.dec(S.prim.int / 60, 2)} %${md('critAdd') + md('spellCritAdd') ? ` · Talente & Boni +${G.dec(md('critAdd') + md('spellCritAdd'), 1)} %` : ''}.`) : '',
     md('critDmg') ? row('Kritischer Schaden', '+' + P(md('critDmg'), 0), 'Zusätzlich zum doppelten Schaden kritischer Treffer.') : '',
-    row('Trefferwertung', '+' + P(S.hit), `Senkt die Chance zu verfehlen. Gegen Schlachtzug-Bosse verfehlst du gerade ${P(G.missChance(caster ? 'spell' : 'melee', 3, S))}, siehe Tabelle unten.`),
+    row('Trefferwertung', '+' + P(S.hit), `Senkt die Chance zu verfehlen. Gegen Raid-Bosse verfehlst du gerade ${P(G.missChance(caster ? 'spell' : 'melee', 3, S))}, siehe Tabelle unten.`),
     row('Tempo', (S.haste < 0 ? '−' : '+') + P(Math.abs(S.haste), 0), [
       'Schnellere Angriffe, kürzere Zauberzeiten und globale Abklingzeit.',
       ch.eq.main && ch.eq.main.spd ? (S.haste ? `Waffe: alle ${G.dec(ch.eq.main.spd / (1 + S.haste / 100), 2)} Sek. (ohne Tempo ${G.dec(ch.eq.main.spd, 1)}).` : `Waffe: alle ${G.dec(ch.eq.main.spd, 1)} Sek.`) : '',
@@ -224,17 +223,17 @@ function statsPanel(ch, S, cls, race, red) {
   ].join('');
   // Trefferchance als Tabelle
   const cols = [0, 1, 3], miss = kind => cols.map(d => `<span>${P(G.missChance(kind, d, S))}</span>`).join('');
-  const hitTable = `<div class="htab"><span></span><span>Gleiche Stufe</span><span>Dungeon-Boss</span><span>Schlachtzug-Boss</span>
+  const hitTable = `<div class="htab"><span></span><span>Gleiche Stufe</span><span>Dungeon-Boss</span><span>Raid-Boss</span>
     <span>Verfehlen ${cls.ranged ? 'Waffe' : 'Nahkampf'}</span>${miss('melee')}
     ${mana ? `<span>Verfehlen Zauber</span>${miss('spell')}` : ''}
     <span>Gegner weicht aus</span>${cols.map(d => `<span>${P(Math.max(0, 5 + d * 0.5))}</span>`).join('')}</div>
-    <div class="small muted mt4">Dungeon-Bosse sind 1 Stufe, Schlachtzug-Bosse 3 Stufen über dir. Trefferwertung senkt das Verfehlen.</div>`;
+    <div class="small muted mt4">Dungeon-Bosse sind 1 Stufe, Raid-Bosse 3 Stufen über dir. Trefferwertung senkt das Verfehlen.</div>`;
   // Boni aus Fortschritt (Ahnenbaum, Paragon, Ruf, Erfolge, Volk)
-  const prog = [['xpPct', 'Erfahrung'], ['goldPct', 'Gold'], ['dropPct', 'Beutechance'], ['gatherPct', 'Sammeln'], ['restPct', 'Rasttempo'], ['profPct', 'Berufe'], ['travelPct', 'Reisetempo']]
+  const prog = [['xpPct', 'Erfahrung'], ['goldPct', 'Gold'], ['dropPct', 'Beutechance'], ['rawPct', 'Rohstoffe'], ['restPct', 'Rasttempo'], ['workPct', 'Werkstatt'], ['travelPct', 'Reisetempo']]
     .filter(([k]) => md(k)).map(([k, n]) => `<div class="srow"><span>${n}</span><b class="good">+${G.dec(md(k), 0)} %</b></div>`).join('');
   // Aktive Stärkungen mit Restzeit
   const now = Date.now();
-  const buffs = [['🧪', ch.elix], ['🍳', ch.food], ['🪨', ch.stone]].filter(([, b]) => b && b.until > now)
+  const buffs = [['⚗️', ch.elix], ['🍲', ch.food]].filter(([, b]) => b && b.until > now)
     .map(([i, b]) => `<div class="srow"><span>${i} ${G.esc(b.n)}<br><span class="small muted">${Object.entries(b.st).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(", ")}</span></span><b class="small">${G.dur((b.until - now) / 1000)}</b></div>`).join('');
   const part = (t, h) => (h ? `<div class="kvh">${t}</div>${h}` : '');
   return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;

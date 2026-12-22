@@ -1,6 +1,6 @@
 // Fenster Ruhm: Wiedergeburt, Ruhm (mit Ruf, Erfolgen und Statistik), Sammlung
 function viewFame(ch) {
-  const tabs = [['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL ? '<span class="dot"></span>' : '')], ['glory', '🌟 Ruhm' + (G.fameChOpen() ? '<span class="dot"></span>' : '')], ['curio', '🏺 Sammlung']];
+  const tabs = [['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL && G.endGoals(ch).rec.id === 'reb' ? '<span class="dot"></span>' : '')], ['glory', '🌟 Ruhm' + (G.fameChOpen() ? '<span class="dot"></span>' : '')], ['curio', '🏺 Sammlung']];
   if (!{ prestige: 1, glory: 1, curio: 1 }[UI.sub.fame]) UI.sub.fame = 'glory';
   return subTabs('fame', tabs) + { prestige: viewPrestige, glory: viewGlory, curio: viewCurio }[UI.sub.fame](ch);
 }
@@ -25,8 +25,8 @@ function viewGlory(ch) {
     ['Ruf', repHtml(ch), `${repS} von ${G.REPS.length} ehrfürchtig`], ['Erfolge', achHtml(ch), `${achN} von ${G.achList().length}`], ['Statistik', statPanel(ch), 'Zahlen und Rekorde']
   ]) + help([
     ['Ruhm', `Heldensagen, Relikte, Sammlung, Gebietsmeisterschaft, Vermächtnis, Prüfungen, Erfolge, Ruf und Turm geben Ruhmpunkte. Je ${per} Punkte steigt die Ruhm-Stufe. Sie gilt für alle Helden und bleibt nach einer Wiedergeburt.`],
-    ['Meilensteine', 'Bestimmte Stufen schalten etwas frei: mehr Taschenplätze, weitere Reliktplätze, einen besseren Rohstoff-Tausch oder mehr Schaden und Gesundheit. Auf vier Stufen wählst du selbst eine von drei Wirkungen und kannst sie jederzeit ändern.'],
-    ['Ruf', 'Ruf verdienst du mit Siegen, Quests, Kopfgeldern und Aufträgen, Bosse bringen am meisten. Ab Respektvoll gibt er Ruhm und öffnet den Rüstmeister.'],
+    ['Meilensteine', 'Bestimmte Stufen schalten etwas frei: mehr Taschenplätze, weitere Reliktplätze, eine günstigere Werkstatt oder mehr Schaden und Gesundheit. Auf vier Stufen wählst du selbst eine von drei Wirkungen und kannst sie jederzeit ändern.'],
+    ['Ruf', 'Ruf verdienst du mit Siegen, Quests und Kopfgeldern, Bosse bringen am meisten. Ab Respektvoll gibt er Ruhm und macht Bestellungen in der Werkstatt günstiger.'],
     ['Ahnenbaum', 'Die oberen Ahnen öffnen sich erst ab einer bestimmten Ruhm-Stufe.']
   ]);
 }
@@ -37,13 +37,13 @@ function viewCurio() {
     <div class="small"><span class="gold">🌟 +${have * F.curio + full * F.set} Ruhm</span> <span class="muted">· +${F.curio} je Stück, +${F.set} je volle Sammlung</span></div>
     <div class="btns"><button class="sm" data-act="goSub" data-v="fame|glory">🌟 Zum Ruhm</button></div></div>`;
   const rows = G.CURIO_SETS.map(S => {
-    const k = G.curioCount(S), n = S.items.length, ok = k >= n, where = S.z ? G.chestPlace(S.z) : S.id === 'heimat' ? 'Startgebiete' : 'Dungeons und Schlachtzüge';
+    const k = G.curioCount(S), n = S.items.length, ok = k >= n, where = S.z ? G.chestPlace(S.z) : S.id === 'heimat' ? 'Startgebiete' : 'Dungeons und Raids';
     return `<div class="curow" data-act="curioSet" data-v="${S.id}">${line(S.i, `<b>${S.n}</b> <span class="${ok ? 'good' : 'muted'}">${k}/${n}</span><br><span class="small ${ok ? 'good' : 'gold'}">${ok ? '✓ ' : ''}🌟 +${G.FAME.set} Ruhm</span><br><span class="small muted">📍 ${where}</span>`, '<span class="muted">›</span>')}</div>`;
   }).join('');
   return top + `<div class="panel">${h3('Sammlungen', `${full} von ${G.CURIO_SETS.length} vollständig`)}${rows}</div>` + help([
     ['Woher', 'Sammelstücke stecken in Truhen. Jede Truhe stammt aus dem Gebiet oder Dungeon, in dem du sie findest, und enthält nur Stücke von dort.'],
     ['Truhen', 'Holztruhen enthalten selten ein Stück, Silbertruhen oft, Goldtruhen fast immer. Fehlende Stücke kommen bevorzugt. Doppelte kauft ein Sammler gegen Gold.'],
-    ['Dungeons', 'Nach einem vollständigen Durchgang steht manchmal eine Truhe im Schatzraum, mit Beute des Dungeons und seiner Trophäe. Auf höheren heroischen Stufen öfter, im Schlachtzug immer.'],
+    ['Dungeons', 'Nach einem vollständigen Durchgang steht manchmal eine Truhe im Schatzraum, mit Beute des Dungeons und seiner Trophäe. Auf höheren heroischen Stufen öfter, im Raid immer.'],
     ['Für immer', 'Die Sammlung gehört allen Helden und bleibt nach einer Wiedergeburt.']
   ]);
 }
@@ -52,11 +52,11 @@ const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: 
 const PT_GROUP = [['Kampf', ['power', 'vigor', 'stats', 'power2', 'tower']], ['Fortschritt', ['xp', 'start', 'heir2', 'rest', 'ride', 'offline', 'offline2']], ['Beute & Besitz', ['gold', 'drop', 'gather', 'craft', 'bags', 'bags2']]];
 const HEIR_ICON = { shoulder: '🦺', chest: '👕', weapon: '⚔️', trinket: '🔮' };
 // Was bei der Wiedergeburt bleibt und was verloren geht (Ansicht und Bestätigung)
-const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Berufe und Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span></div>
+const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span></div>
     <div><b class="bad">✕ Wird zurückgesetzt</b><span>Stufe und alle Talente</span><span>Angelegte Ausrüstung</span><span>Taschen samt Inhalt</span><span>Quests und Sagen</span><span>Offene Belohnungen</span><span>Ränge beim Lehrer</span></div></div>`;
 function rebirthNext(ch) {
   const n = (ch.prestige || 0) + 1;
-  return `<div class="small muted">Auf Rang ${n}: Gegner haben insgesamt +${Math.round(G.PR_STEP * 100 * n)} % Gesundheit und +${Math.round(G.PR_STEP_DMG * 100 * n)} % Schaden, Beute hat +${2 * n} Gegenstandsstufen (in Dungeons +${3 * n}).</div>`;
+  return `<div class="small muted">Nach der ${n}. Wiedergeburt: Gegner haben insgesamt +${Math.round(G.PR_STEP * 100 * n)} % Gesundheit und +${Math.round(G.PR_STEP_DMG * 100 * n)} % Schaden, Beute hat +${2 * n} Itemlevel (in Dungeons +${3 * n}).</div>`;
 }
 // Klassen-Vermächtnis: je Klasse auf Stufe 60 ein Bonus für alle
 function legacyPanel() {
@@ -70,12 +70,12 @@ function legacyPanel() {
 function heirPanel(ch) {
   const heirN = G.HEIRLOOMS.filter(h => G.acc.heir[h.id]).length, hxp = G.HEIR_XP + 5 * (G.acc.ptree.heir2 || 0), pp = G.acc.pp;
   return `<div class="panel">${h3('Erbstücke', `${heirN}/${G.HEIRLOOMS.length} · für alle Helden`)}
-      ${G.HEIRLOOMS.map(h => { const own = !!G.acc.heir[h.id]; return `<div class="shoprow ${own ? 'own' : ''}"><span class="eqic">${HEIR_ICON[h.cat]}</span><span class="eqtx"><b>${h.n}</b><br><span class="small muted">${{ shoulder: 'Schultern', chest: 'Brust', weapon: 'Waffe deiner Klasse', trinket: 'Schmuckstück' }[h.cat]} · +${hxp} % Erfahrung</span></span><span class="eqlv">${own ? (G.hasHeirloom(ch, h.id) ? '<span class="good">✓ erhalten</span>' : `<button class="sm pri" data-act="heirGet" data-v="${h.id}">Abholen</button>`) : `<button class="sm ${pp >= h.cost ? 'pri' : ''}" data-act="heirBuy" data-v="${h.id}" ${pp < h.cost ? 'disabled' : ''} title="Kosten in Prestigepunkten">${h.cost} ✦</button>`}</span></div>`; }).join('')}</div>`;
+      ${G.HEIRLOOMS.map(h => { const own = !!G.acc.heir[h.id]; return `<div class="shoprow ${own ? 'own' : ''}"><span class="eqic">${HEIR_ICON[h.cat]}</span><span class="eqtx"><b>${h.n}</b><br><span class="small muted">${{ shoulder: 'Schultern', chest: 'Brust', weapon: 'Waffe deiner Klasse', trinket: 'Schmuckstück' }[h.cat]} · +${hxp} % Erfahrung</span></span><span class="eqlv">${own ? (G.hasHeirloom(ch, h.id) ? '<span class="good">✓ erhalten</span>' : `<button class="sm" data-act="heirGet" data-v="${h.id}">Abholen</button>`) : `<button class="sm ${pp >= h.cost ? 'pri' : ''}" data-act="heirBuy" data-v="${h.id}" ${pp < h.cost ? 'disabled' : ''} title="Kosten in Ahnenpunkten">${h.cost} ✦</button>`}</span></div>`; }).join('')}</div>`;
 }
 // Der Weg auf Stufe 60 in drei Schritten
 function endPathHtml(ch) {
   const P = G.endPath(ch);
-  return `<div class="kvh">Dein Weg auf Stufe 60</div>${P.steps.map((s, i) => `<div class="srow endst ${i === P.at ? 'now' : ''}" ${s.list.length ? `data-act="goSub" data-v="${s.go}"` : ''}><span>${s.ok ? '✅' : s.i} ${i === P.at ? `<b>${s.n}</b>` : s.n}</span><span class="small" style="text-align:right">${s.list.length ? s.list.map(x => `<span class="${x.ok ? 'good' : 'muted'}">${x.ok ? '✓' : '○'} ${x.d.n}</span>`).join('<br>') : 'jederzeit, Rekorde bringen mehr'}</span></div>`).join('')}`;
+  return `<div class="kvh">Dein Weg auf Stufe 60</div>${P.steps.map((s, i) => `<div class="srow endst ${i === P.at ? 'now' : ''}" ${s.list.length ? `data-act="goSub" data-v="${s.go}"` : ''}><span>${s.ok ? '✅' : s.i} ${i === P.at ? `<b>${s.n}</b>` : s.n}</span><span class="small tar">${s.list.length ? s.list.map(x => `<span class="${x.ok ? 'good' : 'muted'}">${x.ok ? '✓' : '○'} ${x.d.n}</span>`).join('<br>') : 'jederzeit, Rekorde bringen mehr'}</span></div>`).join('')}`;
 }
 function viewPrestige(ch) {
   const can = ch.level >= G.MAX_LEVEL, rank = ch.prestige || 0, pts = G.prestigePoints(ch), tot = G.acc.ppTotal || 0, pp = G.acc.pp;
@@ -87,7 +87,7 @@ function viewPrestige(ch) {
     return `<div class="shoprow ptn ${full ? 'own' : ''}"><span class="eqic">${PT_ICON[p.id] || '✦'}</span>
       <span class="eqtx"><b>${p.n}</b> <span class="muted small">${r}/${p.max}</span><br><span class="small">${r ? `<span class="gold">${G.fxDesc(p.fx, r)}</span>${full ? '' : `<span class="muted"> · nächster Rang ${G.fxDesc(p.fx)}</span>`}` : `<span class="muted">${G.fxDesc(p.fx)} pro Rang</span>`}</span>
         </span>
-      <span class="eqlv">${full ? '<span class="good">✓ voll</span>' : `<button class="sm ${pp >= cost ? 'pri' : ''}" data-act="ptUp" data-v="${p.id}" ${pp < cost ? 'disabled' : ''} title="Kosten in Prestigepunkten">${cost} ✦</button>`}</span></div>`;
+      <span class="eqlv">${full ? '<span class="good">✓ voll</span>' : `<button class="sm" data-act="ptUp" data-v="${p.id}" ${pp < cost ? 'disabled' : ''} title="Kosten in Ahnenpunkten">${cost} ✦</button>`}</span></div>`;
   };
   // Ahnenbaum in drei Gruppen zum Umschalten; ● zeigt, wo du gerade etwas kaufen kannst
   const gl = PT_GROUP.map(([n, ids]) => [n, ids.map(id => G.PTREE_MAP[id]).filter(p => p && !isLocked(p))]), gi = Math.min(UI.ptG || 0, gl.length - 1);
@@ -95,46 +95,35 @@ function viewPrestige(ch) {
   const groups = `<div class="seg ptseg">${gl.map(([n, l], i) => `<button class="${i === gi ? 'on' : ''}" data-act="ptG" data-v="${i}">${n}${buyable(l) ? ' <b class="gold">●</b>' : ''}</button>`).join('')}</div>${gl[gi][1].map(node).join('')}`;
   const locked = G.PTREE.filter(isLocked), nxt = locked[0];
 
-  return `${tiles([[rank, 'Prestige-Rang'], [`${G.fmt(pp)} ✦`, 'Freie Punkte'], [`${G.fmt(tot)} ✦`, 'Insgesamt gesammelt']])}
+  return `${tiles([[rank, rank === 1 ? 'Wiedergeburt' : 'Wiedergeburten'], [`${G.fmt(pp)} ✦`, 'Freie Ahnenpunkte'], [`${G.fmt(tot)} ✦`, 'Insgesamt gesammelt']])}
     ${secs('prestige', [['Wiedergeburt', `<div class="panel"><h3>Wiedergeburt</h3>
       <div class="unit"><span>Du bekämst jetzt</span><b class="gold rebpts">+${pts} ✦</b></div>
       <div class="small muted">${parts.base} Grundwert · ${parts.dun} Dungeons · ${parts.raid} Bosse · ${parts.recSum} Rekorde</div>${recs ? `<div class="small gold">${recs}</div>` : ''}
       ${can ? endPathHtml(ch) + '<button class="pri wide" data-act="rebirth">✦ Wiedergeburt …</button>' : `<div class="mt8">${bar('xp', ch.level, G.MAX_LEVEL, `Stufe ${ch.level} von ${G.MAX_LEVEL}`)}</div>`}
       ${can ? '' : rebirthLists() + rebirthNext(ch)}</div>`], ['Erbstücke', heirPanel(ch), `${G.HEIRLOOMS.filter(h => G.acc.heir[h.id]).length} von ${G.HEIRLOOMS.length}`], ['Vermächtnis', legacyPanel(), `${Object.keys(G.LEGACY).filter(c => G.acc.legacy[c]).length} von 9`], ['Prüfungen', trialPanel(ch), `${Object.keys(G.TRIALS).filter(id => (G.acc.trials || {})[id]).length} von ${Object.keys(G.TRIALS).length}`], ['Ahnenbaum', `<div class="panel">${h3('Ahnenbaum', 'für alle Helden')}${groups}
-      ${nxt ? `<div class="kvh">Später</div><div class="small muted">Als Nächstes <b>${nxt.n}</b>, ${needTxt(nxt)} (jetzt ${tot} ✦, Ruhm-Stufe ${G.fameLv()})</div><div class="fill" style="margin:5px 0"><div style="width:${pct(tot, nxt.need)}%"></div></div>` : ''}</div>`],
-      locked.length && ['Weitere Ahnen', `<div class="panel">${h3('Weitere Ahnen', 'öffnen sich mit gesammelten ✦ und Ruhm')}${locked.map(p => `<div class="srow"><span>${PT_ICON[p.id] || '✦'} ${p.n}<br><span class="small muted">${G.fxDesc(p.fx)} pro Rang</span></span><b class="small muted" style="text-align:right">${needTxt(p)}</b></div>`).join('')}</div>`, `${locked.length} noch verschlossen`]])}${help([
-      ['Wiedergeburt', `Ab Stufe ${G.MAX_LEVEL} beginnt dein Held von vorn und erhält Prestigepunkte, mehr für jeden Rang, jeden besiegten Boss und jeden neuen Rekord. Was bleiben soll, gehört in die Bank.`],
+      ${nxt ? `<div class="kvh">Später</div><div class="small muted">Als Nächstes <b>${nxt.n}</b>, ${needTxt(nxt)} (jetzt ${tot} ✦, Ruhm-Stufe ${G.fameLv()})</div><div class="fill mt4 mb4"><div style="width:${pct(tot, nxt.need)}%"></div></div>` : ''}</div>`],
+      locked.length && ['Weitere Ahnen', `<div class="panel">${h3('Weitere Ahnen', 'öffnen sich mit gesammelten ✦ und Ruhm')}${locked.map(p => `<div class="srow"><span>${PT_ICON[p.id] || '✦'} ${p.n}<br><span class="small muted">${G.fxDesc(p.fx)} pro Rang</span></span><b class="small muted tar">${needTxt(p)}</b></div>`).join('')}</div>`, `${locked.length} noch verschlossen`]])}${help([
+      ['Wiedergeburt', `Ab Stufe ${G.MAX_LEVEL} beginnt dein Held von vorn und erhält Ahnenpunkte ✦, mehr für jede frühere Wiedergeburt, jeden besiegten Boss und jeden neuen Rekord. Was bleiben soll, gehört in die Bank.`],
       ['Prüfungen', `Wähle bei der Wiedergeburt eine Erschwernis. Wer damit Stufe 60 erreicht, bekommt +${G.FAME.trial} Ruhm für alle Helden.`],
       ['Vermächtnis', `Erreicht eine Klasse Stufe ${G.MAX_LEVEL}, gibt das +${G.FAME.legacy} Ruhm für alle Helden.`],
       ['Erbstücke', 'Einmal freigeschaltet, trägt sie jeder Held, auch neue. Sie wachsen mit.']
     ])}`;
 }
-// Rüstmeister einer Fraktion im kleinen Fenster
-function repShopHtml(id) {
-  const r = G.REPS.find(x => x.id === id), x = G.repInfo(id), R = G.REP_RANKS;
-  const shop = G.REP_SHOP.map((s, ti) => {
-    const ok = x.r >= s.r, rich = G.acc.money >= s.price;
-    return `<div class="repshop ${ok ? '' : 'dim'}"><div class="unit small"><span><b class="q${s.q}">${s.n}</b> · Stufe ${s.ilvl}</span><span>${ok ? `je ${G.money(s.price)}` : `🔒 ab ${R[s.r][1]}`}</span></div>
-      ${ok ? `<div class="btns">${r.slots.map(sl => `<button class="sm" data-act="repBuy" data-v="${r.id}|${sl}|${ti}" ${rich ? '' : 'disabled'}>${G.SLOT_N[sl] || { weapon: 'Waffe', ring: 'Ring', trinket: 'Schmuck' }[sl] || sl} kaufen</button>`).join('')}</div>${rich ? '' : `<div class="small muted">Es fehlen noch ${G.money(s.price - G.acc.money)}.</div>`}` : ''}</div>`;
-  }).join('');
-  return `${mHead(r.i, 'Rüstmeister', r.n)}<div class="unit small mb8"><span>Dein Ruf: <b class="rr${x.r}">${x.n}</b></span><span>${G.money(G.acc.money)}</span></div>${shop}
-    <div class="small muted mt6">Die Werte sind zufällig, passen aber zu deiner Klasse.</div><div class="btns"><button data-act="close">Schließen</button></div>`;
-}
 // Ruf: vier Abschnitte bis „Ehrfürchtig“, darunter die Belohnungen
 const REP_S = { wild: 'Wildnis', dawn: 'Morgenwacht', silver: 'Silberwacht', ember: 'Glut' };
-const REP_GO = { wild: ['zone', 'Gebieten'], dawn: ['zone', 'Gebieten'], silver: ['dungeon', 'Dungeons'], ember: ['raid', 'Schlachtzügen'] };
+const REP_GO = { wild: ['zone', 'Gebieten'], dawn: ['zone', 'Gebieten'], silver: ['dungeon', 'Dungeons'], ember: ['raid', 'Raids'] };
 function repHtml(ch) {
   const cur = G.repFor(ch), R = G.REP_RANKS;
   const list = G.REPS.map(r => {
     const x = G.repInfo(r.id), go = REP_GO[r.id];
     const seg = [1, 2, 3, 4].map(i => `<div><div style="width:${x.r >= i ? 100 : x.r === i - 1 ? pct(x.cur, x.need) : 0}%"></div></div>`).join('');
     const perk = (rk, t) => `<div class="${x.r >= rk ? 'on' : ''}"><span>${x.r >= rk ? '✓' : '○'} ${R[rk][1]}</span><span>${t}</span></div>`;
-    const can = G.REP_SHOP.filter(s => x.r >= s.r).length;
     return `<div class="panel repcard ${cur === r.id ? 'cur' : ''}"><div class="rephead"><span class="eqic">${r.i}</span><span class="eqtx"><b>${r.n}</b><br><span class="small muted">${r.d}</span></span><span class="eqlv"><b class="rr${x.r}">${x.n}</b>${cur === r.id ? '<span class="pill gold">sammelst du gerade</span>' : `<button class="linkbtn" data-act="goSub" data-v="map|${go[0]}">Zu den ${go[1]} ›</button>`}</span></div>
       <div class="seg4">${seg}</div>
       <div class="unit small muted"><span>${x.r < 4 ? `Noch ${G.fmt(x.need - x.cur)} bis ${R[x.r + 1][1]}` : 'Höchster Rang erreicht'}</span><span>${x.r < 4 ? `${G.fmt(x.cur)} / ${G.fmt(x.need)}` : ''}</span></div>
-      <div class="perks">${perk(2, G.fxDesc(r.fx))}${perk(3, `blaue Ausrüstung · 🌟 +${G.FAME.rep3} Ruhm`)}${perk(4, `epische Ausrüstung · 🌟 +${G.FAME.rep4 - G.FAME.rep3} Ruhm`)}</div>
-      <button class="sm wide" data-act="repOpen" data-v="${r.id}">🛒 Rüstmeister${can ? ` · <span class="gold">${can === 1 ? 'blaue Ware' : 'blaue und epische Ware'}</span>` : ' <span class="muted">· ab Respektvoll</span>'} ›</button></div>`;
+      <div class="perks">${perk(2, G.fxDesc(r.fx))}${perk(3, `Bestellungen −${G.REP_OFF[3]} % Gold · 🌟 +${G.FAME.rep3} Ruhm`)}${perk(4, `Bestellungen −${G.REP_OFF[4]} % Gold · 🌟 +${G.FAME.rep4 - G.FAME.rep3} Ruhm`)}</div>
+      <div class="small muted">Gilt für: ${r.slots.map(k => G.CAT_N[k]).join(', ')}</div>
+      <button class="sm wide" data-act="goSub" data-v="shop|work">⚒️ Zur Werkstatt ›</button></div>`;
   });
   return list.join('');
 }
@@ -175,20 +164,19 @@ function statPanel(ch) {
       ${hrs >= 1 ? R('Gold pro Stunde', G.money(Math.round(perH(s.gold || 0) / 100) * 100)) + R('Siege pro Stunde', G.fmt(perH(s.kills || 0))) : ''}
       ${s.deaths ? R('Siege je Niederlage', G.fmt((s.kills || 0) / s.deaths)) : ''}
       ${R('Seltene Gegner entdeckt', `${rares}/${G.ZONES.length}`)}
-      ${R('Gegenstände hergestellt', G.fmt(s.crafted || 0))}
+      ${R('In der Werkstatt gefertigt', G.fmt(s.crafted || 0))}
       ${R('Schatztruhen geöffnet', G.fmt(s.chests || 0))}
-      ${R('Aufträge erfüllt', G.fmt((G.acc.orders && G.acc.orders.done) || 0))}
       <div class="kvh">Beute · ${G.fmt(sum)} Teile</div>
       ${sum ? `<div class="lootbar">${n.map((x, q) => (x ? `<div style="flex:${x};background:var(--q${q})"></div>` : '')).join('')}</div><div class="lootleg">${n.map((x, q) => (x || q > 3 ? `<span><i style="background:var(--q${q})"></i><b>${G.fmt(x)}</b> ${QN[q]}</span>` : '')).join('')}</div>` : '<div class="small muted">Noch keine Ausrüstung gefunden.</div>'}
       ${s.best ? `<div class="offnote">Bester Fund: <b class="q${s.best.q}">${G.esc(s.best.n)}</b> <span class="muted">(Stufe ${s.best.ilvl})</span></div>` : ''}
       <div class="kvh">Nur ${G.esc(ch.name)}</div>
       ${R('Siege', G.fmt(ch.kills || 0))}
       ${R('Höchste Stufe', ch.maxLevel || ch.level)}
-      ${ch.prestige ? R('Prestige-Rang', ch.prestige) : ''}
+      ${ch.prestige ? R('Wiedergeburten', ch.prestige) : ''}
       ${ch.para && ch.para.lvl ? R('Paragon-Stufe', ch.para.lvl) : ''}
       ${ch.tower && ch.tower.best ? R('Turm-Rekord', 'Etage ' + ch.tower.best) : ''}
       ${R('Kopfgelder erfüllt', G.fmt((ch.bounty && ch.bounty.done) || 0))}
       ${R('Reittier', G.MOUNTS[ch.mount || 0].n)}
-      <div class="kvh">Dungeons und Schlachtzüge · ${runs.length}/${G.DUNGEONS.length + G.RAIDS.length}</div>
+      <div class="kvh">Dungeons und Raids · ${runs.length}/${G.DUNGEONS.length + G.RAIDS.length}</div>
       ${runs.map(d => { const h = ((ch.hmax || {})[d.id] || 0) - 1; return R(`${d.n}${h > 0 ? ` <span class="pill gold">Heroisch +${h}</span>` : ''}`, G.fmt(clears[d.id]) + '×'); }).join('') || '<div class="small muted">Noch keinen abgeschlossen.</div>'}</div>`;
 }

@@ -9,7 +9,7 @@ function viewChars() {
     return `<div class="chcard ${act ? 'cur' : ''}" data-act="charInfo" data-v="${i}">
       <div class="chtop"><span class="eqic" style="border-color:${cls.c}">${CLS_ICON[c.cls]}</span>
         <span class="eqtx"><b style="color:${cls.c}">${G.esc(c.name)}</b>${c.prestige ? ` <span class="small gold" title="Wiedergeburten">✦${c.prestige}</span>` : ''}<br><span class="small">Stufe ${c.level} <span class="muted">${G.RACES[c.race].n} ${cls.n}</span></span><br><span class="small muted">${sp >= 0 ? cls.trees[sp] + ' · ' : ''}${G.locName(c)}</span></span>
-        ${act ? '<span class="pill gold">wird gespielt</span>' : `<button class="sm pri" data-act="play" data-v="${i}">Spielen</button>`}</div>
+        ${act ? '<span class="pill gold">wird gespielt</span>' : `<button class="sm" data-act="play" data-v="${i}">Spielen</button>`}</div>
       <div class="chxp"><div class="fill"><div style="width:${pct(xp[0], xp[1])}%"></div></div><span class="small muted">${xp[2] ? xp[2] + ' · ' : ''}${Math.floor(pct(xp[0], xp[1]))} %</span></div>
       ${pills ? `<div class="chpills">${pills}</div>` : ''}</div>`;
   };
@@ -17,7 +17,7 @@ function viewChars() {
   return `${tiles([[cs.length, cs.length === 1 ? 'Held' : 'Helden'], [cs.filter(c => c.level >= M).length, `auf Stufe ${M}`], [cs.reduce((n, c) => n + (c.prestige || 0), 0), 'Wiedergeburten']])}
     ${secs('chars', [...order.map(i => ['Helden', card(cs[i], i)]), ['Helden', '<button class="chnew wide" data-act="newChar">＋ Neuer Held</button>'], ...(cs.length > 1 ? charCompare() : [])])}
     ${help([
-      ['Helden', 'Gold, Lager, Bank, Ruf und Prestige teilen sich alle. Es kämpft nur, wer gerade spielt.'],
+      ['Helden', 'Gold, Lager, Bank, Ruf und Ahnenbaum teilen sich alle. Es kämpft nur, wer gerade spielt.'],
       ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel doppelt so schnell.`]
     ])}`;
 }
@@ -36,11 +36,9 @@ function charCompare() {
   const rows = G.acc.chars.map(c => ({ c, v: charNums(c) }));
   const opts = [['dps', 'Schaden'], ['hp', 'Gesundheit'], ['il', 'Ausrüstung'], ['para', 'Paragon'], ['tower', 'Turm']].filter(([k]) => ['dps', 'hp', 'il'].includes(k) || rows.some(r => r.v[k] > 0));
   const k = opts.some(([x]) => x === UI.cmpK) ? UI.cmpK : 'dps', max = Math.max(1, ...rows.map(r => r.v[k]));
-  const unit = { dps: 'Schaden pro Sekunde, geschätzt', hp: 'Gesundheit', il: 'Ausrüstungsstufe im Durchschnitt', para: 'Paragon-Stufe', tower: 'Höchste geschaffte Turm-Etage' }[k];
-  // Berufe: wer ist darin am weitesten?
-  const profs = Object.keys(G.PROFS).map(p => { const b = G.acc.chars.filter(c => c.prof[p] !== undefined).sort((x, y) => y.prof[p] - x.prof[p])[0]; return `<div class="srow ${b ? '' : 'muted'}"><span>${G.PROFS[p].i} ${G.PROFS[p].n}</span><span class="nw">${b ? `<span style="color:${G.CLASSES[b.cls].c}">${G.esc(b.name)}</span> <b>${b.prof[p]}</b>` : 'niemand'}</span></div>`; }).join('');
-  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Helden')}<div class="seg setseg" style="margin:0 0 6px">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted mb6">${unit}</div>
-      ${rows.sort((a, b) => b.v[k] - a.v[k]).map(r => `<div class="chbar"><div class="unit small"><span><b style="color:${G.CLASSES[r.c.cls].c}">${G.esc(r.c.name)}</b> <span class="muted">Stufe ${r.c.level}</span></span><b>${G.fmt(r.v[k])}</b></div><div class="fill"><div style="width:${pct(r.v[k], max)}%;background:${G.CLASSES[r.c.cls].c}"></div></div></div>`).join('')}</div>`, 'alle Helden'], ['Berufe', `<div class="panel">${h3('Berufe', 'alle Helden')}${profs}</div>`, 'wer kann was']];
+  const unit = { dps: 'DPS, geschätzt', hp: 'Gesundheit', il: 'Itemlevel im Durchschnitt', para: 'Paragon-Stufe', tower: 'Höchste geschaffte Turm-Etage' }[k];
+  return [['Vergleich', `<div class="panel">${h3('Vergleich', 'alle Helden')}<div class="seg setseg mb6">${opts.map(([x, n]) => `<button class="${k === x ? 'on' : ''}" data-act="cmpK" data-v="${x}">${n}</button>`).join('')}</div><div class="small muted mb6">${unit}</div>
+      ${rows.sort((a, b) => b.v[k] - a.v[k]).map(r => `<div class="chbar"><div class="unit small"><span><b style="color:${G.CLASSES[r.c.cls].c}">${G.esc(r.c.name)}</b> <span class="muted">Stufe ${r.c.level}</span></span><b>${G.fmt(r.v[k])}</b></div><div class="fill"><div style="width:${pct(r.v[k], max)}%;background:${G.CLASSES[r.c.cls].c}"></div></div></div>`).join('')}</div>`, 'alle Helden']];
 }
 // ---------- Charaktererstellung ----------
 const RACE_I = { human: '🧑', dwarf: '⛏️', gnome: '🧑‍🔧', elf: '🧝', orc: '👹', troll: '🧌', undead: '🧟', horn: '🐂' };
@@ -74,9 +72,9 @@ function viewCreate() {
   const top = ['str', 'agi', 'int', 'spi'].filter(k => cls.w[k]).sort((a, b) => cls.w[b] - cls.w[a])[0];
   const stats = ['str', 'agi', 'sta', 'int', 'spi'].map(k => `<div class="${k === top ? 'top' : ''}"><b>${race.base[k] + cls.add[k]}</b><span>${{ str: 'Stärke', agi: 'Bewegl.', sta: 'Ausdauer', int: 'Intelligenz', spi: 'Willenskr.' }[k]}</span></div>`).join('');
   return `<div class="cchead"><b>${n ? 'Neuer Held' : 'Erschaffe deinen Helden'}</b><button class="sm" data-act="${n ? 'cancelCreate' : 'import'}">${n ? 'Abbrechen' : 'Spielstand einfügen'}</button></div>
-    ${n ? '<div class="offnote" style="margin:0 0 10px">Gold, Bank, Ruf und Prestige-Boni gelten auch für diesen Helden.</div>' : ''}
+    ${n ? '<div class="offnote mb8">Gold, Bank, Ruf und Ahnenbaum gelten auch für diesen Helden.</div>' : ''}
     ${secs('create', [['Volk', `<div class="panel"><h3>Fraktion</h3><div class="cct two">${facs}</div>
-      <h3 style="margin-top:10px">Volk</h3><div class="cct four">${rts}</div>
+      <h3 class="mt8">Volk</h3><div class="cct four">${rts}</div>
         <div class="ccd"><div class="small"><b class="gold">${G.fxDesc(race.fx).split(', ').join(' · ')}</b></div>
           <div class="setrow"><span class="si">${ra.i}</span><span class="eqtx"><b>${ra.n}</b> <span class="small muted">Volksfähigkeit</span><br><span class="small muted">${ra.d}</span></span></div>
           <div class="small muted">Startgebiet: ${G.ZONE_MAP[race.start].n}</div></div></div>`],

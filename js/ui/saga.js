@@ -9,10 +9,10 @@ function sagaTask(ch, c) {
   if (x.k === 'kill' || x.k === 'drop') prog = `${c.st.p}/${need}`;
   if (x.k === 'mats') {
     const have = G.sagaHave(x);
-    sub = `Rohstoffe ab Stufe ${TIER_R[x.t - 1]}, auch aus dem Lager aller Helden`; prog = `${Math.min(have, need)}/${need}`;
+    sub = 'Rohstoffe, auch aus dem Lager aller Helden'; prog = `${G.fmt(Math.min(have, need))}/${G.fmt(need)}`;
     act = `<button class="sm pri" data-act="sagaGive" ${have >= need ? '' : 'disabled'}>Abgeben</button>`;
-    // Je Art: Stand und woher sie kommt
-    mats = Object.entries(x.g).map(([p, n]) => { const M = G.SAGA_MAT[p], h = Math.min(n, G.sagaHaveK(x, p)); return `<div class="srow sgmat"><span>${M[1]} ${M[0]}<br><span class="small muted">${M[2]}</span></span><b class="${h >= n ? 'good' : ''}">${h}/${n}</b></div>`; }).join('');
+    // Stand und woher sie kommen
+    mats = `<div class="srow sgmat"><span>⛏️ Rohstoffe<br><span class="small muted">Beute von Gegnern, Truhen, Tiefe Stollen, Begegnungen</span></span><b class="${have >= need ? 'good' : ''}">${G.fmt(have)}/${G.fmt(need)}</b></div>`;
     if (have < need && ch.level >= G.DELVE.lvl) mats += '<div class="sgmat"><button class="linkbtn" data-act="goSub" data-v="map|dungeon">Zu den Tiefen Stollen ›</button></div>';
   } else if (x.k === 'foe' && here) {
     const coming = C.sagaFoe || (C.mob && C.mob.saga);
@@ -50,7 +50,7 @@ function viewSaga(ch) {
     const open2 = AS[S.id] && ['a', 'b'].find(p => !G.sagaGot(S.id, p)), gotN = ['a', 'b'].filter(p => G.sagaGot(S.id, p)).length;
     const ec = !st && !fin ? G.sagaEchoFor(S) : [];
     const bonus = `<span class="${AS[S.id] ? 'good' : 'gold'}">🌟 +${G.FAME.saga} Ruhm${AS[S.id] ? ' ✓' : ''}</span>${open2 && gotN ? `<br><span class="gold">🔮 Anderer Weg offen: ${G.esc(S.rw[open2].n)}</span>` : ''}${ec.length ? `<br><span class="gold">↩ ${ec.map(k => G.esc(G.SAGA_MAP[k.split(':')[0]].n)).join(', ')} wirkt hier nach</span>` : ''}`;
-    const btn = fin || on || lock ? '' : `<button class="sm${st ? '' : ' pri'}" data-act="sagaStart" data-v="${S.id}">${st ? 'Fortsetzen' : 'Beginnen'}</button>`;
+    const btn = fin || on || lock ? '' : `<button class="sm" data-act="sagaStart" data-v="${S.id}">${st ? 'Fortsetzen' : 'Beginnen'}</button>`;
     return line(S.i, `<b>${G.esc(S.n)}</b><br><span class="small muted">${state}</span><br><span class="small">${bonus}</span>`, btn, lock ? 'locked' : on ? 'own' : '');
   };
   const all = `<div class="panel">${h3('Heldensagen', `${done} von ${G.SAGAS.length} vollendet`)}${G.SAGAS.map(card).join('')}
@@ -85,7 +85,7 @@ function epiPanel(ch) {
     const coming = C.sagaFoe && C.sagaFoe.epi && C.sagaFoe.id === S.id || C.mob && C.mob.epi && C.mob.saga === S.id;
     const btn = max ? '<span class="good">✓ höchste Stufe</span>' : coming ? '<span class="small gold">Kommt als Nächstes</span>' : here ? `<button class="sm pri" data-act="sagaEpi" data-v="${S.id}">⚔️ Herausfordern</button>` : `<button class="sm" data-act="sagaEpiGo" data-v="${S.id}">Hinreisen</button>`;
     return line(S.i, `<b>${G.esc(f.f)}</b><br><span class="small muted">${G.esc(G.ZONE_MAP[f.z].n)} · Relikt-Stufe ${lv}/${G.RELIC_MAX}${max ? '' : ` · Epilog ${lv}`}</span>`, btn, max ? 'own' : '');
-  }).join('')}<div class="small muted mt6">Jeder Epilog ist härter als der vorige. Ab Stufe 3 brauchst du meist Ausrüstung aus dem Schlachtzug.</div></div>`;
+  }).join('')}<div class="small muted mt6">Jeder Epilog ist härter als der vorige. Ab Stufe 3 brauchst du meist Ausrüstung aus dem Raid.</div></div>`;
 }
 
 Object.assign(ACT, {

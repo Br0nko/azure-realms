@@ -1,4 +1,4 @@
-// Erfahrung, Beute, Quests, Reisen, Talente, Berufe, Prestige, Charaktere, Erholung
+// Erfahrung, Beute, Quests, Reisen, Talente, Prestige, Charaktere, Erholung
 (function (G) {
   const mod = k => ((G.S.mod[k] || 0) / 100);
 
@@ -173,7 +173,7 @@
       } else G.gainItem(ch, G.genItem({ ilvl, q, cls: ch.cls }), sum);
     }
     if (G.chance(raid ? 0.5 : 0.3)) G.dropGem(ch, raid ? 60 : L);
-    // Glutkern (für Meisterrezepte): Schlachtzug-Bosse 1–3, Dungeon-Bosse ab Stufe 58 mit 25 % (+5 % je Heroisch-Stufe)
+    // Glutkern (für Episches): Raid-Bosse 1–3, Dungeon-Bosse ab Stufe 58 mit 25 % (+5 % je Heroisch-Stufe)
     if (G.MATS.core && (raid || L >= 58)) {
       const n = raid ? G.ri(1, 3) : G.chance(Math.min(0.75, 0.25 + 0.05 * (N || 0))) ? 1 : 0;
       if (n) { G.addMat('core', n); if (sum) sum.mats += n; else G.log(`🔥 +${n} Glutkern`, 'loot'); }
@@ -225,9 +225,7 @@
     questProgress(ch, m);
     G.sagaKill(ch, m);
     G.findChest(ch, m.L);
-    G.gather(ch, m.L);
-    G.dropCloth(ch, m);
-    G.dropMeat(ch, m);
+    G.dropRaw(ch, m);
     G.checkZone(ch);
     G.dirty();
   };
@@ -484,203 +482,12 @@
     G.recalc(); G.dirty(); return true;
   };
 
-  // ---------- Berufe ----------
+  // ---------- Materialien ----------
   G.tier = L => G.clamp(Math.ceil(L / 12), 1, 5);
-  // Ab Rohstoffstufe II sind 30 % der Ausbeute eine Stufe tiefer (Nachschub für Herstellungsberufe)
-  G.mixTier = t => (t > 1 && Math.random() < 0.3 ? t - 1 : t);
-  // ---------- Rohstoffe je Gebiet: feste Stufen und eine Spezialität (doppelte Chance) ----------
-  // Ein Gebiet liefert immer seine Rohstoffe, egal wie hoch du bist. Alte Gebiete lohnen sich so zum Leveln eines Berufs.
-  G.ZONE_SPEC = { goldauen: 'fish', frostgipfel: 'ore', mondhain: 'herb', glutsteppe: 'meat', totenmoor: 'cloth', weite: 'herb', kupfer: 'ore', daemmer: 'meat', klagen: 'herb', sturm: 'fish', schwarz: 'ore', smaragd: 'meat', wueste: 'cloth', asche: 'herb', seuche: 'cloth', winter: 'ore' };
-  G.SPEC_X = 2;
-  G.MSPEC_N = { ore: 'Erz', herb: 'Kräuter', cloth: 'Stoff', meat: 'Fleisch', fish: 'Fisch' };
-  G.zoneTiers = z => {
-    const a = G.tier(z.lv[0] + 1), b = G.tier(z.lv[1]), m = G.tier(Math.round((z.lv[0] + z.lv[1]) / 2));
-    return { main: m, alt: a !== m ? a : b !== m ? b : 0 };
-  };
-  G.zoneMatTier = z => { const t = G.zoneTiers(z); return t.alt && Math.random() < 0.35 ? t.alt : t.main; };
   G.zoneHere = ch => (ch.loc && ch.loc.type === 'zone' ? G.ZONE_MAP[ch.loc.id] : null);
-  G.zoneSpecX = (ch, pre) => { const z = G.zoneHere(ch); return z && G.ZONE_SPEC[z.id] === pre ? G.SPEC_X : 1; };
-  // Gebiete, in denen ein Rohstoff vorkommt: Spezialität zuerst, dann Hauptstufe, dann niedrige Gebiete
-  G.matZones = id => {
-    const m = G.MATS[id], pre = id.replace(/\d+$/, '');
-    if (!m || !G.MSPEC_N[pre]) return [];
-    return G.ZONES.map(z => { const t = G.zoneTiers(z); return { z, main: t.main === m.t, alt: t.alt === m.t, spec: G.ZONE_SPEC[z.id] === pre }; })
-      .filter(x => x.main || x.alt).sort((a, b) => (b.spec - a.spec) || (b.main - a.main) || (a.z.lv[0] - b.z.lv[0]));
-  };
   G.addMat = (id, n) => { G.acc.mats[id] = (G.acc.mats[id] || 0) + n; };
-  // ---------- Berufsränge & Lehrer ----------
-  G.PROF_RANKS = [
-    { n: 'Lehrling', max: 75, lvl: 1, cost: 100 },
-    { n: 'Geselle', max: 150, lvl: 10, cost: 5000 },
-    { n: 'Experte', max: 225, lvl: 20, cost: 50000 },
-    { n: 'Fachmann', max: 300, lvl: 35, cost: 200000 }
-  ];
-  G.profRank = (ch, p) => (ch.profR && ch.profR[p]) || 0;
-  G.profCap = (ch, p) => G.PROF_RANKS[G.profRank(ch, p)].max;
-  // Nächster Rang beim Lehrer: erst ab 50 Punkten vor der Obergrenze
-  G.profNext = (ch, p) => {
-    const i = G.profRank(ch, p) + 1, r = G.PROF_RANKS[i];
-    if (!r) return null;
-    const need = G.profCap(ch, p) - 25;
-    return { i, r, need, okSkill: ch.prof[p] >= need, okLvl: ch.level >= r.lvl, okGold: G.acc.money >= r.cost };
-  };
-  G.profTrain = (ch, p) => {
-    const nx = G.profNext(ch, p);
-    if (!nx) return 'Höchster Rang erreicht.';
-    if (!nx.okSkill) return `Benötigt Fertigkeit ${nx.need}.`;
-    if (!nx.okLvl) return `Benötigt Stufe ${nx.r.lvl}.`;
-    if (!nx.okGold) return 'Nicht genug Gold.';
-    G.acc.money -= nx.r.cost;
-    ch.profR[p] = nx.i;
-    G.log(`📜 ${G.PROFS[p].n}: Rang ${nx.r.n} erlernt (bis ${nx.r.max}).`, 'lvl');
-    G.dirty(); return null;
-  };
-  // ---------- Rezepte beim Lehrer ----------
-  G.recipeCost = r => (r.req <= 1 ? 0 : Math.round(r.req * r.req * 0.6 + 50));
-  // Aufholen: liegt die Fertigkeit hinter der Stufe, gehen Rezepte bis 25 Punkte darüber, bei großem Rückstand
-  // bis zu 60 (eine Rohstoffstufe). So passen die Rohstoffe der aktuellen Gebiete wieder zu einem Rezept
-  // Meister- und Spezialisierungsrezepte (ab 275) bleiben Ziel für echte Meister: kein Aufholen
-  G.craftReq = (ch, r) => { if (r.req >= 275) return r.req; const behind = G.profTarget(ch) - (ch.prof[r.p] || 0); return Math.max(1, r.req - (behind > 0 ? G.clamp(behind, 25, 60) : 0)); };
-  G.knows = (ch, rid) => !!(ch.recipes && ch.recipes[rid]);
-  // Lehrer-Angebot: unbekannte Rezepte bis zur Rang-Obergrenze
-  G.recipeOffer = (ch, p) => G.RECIPES.filter(r => r.p === p && !r.spec && !G.knows(ch, r.id) && r.req <= G.profCap(ch, p));
-  G.buyRecipe = (ch, rid) => {
-    const r = G.RECIPE_MAP[rid];
-    if (G.knows(ch, rid)) return 'Bereits bekannt.';
-    if (ch.prof[r.p] === undefined) return 'Beruf nicht erlernt.';
-    if (ch.prof[r.p] < G.craftReq(ch, r)) return `Benötigt Fertigkeit ${G.craftReq(ch, r)}.`;
-    const c = G.recipeCost(r);
-    if (G.acc.money < c) return 'Nicht genug Gold.';
-    G.acc.money -= c; ch.recipes[rid] = 1; G.dirty(); return null;
-  };
-  // Alle Rezepte kaufen, die gerade lernbar und bezahlbar sind (günstigste zuerst)
-  G.buyAllRecipes = (ch, p) => {
-    let n = 0;
-    for (const r of G.recipeOffer(ch, p).filter(r => ch.prof[p] >= G.craftReq(ch, r)).sort((a, b) => G.recipeCost(a) - G.recipeCost(b))) if (!G.buyRecipe(ch, r.id)) n++;
-    return n;
-  };
-  G.recipeTotal = (ch, p) => G.recipeOffer(ch, p).filter(r => ch.prof[p] >= G.craftReq(ch, r)).reduce((s, r) => s + G.recipeCost(r), 0);
-  G.skillUp = (ch, p, req) => {
-    const s = ch.prof[p]; if (s === undefined) return;
-    const cap = G.profCap(ch, p);
-    if (s >= cap) return;
-    const gap = s - req;
-    const p0 = (gap < 25 ? 1 : gap < 50 ? 0.5 : gap < 75 ? 0.25 : 0) * (1 + mod('profPct'));
-    if (G.chance(Math.min(1, p0))) {
-      // Meisterhände: bei leichten Rezepten Chance auf einen zweiten Punkt
-      ch.prof[p] = Math.min(cap, s + 1 + (p0 > 1 && G.chance(p0 - 1) ? 1 : 0));
-      if (s + 1 >= cap && cap < 300) { G.log(`${G.PROFS[p].n} stößt an die Grenze (${cap}). Der Lehrer kennt den nächsten Rang.`, 'sys'); G.toast && !G.quiet && G.toast(`${G.PROFS[p].n}: Obergrenze erreicht. Lerne beim Lehrer den nächsten Rang.`); }
-      else if ((s + 1) % 25 === 0) G.log(`${G.PROFS[p].n}: Fertigkeit ${s + 1}`, 'lvl');
-    }
-  };
-  // Sammeln & Angeln halten mit der Stufe Schritt: Ziel ≈ 5 × Stufe (300 auf Stufe 60)
-  G.profTarget = ch => Math.min(300, ch.level * 5);
-  G.skillUpLv = (ch, p, req) => {
-    const s = ch.prof[p]; if (s === undefined) return;
-    const cap = G.profCap(ch, p), tgt = G.profTarget(ch);
-    if (s >= cap) return G.skillUp(ch, p, req); // Hinweis auf Obergrenze kommt aus skillUp
-    if (s < tgt) {
-      ch.prof[p] = Math.min(cap, tgt, s + (tgt - s > 25 ? 2 : 1));
-      if (Math.floor(ch.prof[p] / 25) > Math.floor(s / 25)) G.log(`${G.PROFS[p].n}: Fertigkeit ${ch.prof[p]}`, 'lvl');
-      if (ch.prof[p] >= cap && cap < 300) G.log(`${G.PROFS[p].n} stößt an die Grenze (${cap}). Der Lehrer kennt den nächsten Rang.`, 'sys');
-    } else G.skillUp(ch, p, req);
-  };
-  G.gather = (ch, mL, sum, times) => {
-    for (const p of ['mining', 'herb']) {
-      if (ch.prof[p] === undefined) continue;
-      const tries = times || 1;
-      const ch0 = 0.22 * (1 + mod('gatherPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gather / 100 : 1);
-      let got = 0, tier = 1;
-      const z = G.zoneHere(ch), pre = G.PROFS[p].gather, cap = Math.floor(ch.prof[p] / 60) + 1, cx = ch0 * G.zoneSpecX(ch, pre);
-      for (let i = 0; i < tries; i++) {
-        // Im Gebiet: dessen Stufen. Reicht die Fertigkeit nicht, gibt es die eigene Stufe, aber nur halb so oft
-        const want = z ? G.zoneMatTier(z) : G.tier(mL), low = want > cap;
-        if (!G.chance(low ? cx / 2 : cx)) continue;
-        if (low && z && !sum) { const H = G.C.gHint || (G.C.gHint = {}); if (!H[p + z.id]) { H[p + z.id] = 1; G.log(`💡 ${G.PROFS[p].n}: ${G.MATS[pre + want].n} verlangt Fertigkeit ${(want - 1) * 60}. Bis dahin findest du hier weniger und Einfacheres.`, 'sys'); } }
-        tier = Math.min(want, cap);
-        const n = G.ri(1, 2); got += n;
-        G.addMat(pre + (z ? tier : G.mixTier(tier)), n);
-        // Bergbau: ab und zu steckt ein Edelstein im Gestein
-        if (p === 'mining' && !sum && mL >= 15 && G.chance(0.04)) G.dropGem(ch, mL);
-        G.skillUpLv(ch, p, (tier - 1) * 60);
-      }
-      if (got && !sum) G.log(`+${got} ${G.MATS[G.PROFS[p].gather + tier].n}`, 'loot', 'min');
-      if (got && sum) sum.mats += got;
-    }
-  };
-  // Stoff: erbeutet jeder Held (ohne Beruf), Stufe nach Gegnerstufe; humanoide Gegner öfter
-  const CLOTH_RE = /bandit|räuber|wegelagerer|plünderer|kultist|söldner|wache|magier|hexe|priester|schamane|krieger|mönch|inquisitor|prophet|alchemist|fanatiker|schläger|gefangene|matrose|pirat|späher|arbeiter|sprengmeister|gräber|rufer|diener|aufrührer|dorfbewohner|kobold|gnoll|troll|oger|ork|zentaur|fischmensch|drachkin/i;
-  G.dropCloth = (ch, m, sum, times) => {
-    // Schneider erkennen brauchbaren Stoff: 2,5× so oft
-    const tries = times || 1, p = (m.avg ? 0.1 : CLOTH_RE.test(m.n || '') ? 0.2 : 0.05) * (m.elite ? 1.5 : 1) * (ch.prof.tailor !== undefined ? 2.5 : 1) * G.zoneSpecX(ch, 'cloth');
-    const z = G.zoneHere(ch), tt = () => (z ? G.zoneMatTier(z) : G.mixTier(G.tier(m.L)));
-    let got = 0, id = 'cloth' + (z ? G.zoneTiers(z).main : G.tier(m.L));
-    for (let i = 0; i < tries; i++) if (G.chance(p)) { const n = G.ri(1, 2); got += n; id = 'cloth' + tt(); G.addMat(id, n); }
-    if (!got) return;
-    if (sum) sum.mats += got; else G.log(`+${got} ${G.MATS[id].n}`, 'loot', 'min');
-  };
-  // Fleisch: erbeutet jeder Held von Tieren
-  const BEAST_RE = /wolf|eber|bär|ratte|panther|spinne|skorpi|stachelschwein|geier|büffel|schreiter|läufer|bussard|worg|hund|krokilisk|lurch|krebs|raptor|affe|wurm|bestie|fledermaus|yeti|wyrm|basilisk|kriecher|harpyie|schere|aasfresser|drache/i;
-  G.dropMeat = (ch, m, sum, times) => {
-    const tries = times || 1, p = (m.avg ? 0.06 : BEAST_RE.test(m.n || '') ? 0.18 : 0) * G.zoneSpecX(ch, 'meat');
-    if (!p) return;
-    const z = G.zoneHere(ch), tt = () => (z ? G.zoneMatTier(z) : G.mixTier(G.tier(m.L)));
-    let got = 0, id = 'meat' + (z ? G.zoneTiers(z).main : G.tier(m.L));
-    for (let i = 0; i < tries; i++) if (G.chance(p)) { got++; id = 'meat' + tt(); G.addMat(id, 1); }
-    if (!got) return;
-    if (sum) sum.mats += got; else G.log(`+${got} ${G.MATS[id].n}`, 'loot', 'min');
-  };
-  // Angeln: nebenbei beim Reisen und Rasten (alle 6 Sek. ein Versuch)
-  G.fish = (ch, tries, sum) => {
-    if (ch.prof.fish === undefined) return;
-    let got = 0, tier = 1;
-    const z = G.zoneHere(ch);
-    for (let i = 0; i < tries; i++) {
-      if (!G.chance(Math.min(1, 0.5 * (1 + mod('gatherPct')) * G.zoneSpecX(ch, 'fish')))) continue;
-      tier = Math.min(z ? G.zoneMatTier(z) : G.tier(ch.level), Math.floor(ch.prof.fish / 60) + 1);
-      G.addMat('fish' + (z ? tier : G.mixTier(tier)), 1); got++;
-      G.skillUpLv(ch, 'fish', (tier - 1) * 60);
-    }
-    if (got && !sum) G.log(`🎣 +${got} ${G.MATS['fish' + tier].n}`, 'loot', 'min');
-    if (got && sum) sum.mats += got;
-  };
-  G.mainProfs = ch => Object.keys(ch.prof).filter(p => !G.isSecProf(p));
-  G.learnProf = (ch, p) => {
-    if (ch.prof[p] !== undefined) return;
-    if (!G.isSecProf(p) && G.mainProfs(ch).length >= 2) return G.toast('Maximal 2 Hauptberufe. Verlerne zuerst einen.');
-    const r0 = G.PROF_RANKS[0];
-    if (G.acc.money < r0.cost) return G.toast(`Der Lehrer verlangt ${G.moneyTxt(r0.cost)}.`);
-    G.acc.money -= r0.cost;
-    ch.prof[p] = 1; ch.profR[p] = 0;
-    // Verzauberer leben vom Entzaubern: Beute wird ab jetzt entzaubert statt verkauft (abschaltbar unter Beute)
-    // Nur einmal je Account: wer es danach abschaltet, behält seine Wahl
-    const H = G.acc.hints || (G.acc.hints = {});
-    if (p === 'ench' && !G.acc.settings.autoDE && !H.autoDE) { H.autoDE = 1; G.acc.settings.autoDE = true; G.log('✨ Verzauberer entzaubern grüne bis epische Beute jetzt selbst, statt sie zu verkaufen (⚙️ → Beute).', 'sys'); }
-    // Grundrezepte (Fertigkeit 1) gibt es beim Erlernen gratis
-    G.RECIPES.filter(r => r.p === p && r.req <= 1).forEach(r => (ch.recipes[r.id] = 1));
-    G.dirty();
-  };
-  G.unlearnProf = (ch, p) => {
-    delete ch.prof[p]; delete ch.profR[p]; if (ch.pspec) delete ch.pspec[p];
-    G.RECIPES.filter(r => r.p === p).forEach(r => delete ch.recipes[r.id]);
-    G.dirty();
-  };
   G.hasMats = mats => Object.keys(mats).every(k => (G.acc.mats[k] || 0) >= mats[k]);
-  // Herstellen: einmal (quiet = ohne Hinweis/Neuberechnung). Gibt Fehlertext oder null zurück.
-  // Hergestellte Ausrüstung: Gegenstandsstufe folgt der Charakterstufe (innerhalb der Rezeptstufe),
-  // ab Fertigkeit Rezept+40 („gemeistert") blau und 3 Stufen höher.
-  // Chance auf einen Fertigkeitspunkt beim Herstellen: orange 100 %, gelb 50 %, grün 25 %, grau 0 % (Meisterhände erhöht sie)
-  G.skillChance = (ch, r) => {
-    const s = ch.prof[r.p];
-    if (s === undefined || s >= G.profCap(ch, r.p) || s < G.craftReq(ch, r)) return 0;
-    const gap = s - r.req;
-    return Math.min(1, (gap < 25 ? 1 : gap < 50 ? 0.5 : gap < 75 ? 0.25 : 0) * (1 + mod('profPct')));
-  };
-  G.craftMastered = (ch, r) => (ch.prof[r.p] || 0) >= r.req + 40;
-  G.craftIlvl = (ch, r) => r.make.ilvl || (G.clamp(ch.level, (r.t - 1) * 12 + 1, r.t * 12) + (G.craftMastered(ch, r) ? 3 : 0));
-  // ---------- Verzaubern: Werte einer Verzauberung ----------
-  // Selbst verzaubert: volle Wirkung (+50 % mit passender Spezialisierung). Beim Verzauberer gekauft: 70 %
-  G.ENCH_BUY_X = 0.7;
+  // ---------- Verzaubern in der Werkstatt: volle Wirkung für jeden Helden ----------
   G.enchSt = (ch, r, x = 1) => {
     const w = G.weights(ch), t = r.v;
     let st = {};
@@ -695,224 +502,24 @@
     return st;
   };
   G.enchDesc = st => Object.entries(st || {}).map(([k, v]) => `+${G.PCT_ST[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : G.fmt(v)} ${(G.STAT_N[k] || k).replace(/^%\s/, '')}`).join(', ');
-  G.enchBoost = (ch, r) => { const sp = G.pspec(ch, r.p); return (r.p === 'ench' && ((sp === 'weap' && r.slot === 'main') || (sp === 'armor' && r.slot !== 'main'))) || (r.p === 'tailor' && sp === 'thread' && r.st === 'thread'); };
-  // Verzauberungen, die zu einem Teil passen: je Art die beste zum Kaufen und die beste selbst gekonnte
   G.enchFits = (ch, it, r) => !!(it && r.slot) && G.slotsFor(ch, it).includes(r.slot);
-  G.enchBuyCost = r => Math.round(3000 * r.t * r.t * (r.st === 'proc' ? 1.5 : 1));
-  // Selbst verzaubern kann auch ein anderer deiner Helden mit Verzauberkunst (cr)
+  G.enchCost = r => ({ gold: G.workGold(1500 * r.t * r.t * (r.st === 'proc' ? 1.5 : 1) * (r.core ? 3 : 1)), ess: 3 * r.t * (r.core ? 3 : 1), core: r.core || 0 });
+  // Je Art die beste Stufe, die der Held schon tragen darf (Glut-Verzauberungen ab Stufe 60)
   G.enchOptions = (ch, it) => {
-    const maxT = G.clamp(Math.ceil(ch.level / 12), 1, 5), fam = {};
-    const crs = [ch].concat(G.acc.chars.filter(c => c !== ch)).filter(c => c.prof && c.prof.ench !== undefined);
-    G.RECIPES.filter(r => r.p === 'ench' && G.enchFits(ch, it, r)).forEach(r => {
-      const k = r.id.replace(/\d+$/, ''), f = fam[k] = fam[k] || { k };
-      if (!/^en_e_/.test(r.id) && r.t <= maxT && (!f.buy || r.t > f.buy.t)) f.buy = r;
-      const cr = crs.find(c => G.knows(c, r.id) && c.prof.ench >= G.craftReq(c, r) && (!r.spec || G.pspec(c, r.spec[0]) === r.spec[1]));
-      if (cr && (!f.self || r.t > f.self.t)) { f.self = r; f.cr = cr; }
+    const maxT = G.tier(ch.level), fam = {};
+    G.ENCH.filter(r => G.enchFits(ch, it, r) && (r.core ? ch.level >= G.MAX_LEVEL : r.t <= maxT)).forEach(r => {
+      const k = r.core ? r.id : r.id.replace(/\d+$/, '');
+      if (!fam[k] || r.t > fam[k].t) fam[k] = r;
     });
-    return Object.values(fam).filter(f => f.buy || f.self);
+    return Object.values(fam);
   };
-  G.enchantBuy = (ch, it, rid) => {
-    const r = G.RECIPE_MAP[rid]; if (!r || !G.enchFits(ch, it, r)) return 'Passt nicht.';
-    const cost = G.enchBuyCost(r);
-    if (G.acc.money < cost) return 'Nicht genug Gold.';
-    G.acc.money -= cost;
-    it.ench = { n: 'Verzaubert: ' + r.n + ' (gekauft)', st: G.enchSt(ch, r, G.ENCH_BUY_X), rid: r.id, buy: 1 };
-    if (r.st === 'proc') it.ench.proc = { id: r.proc, v: Math.round(14 * r.v * G.ENCH_BUY_X) };
+  G.enchant = (ch, it, rid) => {
+    const r = G.ENCH_MAP[rid]; if (!r || !G.enchFits(ch, it, r)) return 'Passt nicht.';
+    const c = G.enchCost(r), e = G.payErr(c); if (e) return e;
+    G.pay(c);
+    it.ench = { n: 'Verzaubert: ' + r.n, st: G.enchSt(ch, r), rid: r.id };
+    if (r.st === 'proc') it.ench.proc = { id: r.proc, v: Math.round(14 * r.v) };
     G.recalc(); G.dirty(); return null;
-  };
-  G.craftOne = (ch, rid, quiet, target, wearer) => {
-    const r = G.RECIPE_MAP[rid];
-    if (ch.prof[r.p] === undefined || ch.prof[r.p] < G.craftReq(ch, r)) return 'Fertigkeit zu niedrig.';
-    if (!G.knows(ch, rid)) return 'Dieses Rezept kennst du noch nicht. Du kaufst es beim Lehrer.';
-    if (!G.hasMats(r.mats)) return 'Nicht genug Materialien.';
-    if (r.spec && G.pspec(ch, r.spec[0]) !== r.spec[1]) return `Nur mit der Spezialisierung ${G.PSPEC[r.spec[0]][r.spec[1]].n}.`;
-    if ((r.make || r.bag) && ch.inv.length >= G.capacity(ch)) return 'Taschen voll.';
-    const sp = G.pspec(ch, r.p);
-    let made = null;
-    if (r.slot) { // Verzauberung: angelegtes Teil oder ein bestimmtes aus den Taschen
-      const it = target || ch.eq[r.slot];
-      if (!it) return `Kein Gegenstand im Platz ${G.SLOT_N[r.slot]} angelegt.`;
-      // Spezialisierung: +50 % Wirkung
-      const boost = G.enchBoost(ch, r);
-      it.ench = { n: 'Verzaubert: ' + r.n + (boost ? ' ★' : ''), st: G.enchSt(wearer || ch, r, boost ? 1.5 : 1), rid: r.id };
-      if (r.st === 'proc') it.ench.proc = { id: r.proc, v: Math.round(14 * r.v * (boost ? 1.5 : 1)) };
-    }
-    for (const k in r.mats) G.acc.mats[k] -= r.mats[k];
-    if (r.mat) G.addMat(r.mat, (r.qty || 1) + (r.p === 'alch' && sp === 'pot' && /^(hp|mp)\d/.test(r.mat) ? 1 : 0));
-    if (r.make) {
-      const cls = G.CLASSES[ch.cls];
-      let type;
-      if (r.make.cat === 'weapon') {
-        const ws = cls.wpn.filter(x => !G.WEAP[x].off && !G.WEAP[x].ranged && x !== 'staff');
-        type = ws.length ? G.pick(ws) : 'dagger';
-      } else if (r.make.plain) type = r.make.cat;
-      else type = r.make.cat + ':' + (r.make.t || G.bestArmor(cls, ch.level));
-      const specBlue = (r.p === 'smith' && ((sp === 'weap' && r.make.cat === 'weapon') || (sp === 'armor' && r.make.cat !== 'weapon'))) || (r.p === 'tailor' && sp === 'thread');
-      const q = r.make.q || (specBlue || G.craftMastered(ch, r) ? 3 : 2);
-      const it = G.genItem({ ilvl: G.craftIlvl(ch, r) + (specBlue && !r.make.q ? 2 : 0), q, type, cls: ch.cls });
-      it.n = (r.make.q ? r.n : r.n.replace(/ [IV]+$/, '') + ' ' + (it.n.split(' ').slice(1).join(' ') || '')).trim();
-      it.crafted = 1;
-      G.gainItem(ch, it);
-      made = it;
-    }
-    if (r.bag) { const sl = r.bag + (sp === 'bags' && !r.spec ? 2 : 0); made = { id: G.uid(), k: 'bag', q: sl >= 20 ? 4 : sl >= 14 ? 2 : 1, n: r.n.replace(/ \(.*\)$/, ''), slots: sl, ilvl: sl * 3, sell: Math.round(sl * sl * 40) }; G.gainItem(ch, made); }
-    // Aufholen: liegt die Fertigkeit hinter der Stufe (5 × Stufe), bringt ein Treffer bis zu 3 Punkte. Die Chance folgt der Farbe
-    const s0 = ch.prof[r.p], tgt = G.profTarget(ch), capP = G.profCap(ch, r.p), pc = G.skillChance(ch, r);
-    if (s0 < tgt && s0 < capP && s0 - r.req < 75) {
-      if (G.chance(pc))
-      ch.prof[r.p] = Math.min(capP, tgt, s0 + (tgt - s0 > 50 ? 3 : tgt - s0 > 25 ? 2 : 1));
-      if (Math.floor(ch.prof[r.p] / 25) > Math.floor(s0 / 25)) G.log(`${G.PROFS[r.p].n}: Fertigkeit ${ch.prof[r.p]}`, 'lvl');
-    } else G.skillUp(ch, r.p, r.req);
-    G.stat && G.stat('crafted', 1);
-    if (!quiet) { G.recalc(); G.dirty(); G.toast('Hergestellt: ' + r.n); }
-    return made ? { made } : null;
-  };
-  // Wie oft ist ein Rezept gerade herstellbar? (Verzauberungen: höchstens 1)
-  G.craftMax = (ch, rid) => {
-    const r = G.RECIPE_MAP[rid];
-    if (!G.knows(ch, rid) || (ch.prof[r.p] || 0) < G.craftReq(ch, r)) return 0;
-    if (r.spec && G.pspec(ch, r.spec[0]) !== r.spec[1]) return 0;
-    let n = Infinity;
-    for (const k in r.mats) n = Math.min(n, Math.floor((G.acc.mats[k] || 0) / r.mats[k]));
-    if (r.slot) return n > 0 && ch.eq[r.slot] ? 1 : 0;
-    if (r.make || r.bag) n = Math.min(n, G.capacity(ch) - ch.inv.length);
-    return Math.max(0, Math.min(n, 99));
-  };
-  G.craftN = (ch, rid, n) => {
-    const r = G.RECIPE_MAP[rid], s0 = ch.prof[r.p];
-    let done = 0, err = null;
-    for (let i = 0; i < n; i++) { const e = G.craftOne(ch, rid, true); if (typeof e === 'string') { err = e; break; } done++; }
-    G.recalc(); G.dirty();
-    if (done) G.toast(`${done}× hergestellt: ${r.n}${ch.prof[r.p] > s0 ? ` · ${G.PROFS[r.p].n} ${s0} → ${ch.prof[r.p]}` : ''}`);
-    else if (err) G.toast(err);
-    return done;
-  };
-  G.craft = (ch, rid) => { const e = G.craftOne(ch, rid, false); if (typeof e === 'string') G.toast(e); };
-
-  // Woher kommt ein Material? (Hinweis bei fehlenden Zutaten)
-  G.matSource = id => {
-    const m = G.MATS[id]; if (!m) return '';
-    const t = m.t, lv = `Stufe ${(t - 1) * 12 + 1}–${t * 12}`, pre = id.replace(/\d+$/, '');
-    if (id === 'core') return 'Schlachtzug-Bosse und Dungeon-Bosse ab Stufe 58';
-    const zs = G.matZones(id);
-    if (zs.length) {
-      const how = { ore: 'Bergbau', herb: 'Kräuterkunde', cloth: 'Humanoide Gegner', meat: 'Tiere', fish: t > 1 ? `Angeln ab Fertigkeit ${(t - 1) * 60}` : 'Angeln' }[pre];
-      return `${how} in ${zs.slice(0, 3).map(x => x.z.n + (x.spec ? ' (×2)' : '')).join(', ')}${zs.length > 3 ? ' und weiteren Gebieten' : ''}`;
-    }
-    const src = {
-      ore: `Bergbau in Gebieten ${lv}`, herb: `Kräuterkunde in Gebieten ${lv}`, cloth: `humanoide Gegner ${lv}`, meat: `Tiere ${lv}`,
-      fish: t > 1 ? `Angeln ab Fertigkeit ${(t - 1) * 60}` : 'Angeln', dust: `Entzaubern grüner Gegenstände ${lv}`, ess: `Entzaubern grüner/blauer Gegenstände ${lv}`,
-      shard: `Entzaubern blauer/epischer Gegenstände ${lv}`
-    }[pre];
-    if (src) return src;
-    const r = G.RECIPES.find(r => r.mat === id);
-    return r ? `Herstellung: ${G.PROFS[r.p].n}` : 'Beute';
-  };
-  // ---------- Alte Rohstoffe: Überschuss verkaufen (je Sorte bleiben 20 für Twinks & Aufträge) ----------
-  // Rohstoff-Tausch beim Händler: 5 einer Art gegen 2 einer anderen Art derselben Stufe
-  G.RAW = ['ore', 'herb', 'cloth', 'meat', 'fish']; G.SWAP = [5, 2];
-  G.matSwap = (from, to, times) => {
-    const a = /^([a-z]+)(\d)$/.exec(from), b = /^([a-z]+)(\d)$/.exec(to);
-    if (!a || !b || a[2] !== b[2] || a[1] === b[1] || !G.RAW.includes(a[1]) || !G.RAW.includes(b[1])) return 0;
-    const n = Math.min(times, Math.floor((G.acc.mats[from] || 0) / G.SWAP[0])); if (n <= 0) return 0;
-    G.acc.mats[from] -= n * G.SWAP[0]; G.addMat(to, n * G.SWAP[1]); G.save(); G.dirty(); return n;
-  };
-  G.OLD_KEEP = 20;
-  G.matPrice = id => { const m = G.MATS[id]; return m ? 15 * m.t * m.t + 10 : 0; };
-  G.oldMats = ch => {
-    const maxT = G.clamp(Math.ceil(ch.level / 12), 1, 5), out = [];
-    // auch alte Tränke und altes Essen: die Automatik nutzt nur die beiden neuesten Stufen
-    for (const pre of ['ore', 'herb', 'cloth', 'meat', 'fish', 'stone', 'oil', 'hp', 'mp', 'elx', 'tough', 'fsta', 'fpow', 'ffeast']) for (let t = 1; t <= maxT - 2; t++) {
-      const id = pre + t, n = (G.acc.mats[id] || 0) - G.OLD_KEEP;
-      if (n > 0) out.push({ id, n, gold: n * G.matPrice(id) });
-    }
-    return out;
-  };
-  G.sellOldMats = ch => {
-    let total = 0, n = 0;
-    for (const o of G.oldMats(ch)) { G.acc.mats[o.id] -= o.n; total += o.gold; n += o.n; }
-    G.acc.money += total; G.dirty();
-    return { n, total };
-  };
-
-  // ---------- Berufs-Automatik (pro Charakter) ----------
-  G.AUTOPROF = {
-    train: { n: 'Ränge & Rezepte lernen', d: 'Lernt beim Lehrer automatisch den nächsten Rang und neue Rezepte, sobald Fertigkeit, Stufe und Gold reichen.', def: 1 },
-    stock: { n: 'Vorräte auffüllen', d: 'Hält von Tränken, Elixieren, Wetzsteinen, Zauberöl und Essen der besten bekannten Sorte mindestens 5 auf Lager (stellt bis 10 her).', def: 1 },
-    skill: { n: 'Fertigkeit steigern', d: 'Stellt nebenbei das günstigste Rezept her, das noch Fertigkeit bringt. Hergestellte Ausrüstung wird angelegt, wenn sie besser ist, sonst entzaubert oder verkauft.', def: 1 },
-    ench: { n: 'Ausrüstung verzaubern', d: 'Verzaubert angelegte Gegenstände mit der besten bekannten Verzauberung, wenn sie noch keine oder eine schwächere haben.', def: 0 }
-  };
-  G.apOn = (ch, k) => { const a = ch.autoProf || {}; return a[k] === undefined ? !!G.AUTOPROF[k].def : !!a[k]; };
-  const STOCK = [
-    { pres: ['hp'] }, { pres: ['mp'], mana: 1 }, { pres: ['flask', 'elxg', 'elx'] }, { pres: ['stone'], phys: 1 }, { pres: ['oil'], oil: 1 }, { pres: ['ffeastg', 'ffeast', 'fpow', 'fsta'] }
-  ];
-  const matPre = id => id.replace(/\d+$/, '');
-  G.autoProf = (ch, budget) => {
-    budget = budget || 10;
-    let made = 0, log = [];
-    const profs = Object.keys(ch.prof);
-    if (G.apOn(ch, 'train')) for (const p of profs) {
-      const nx = G.profNext(ch, p);
-      if (nx && nx.okSkill && nx.okLvl && nx.okGold && !G.profTrain(ch, p)) log.push(`${G.PROFS[p].n}: Rang ${nx.r.n}`);
-      if (!G.isSecProf(p) || p === 'cook') { const n = G.buyAllRecipes(ch, p); if (n) log.push(`${G.PROFS[p].n}: ${n} Rezept${n > 1 ? 'e' : ''}`); }
-    }
-    const maxT = G.clamp(Math.ceil(ch.level / 12), 1, 5), cls = G.CLASSES[ch.cls];
-    if (G.apOn(ch, 'stock')) for (const g of STOCK) {
-      if (g.mana && cls.res !== 'mana') continue;
-      if ((g.phys && G.oilUser(ch)) || (g.oil && !G.oilUser(ch))) continue;
-      const cands = G.RECIPES.filter(r => r.mat && g.pres.includes(matPre(r.mat)) && r.t <= maxT && G.knows(ch, r.id))
-        .sort((a, b) => b.t - a.t || g.pres.indexOf(matPre(a.mat)) - g.pres.indexOf(matPre(b.mat)));
-      if (!cands.length) continue;
-      const have = () => G.RECIPES.filter(r => r.mat && g.pres.includes(matPre(r.mat)) && r.t >= cands[0].t - 1).reduce((s, r) => s + (G.acc.mats[r.mat] || 0), 0);
-      if (have() >= 5) continue;
-      for (const r of cands) while (have() < 10 && made < budget && G.craftMax(ch, r.id) > 0) { if (typeof G.craftOne(ch, r.id, true) === 'string') break; made++; }
-    }
-    if (G.apOn(ch, 'ench')) for (const slot of Object.keys(ch.eq)) {
-      const it = ch.eq[slot]; if (!it) continue;
-      const best = G.RECIPES.filter(r => r.slot === slot && G.knows(ch, r.id) && (ch.prof[r.p] || 0) >= r.req && (!r.spec || G.pspec(ch, r.spec[0]) === r.spec[1]))
-        .sort((a, b) => b.t - a.t || (b.v || 0) - (a.v || 0) || b.req - a.req)[0];
-      if (!best) continue;
-      // Vorhandene Verzauberung behalten, wenn sie gleich gut ist oder von Hand gewählt wurde (ältere ohne Rezeptangabe)
-      // Gekaufte Verzauberung (70 %) nur ersetzen, wenn die eigene stärker ist
-      if (it.ench && it.ench.buy && (G.RECIPE_MAP[it.ench.rid] || { t: 9 }).t * G.ENCH_BUY_X >= best.t * (G.enchBoost(ch, best) ? 1.5 : 1)) continue;
-      if (it.ench && !it.ench.buy && (!it.ench.rid || it.ench.rid === best.id || (G.RECIPE_MAP[it.ench.rid] || { t: 9 }).t >= best.t)) continue;
-      if (G.hasMats(best.mats) && !G.craftOne(ch, best.id, true)) { made++; log.push(`${it.n} verzaubert`); }
-    }
-    if (G.apOn(ch, 'skill')) for (const p of profs) {
-      if (G.isSecProf(p) && p !== 'cook') continue;
-      for (let k = 0; k < 5 && made < budget; k++) {
-        const s = ch.prof[p]; if (s >= G.profCap(ch, p)) break;
-        // günstigstes Rezept. Verbrauchsgüter mit 40+ Vorrat werden übersprungen, solange es im Band
-        // andere Rezepte gibt (dann wird lieber auf Material gewartet als weiter gehortet)
-        const cost = r => Object.values(r.mats).reduce((a, b) => a + b, 0) * (r.make || r.bag ? 1.5 : 1) + (s - r.req < 25 ? 0 : 8);
-        const lim = s < G.profTarget(ch) ? 75 : 50; // beim Aufholen zählen auch grüne Rezepte
-        // Glutkerne und Meisterrezepte nie zum bloßen Üben verbrauchen
-        const band = G.RECIPES.filter(r => r.p === p && !r.slot && !r.mats.core && !r.spec && G.knows(ch, r.id) && s >= G.craftReq(ch, r) && s - r.req < lim);
-        const full = r => r.mat && (G.acc.mats[r.mat] || 0) >= 40;
-        const pool = band.some(r => !full(r)) ? band.filter(r => !full(r)) : band;
-        const r = pool.filter(r => G.craftMax(ch, r.id) > 0).sort((a, b) => cost(a) - cost(b))[0];        if (!r) break;
-        const res = G.craftOne(ch, r.id, true);
-        if (typeof res === 'string') break;
-        made++;
-        const it = res && res.made;
-        if (it && ch.inv.includes(it)) { if (it.k !== 'bag' && ch.prof.ench !== undefined) G.disenchant(ch, it, true); else G.sellMany(ch, [it.id]); }
-      }
-    }
-    if (made || log.length) { G.recalc(); G.dirty(); }
-    if (log.length && !G.quiet) G.log('🤖 Berufe: ' + log.join(' · '), 'sys', 'min');
-    return made;
-  };
-  G.disenchant = (ch, it, quiet) => {
-    if (it.lock || ch.prof.ench === undefined || it.q < 2 || it.k === 'junk' || it.k === 'bag') return;
-    G.removeInv(ch, it.id);
-    const t = G.tier(it.ilvl);
-    const res = [];
-    if (it.q === 2) { const n = G.ri(1, 3); G.addMat('dust' + t, n); res.push(`${n}× ${G.MATS['dust' + t].n}`); if (G.chance(0.3)) { G.addMat('ess' + t, 1); res.push(G.MATS['ess' + t].n); } }
-    else if (it.q === 3) { G.addMat('shard' + t, 1); G.addMat('ess' + t, 1); res.push(G.MATS['shard' + t].n, G.MATS['ess' + t].n); }
-    else { G.addMat('shard' + t, 2); G.addMat('ess' + t, 2); res.push(`2× ${G.MATS['shard' + t].n}`); }
-    G.skillUpLv(ch, 'ench', (t - 1) * 60);
-    if (!quiet) G.log(`Entzaubert: <span class="q${it.q}">${G.esc(it.n)}</span> → ${res.join(', ')}`, 'loot');
-    G.dirty();
   };
 
   // ---------- Prestige ----------
@@ -925,7 +532,7 @@
     { id: 'delve', n: 'Stollen-Tiefe', pts: 1, per: 1, best: ch => (ch.delve && ch.delve.best) || 0 },
     { id: 'tower', n: 'Turm-Etage', pts: 1, per: 3, best: ch => (ch.tower && ch.tower.best) || 0 }
   ];
-  // Aufstellung der Punkte: Grundwert, Dungeons und Schlachtzug-Bosse dieses Lebens, neue Rekorde
+  // Aufstellung der Punkte: Grundwert, Dungeons und Raid-Bosse dieses Lebens, neue Rekorde
   G.prestigeParts = ch => {
     const F = ch.dfirst || {}, R = ch.prRec || {}, step = (r, v) => Math.floor((v || 0) / r.per) * r.pts;
     const rec = G.PR_REC.map(r => { const best = r.best(ch), had = R[r.id] || 0; return { n: r.n, best, had, pts: Math.max(0, step(r, best) - step(r, had)) }; });
@@ -950,14 +557,14 @@
     ch.level = 1 + (G.acc.ptree.start || 0) * 2; ch.xp = 0;
     ch.eq = {}; ch.inv = []; ch.bags = [null, null, null, null];
     G.specRebirth(ch); ch.q = {}; ch.saga = null; ch.runBosses = {}; ch.dfirst = {}; ch.respecs = 0; ch.train = {}; ch.htier = {};
-    ch.elix = null; ch.stone = null; ch.food = null; ch.qrew = [];
+    ch.elix = null; ch.food = null; ch.qrew = [];
     // Alte Ausrüstung ist fort: gespeicherte Plätze und Rückkauf leeren
     ch.gsets = [null, null, null, null]; ch.buyback = []; delete ch.stay;
     ch.loc = { type: 'zone', id: G.RACES[ch.race].start };
     G.starterGear(ch);
     G.giveHeirlooms(ch);
     G.resetCombat();
-    G.log(`🔥 Wiedergeburt! Prestige-Rang ${ch.prestige}. +${pts} Prestigepunkte.`, 'lvl');
+    G.log(`✦ Wiedergeburt Nr. ${ch.prestige}! +${pts} Ahnenpunkte.`, 'lvl');
     G.save(); G.dirty();
     return pts;
   };
@@ -975,8 +582,8 @@
   G.createChar = (name, race, cls) => {
     const ch = {
       id: G.uid(), name, race, cls, level: 1 + (G.acc.ptree.start ? 0 : 0), xp: 0, eq: {}, inv: [], bags: [null, null, null, null],
-      tal: {}, q: {}, loc: { type: 'zone', id: G.RACES[race].start }, prof: {}, rot: null, off: {}, prestige: 0,
-      runBosses: {}, dfirst: {}, bk: {}, kills: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null], profR: {}, recipes: {}
+      tal: {}, q: {}, loc: { type: 'zone', id: G.RACES[race].start }, rot: null, off: {}, prestige: 0,
+      runBosses: {}, dfirst: {}, bk: {}, kills: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null]
     };
     G.starterGear(ch);
     G.acc.chars.push(ch);
@@ -991,11 +598,11 @@
   const restGain = secs => Math.max(0, secs) / 3600 * G.REST_RATE * (1 + 0.15 * (G.acc.ptree.offline2 || 0));
   // Vorrat auffüllen, nie über die Grenze; gibt die gewonnenen Minuten zurück
   G.restAdd = (ch, min) => { const a = ch.rest || 0; ch.rest = Math.max(a, Math.min(G.restCap(), a + min)); return ch.rest - a; };
-  // Rückkehr nach secs Sekunden: Vorrat füllen, Elixiere, Wetzsteine und Essen haben so lange geruht
+  // Rückkehr nach secs Sekunden: Vorrat füllen, Proviant und Fläschchen haben so lange geruht
   G.restReturn = (ch, secs) => {
     if (!ch || !(secs > 0)) return 0;
     const now = Date.now();
-    ['elix', 'stone', 'food'].forEach(k => { const x = ch[k]; if (x && x.until > now - secs * 1000) x.until += secs * 1000; });
+    ['elix', 'food'].forEach(k => { const x = ch[k]; if (x && x.until > now - secs * 1000) x.until += secs * 1000; });
     return G.restAdd(ch, restGain(secs));
   };
   // Vorrat eines Charakters, auch wenn er gerade nicht gespielt wird

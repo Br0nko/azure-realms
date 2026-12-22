@@ -20,11 +20,10 @@
   G.getForm = ch => (ch.cls === 'druid' && ch.level >= 20 && G.spec(ch) === 1 ? (ch.feralForm === 'bear' ? 'bear' : 'cat') : null);
   G.baseMana = ch => (G.CLASSES[ch.cls].mana ? 20 + ch.level * 18 : 0);
 
-  // Aktive Verbrauchsgüter (Elixier, Wetzstein oder Zauberöl, Essen) als Werte. Alchemie und Kochkunst verstärken sie
-  G.consumableStats = (ch, mod) => {
-    const st = {}, now = Date.now(), m = mod || G.profFx(ch), fc = 1 + (m.consPct || 0) / 100, ff = 1 + (m.foodPct || 0) / 100;
-    const put = (b, f) => { if (b && b.until > now) for (const k in b.st) st[k] = (st[k] || 0) + Math.round(b.st[k] * f); };
-    put(ch.elix, fc); put(ch.stone, fc); put(ch.food, ff);
+  // Aktive Vorräte (Proviant, Fläschchen) als Werte
+  G.consumableStats = ch => {
+    const st = {}, now = Date.now();
+    for (const b of [ch.elix, ch.food]) if (b && b.until > now) for (const k in b.st) st[k] = (st[k] || 0) + b.st[k];
     return st;
   };
 
@@ -41,7 +40,6 @@
       }
     };
     add(race.fx || {}, 1);
-    if (G.profFx) add(G.profFx(ch), 1);
     const fe = 1 + (mod.enchPct || 0) / 100, fg = 1 + (mod.gemPct || 0) / 100;
     for (const id in ch.tal) { const t = G.TAL[id]; if (t) add(t.fx, ch.tal[id]); }
     for (const id in G.acc.ptree) { const p = G.PTREE_MAP[id]; if (p) add(p.fx, G.acc.ptree[id]); }

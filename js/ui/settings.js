@@ -1,8 +1,8 @@
 // Einstellungen
 // Beute: Regeln und was daraus für jede Qualität folgt
 function setLoot(ch) {
-  const s = G.acc.settings, a = G.autoCfg(ch), def = G.newAccount().settings, de = s.autoDE && ch.prof.ench !== undefined;
-  const weg = q => (de && q >= 2 ? 'entzaubert' : 'verkauft');
+  const s = G.acc.settings, a = G.autoCfg(ch), def = G.newAccount().settings, de = s.autoDE;
+  const weg = q => (de && q >= 2 ? 'zerlegt' : 'verkauft');
   const fate = q => {
     if (q <= s.sellQ) return `<span class="bad">wird ${weg(q)}</span>`;
     if (q > 0 && q <= 2) {
@@ -12,14 +12,14 @@ function setLoot(ch) {
     if (q === 3 && s.sellWorseBlue) return `${weg(q)}, wenn nicht höherstufig`;
     return '<span class="good">bleibt in der Tasche</span>';
   };
-  const warn = !s.autoEquip && s.sellQ >= 1 ? `<div class="offnote">⚠️ Bessere Ausrüstung wird nicht automatisch angelegt. Ist sie ${['', 'weiß', 'weiß oder grün', 'weiß, grün oder blau'][s.sellQ]}, wird sie deshalb mit ${de && s.sellQ >= 2 ? 'verkauft oder entzaubert' : 'verkauft'}.</div>` : '';
-  const qN = ['Grau', 'Weiß', 'Grün', 'Blau'][s.sellQ], resTxt = qN ? `bis ${qN} ${de && s.sellQ >= 2 ? 'entzaubert' : 'verkauft'}` : 'nichts pauschal verkauft';
+  const warn = !s.autoEquip && s.sellQ >= 1 ? `<div class="offnote">⚠️ Bessere Ausrüstung wird nicht automatisch angelegt. Ist sie ${['', 'weiß', 'weiß oder grün', 'weiß, grün oder blau'][s.sellQ]}, wird sie deshalb mit ${de && s.sellQ >= 2 ? 'verkauft oder zerlegt' : 'verkauft'}.</div>` : '';
+  const qN = ['Grau', 'Weiß', 'Grün', 'Blau'][s.sellQ], resTxt = qN ? `bis ${qN} ${de && s.sellQ >= 2 ? 'zerlegt' : 'verkauft'}` : 'nichts pauschal verkauft';
   return [['Verkaufen', `<div class="panel">${h3('Verkaufen', 'für alle Helden')}
       <div class="setblock"><b>Immer verkaufen bis Qualität</b>${setSeg('sellQ', [[-1, 'Nichts'], [0, 'Grau', 'q0'], [1, 'Weiß', 'q1'], [2, 'Grün', 'q2'], [3, 'Blau', 'q3']])}</div>
       ${setSw('sellUnusable', '🚫', 'Nicht tragbare Ausrüstung', 'Verkauft bis Grün, was deine Klasse nicht nutzen kann.')}
       ${setSw('sellWorse', '📉', 'Schlechtere Ausrüstung', 'Verkauft bis Grün, was keine Verbesserung ist.')}
       ${setSw('sellWorseBlue', '🔷', 'Überholte blaue Teile', 'Verkauft Blaues, das nicht höherstufig ist als deins.')}
-      ${setSw('autoDE', '🔮', 'Entzaubern statt verkaufen', ch.prof.ench !== undefined ? 'Für Grünes bis Episches, bringt Verzauberstoffe.' : 'Wirkt nur mit dem Beruf Verzauberkunst.')}
+      ${setSw('autoDE', '✨', 'Zerlegen statt verkaufen', 'Grünes bis Episches wird zu Essenz für die Werkstatt.')}
       ${setRow('🎒', 'Bei vollen Taschen aufräumen', `Nur ${G.esc(ch.name)}: verkauft dann Plunder und Ausrüstung bis Grün, die dir nichts bringt.`, `<input type="checkbox" class="sw" data-act-change="autoSet" data-v="bagSell" ${a.bagSell ? 'checked' : ''}>`, 1)}
     </div>`], ['Ergebnis', `<div class="panel"><h3>Das passiert mit neuer Beute</h3>
       ${s.autoEquip ? '<div class="srow"><span>Verbesserungen</span><b class="good">werden angelegt</b></div>' : ''}
@@ -28,7 +28,7 @@ function setLoot(ch) {
       <div class="small muted mt8">Eigene Set-Teile, Erbstücke und gespeicherte Ausrüstung bleiben immer erhalten. Verkauftes ab Grün kannst du beim Händler zurückkaufen (die letzten ${G.BUYBACK_MAX}).</div></div>`, resTxt], ['Anlegen', `<div class="panel">${h3('Anlegen und benutzen', 'für alle Helden')}
       ${setSw('autoEquip', '⬆️', 'Bessere Ausrüstung anlegen', '')}
       ${setSw('autoGem', '💎', 'Edelsteine einsetzen', 'Füllt leere Sockel mit deinem besten Stein.')}
-      ${setSw('useCons', '🧪', 'Tränke und Elixiere nutzen', 'Auch Wetzsteine, Zauberöl und Essen.')}
+      ${setSw('useCons', '🍲', 'Proviant nutzen', 'Auch das Fläschchen der Titanen.')}
     ${LOOT_KEYS.some(k => s[k] !== def[k]) ? '<button class="sm wide" data-act="lootDef">Beute-Regeln auf Standard zurücksetzen</button>' : ''}</div>`, `${['autoEquip', 'autoGem', 'useCons'].filter(k => s[k]).length} von 3 an`]];
 }
 // Automatik: für alle Helden und nur für den aktiven
@@ -36,23 +36,22 @@ function setAuto(ch) {
   const a = G.autoCfg(ch), done = a.done || {}, M = G.MAX_LEVEL;
   const cb = (k, i, t, d) => setRow(i, t, d, `<input type="checkbox" class="sw" data-act-change="autoSet" data-v="${k}" ${a[k] ? 'checked' : ''}>`, 1);
   const sel = (act, cur, list) => `<select data-act-change="${act}">${list.map(([v, n]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-  const used = [done.d60 && a.d60 ? 'Dungeon ab Stufe ' + M : '', (done.set0 || done.set1) && a.setRaid ? 'Schlachtzug mit vollem Set' : ''].filter(Boolean);
-  const apK = Object.keys(G.AUTOPROF), apN = apK.filter(k => G.apOn(ch, k)).length, m60 = ['heroUp', 'setRaid'].filter(k => a[k]).length + (a.d60 ? 1 : 0);
-  // Erledigen (Hauptkasten), Reisen, Berufe und Stufe 60 als Felder oben
+  const used = [done.d60 && a.d60 ? 'Dungeon ab Stufe ' + M : '', (done.set0 || done.set1) && a.setRaid ? 'Raid mit vollem Set' : ''].filter(Boolean);
+  const m60 = ['heroUp', 'setRaid'].filter(k => a[k]).length + (a.d60 ? 1 : 0);
+  // Erledigen (Hauptkasten), Reisen und Stufe 60 als Felder oben
   return [['Erledigen', `<div class="panel">${h3('Automatisch erledigen', `nur ${G.esc(ch.name)}`)}
       ${swTrain()}
       ${cb('chest', '🧰', 'Truhen öffnen', 'Öffnet gefundene Truhen nach dem Kampf, solange Platz ist.')}
-      ${cb('order', '📦', 'Aufträge abliefern', 'Liefert ab, sobald die Waren da sind.')}
+      ${setSw('autoStock', '🍲', 'Proviant nachkaufen', 'Hält immer ein paar Rationen bereit. Gilt für alle Helden.')}
       ${cb('rew', '🎁', 'Questbelohnung wählen', 'Nimmt nach einer Minute Bedenkzeit das beste Teil.')}
       <div class="small muted mt6">Was hier aus ist, erledigt der Knopf „🧹 Dinge erledigen“ im Kampffenster mit einem Tipp.</div></div>`],
     ['Reisen', `<div class="panel">${h3('Reisen', 'Weiterziehen gilt für alle Helden')}
       ${swZone()}
       ${cb('dFirst', '🏰', 'Neue Dungeons mitnehmen', `Nur ${G.esc(ch.name)}, bis Stufe ${M - 1}: bezwingt jeden neuen Dungeon einmal und kehrt zurück. Nach 45 Min. ohne Erfolg geht es weiter.`)}</div>`,
       [G.acc.settings.autoZone && 'weiterziehen', a.dFirst && 'Dungeons'].filter(Boolean).join(' · ') || 'aus'],
-    Object.keys(ch.prof).length && ['Berufe', `<div class="panel">${h3('Berufe', `nur ${G.esc(ch.name)}`)}${Object.entries(G.AUTOPROF).map(([k, x]) => setRow(AP_ICON[k] || '⚒️', x.n, x.d, `<input type="checkbox" class="sw" data-act-change="autoProf" value="${k}" ${G.apOn(ch, k) ? 'checked' : ''}>`, 1)).join('')}</div>`, `${apN} von ${apK.length} an`],
     ['Stufe ' + M, `<div class="panel">${h3('Ab Stufe ' + M, `nur ${G.esc(ch.name)}`)}
       ${setRow('🏰', 'Dungeon auf Stufe 60', ch.level >= M ? 'Reist nach der Auswahl einmal dorthin.' : `Reist beim Erreichen von Stufe ${M} einmal dorthin.`, sel('autoD60', a.d60 || '', [['', 'Aus']].concat(G.DUNGEONS.filter(d => d.lv[1] >= 55).map(d => [d.id, d.n]))))}
-      ${cb('setRaid', '🐉', 'Mit vollem Set in den Schlachtzug', `Mit 6 Teilen des ersten Klassen-Sets einmal nach ${G.DUNGEON_MAP.flammenherz.n}, mit dem zweiten nach ${G.DUNGEON_MAP.sturmthron.n}.`)}
+      ${cb('setRaid', '🐉', 'Mit vollem Set in den Raid', `Mit 6 Teilen des ersten Klassen-Sets einmal nach ${G.DUNGEON_MAP.flammenherz.n}, mit dem zweiten nach ${G.DUNGEON_MAP.sturmthron.n}.`)}
       ${cb('heroUp', '🔥', 'Heroisch steigern', 'Nach einem Sieg ohne Niederlage eine Stufe höher. Nach drei Niederlagen geht es von selbst eine tiefer.')}
       ${used.length ? `<div class="offnote unit"><span>Schon ausgeführt: ${used.join(', ')}</span><button class="sm" data-act="autoReset">Wieder aktivieren</button></div>` : ''}</div>`, m60 ? `${m60} an` : 'aus']].filter(Boolean);
 }

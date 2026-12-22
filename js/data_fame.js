@@ -41,7 +41,7 @@
     { lv: 11, n: 'Zweite Wahl', pick: 1 },
     { lv: 12, n: 'Tiefere Taschen', fx: { bagSlots: 4 } },
     { lv: 14, n: 'Waffenruhm', fx: { dmgPct: 3 } },
-    { lv: 16, n: 'Guter Tausch', d: 'Rohstoffe 4 gegen 2 statt 5 gegen 2 tauschen', swap: 4 },
+    { lv: 16, n: 'Stammkunde', fx: { workPct: 10 } },
     { lv: 17, n: 'Dritte Wahl', pick: 2 },
     { lv: 18, n: 'Eiserner Wille', fx: { hpPct: 3 } },
     { lv: 20, n: 'Heldenhaft', fx: { allPct: 2 } },
@@ -81,7 +81,6 @@
     G.mastCheck();
     A.towerBest = Math.max(A.towerBest || 0, ...A.chars.map(c => (c.tower && c.tower.best) || 0));
     const lv = Math.floor(G.famePts() / G.FAME.per), was = A.fameLv || 0, first = A.fameLv === undefined;
-    const sw = G.FAME_M.filter(m => m.swap && lv >= m.lv).pop(); G.SWAP[0] = sw ? sw.swap : 5;
     if (lv === was) return;
     A.fameLv = lv;
     if (lv > was && !first) {
@@ -134,7 +133,7 @@
   // ---------- Gebietsmeisterschaft ----------
   G.MAST_Z = G.ZONES.filter(z => !z.hard);
   G.MAST_FX = { gather: 25, chest: 50, gold: 10 };
-  G.mastDesc = () => `+${G.MAST_FX.gather} % Sammeln, Truhen ${G.MAST_FX.chest} % öfter, +${G.MAST_FX.gold} % Gold`;
+  G.mastDesc = () => `+${G.MAST_FX.gather} % öfter Rohstoffe, Truhen ${G.MAST_FX.chest} % öfter, +${G.MAST_FX.gold} % Gold`;
   const baseOf = id => { const z = G.ZONE_MAP[id]; return z ? z.base || z.id : id; };
   G.mastParts = z => {
     const A = G.acc, cs = G.curiosAt(z.id), ck = cs.filter(c => G.curioHas(c.id)).length;

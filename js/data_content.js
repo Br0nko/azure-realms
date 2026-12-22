@@ -1,4 +1,4 @@
-// Welt, Items, Berufe, Prestige
+// Welt, Items, Verzauberungen, Prestige
 (function (G) {
   // ---------- Zonen ----------
   G.ZONES = [
@@ -20,7 +20,7 @@
     { id: 'winter', n: 'Winterhauch-Gipfel', lv: [55, 60], mobs: ['Frostriese', 'Yeti', 'Eiselementar', 'Frostwyrm-Brut', 'Winterwolf-Alpha'], boss: 'Frostkönigin Ylva', trophy: 'Ewiges Eis' }
   ];
 
-  // ---------- Dungeons & Schlachtzüge ----------
+  // ---------- Dungeons & Raids ----------
   // loot: [Name, Typ (Waffentyp | 'slot:rüstung' | neck/ring/trinket/back/shield/held), Werte-Gewichtung]
   G.DUNGEONS = [
     { id: 'glutklamm', n: 'Die Glutklamm', lv: [13, 18], packs: 3, trash: ['Glutkultist', 'Feuerhund', 'Flammenrufer'], bosses: ['Taragon der Feuerspeier', 'Hexenmeister Brandhand', 'Glutzorn'],
@@ -118,89 +118,40 @@
     { slots: 12, price: 50000, n: 'Seidentasche' }, { slots: 14, price: 180000, n: 'Zaubertuchtasche' }, { slots: 16, price: 600000, n: 'Mondstofftasche' }
   ];
 
-  // ---------- Berufe ----------
+  // ---------- Materialien und Vorräte (Rohstoffe und Essenz stehen in data_work.js) ----------
   const TIER = ['I', 'II', 'III', 'IV', 'V'];
   G.MATS = {};
   const mats = (pre, names, cat) => names.forEach((n, i) => (G.MATS[pre + (i + 1)] = { n, t: i + 1, cat }));
-  mats('ore', ['Kupfererz', 'Zinnerz', 'Eisenerz', 'Mithrilerz', 'Thoriumerz'], 'Erz');
-  mats('cloth', ['Leinenstoff', 'Wollstoff', 'Seidenstoff', 'Magiestoff', 'Runenstoff'], 'Stoff');
-  mats('herb', ['Wiesenblume', 'Silberkraut', 'Sonnendistel', 'Mondglanz', 'Schattenmoos'], 'Kraut');
-  mats('dust', ['Glimmerstaub', 'Funkelstaub', 'Leuchtstaub', 'Sternenstaub', 'Ewigstaub'], 'Verzauberung');
-  mats('ess', ['Schwache Essenz', 'Geringe Essenz', 'Mächtige Essenz', 'Große Essenz', 'Ewige Essenz'], 'Verzauberung');
-  mats('shard', ['Kleiner Glimmersplitter', 'Großer Glimmersplitter', 'Kleiner Leuchtsplitter', 'Großer Leuchtsplitter', 'Strahlender Splitter'], 'Verzauberung');
-  mats('hp', ['Schwacher Heiltrank', 'Geringer Heiltrank', 'Heiltrank', 'Großer Heiltrank', 'Erstklassiger Heiltrank'], 'Trank');
-  mats('mp', ['Schwacher Manatrank', 'Geringer Manatrank', 'Manatrank', 'Großer Manatrank', 'Erstklassiger Manatrank'], 'Trank');
-  mats('fish', ['Glanzbarsch', 'Schlammkarpfen', 'Silberlachs', 'Stachelflosser', 'Tiefseeaal'], 'Fisch');
-  mats('meat', ['Zähes Fleisch', 'Wildbret', 'Saftiges Fleisch', 'Raptorfleisch', 'Drachenfleisch'], 'Fleisch');
-  mats('fsta', ['Gebratener Glanzbarsch', 'Geräucherter Karpfen', 'Gegrillter Silberlachs', 'Stachelflosser-Filet', 'Tiefseeaal-Ragout'], 'Essen');
-  mats('fpow', ['Würziger Spieß', 'Wildbret-Eintopf', 'Saftiger Braten', 'Raptorsteak', 'Drachenbraten'], 'Essen');
-  mats('ffeast', ['Bauernschmaus', 'Jägerplatte', 'Fürstliches Mahl', 'Heldenfestmahl', 'Ahnenbankett'], 'Essen');
-  // Essen: Buff für 30 Min., stapelt mit Elixieren
-  G.FOOD = [
-    { pre: 'ffeast', st: t => ({ sta: 6 * t, ap: 15 * t, sp: 9 * t }) },
-    { pre: 'fpow', st: t => ({ ap: 18 * t, sp: 10 * t }) },
-    { pre: 'fsta', st: t => ({ sta: 8 * t, spi: 5 * t }) }
-  ];
-  TIER.forEach((r, i) => {
-    G.MATS['elx' + (i + 1)] = { n: 'Elixier der Macht ' + r, t: i + 1, cat: 'Elixier' };
-    G.MATS['tough' + (i + 1)] = { n: 'Elixier der Zähigkeit ' + r, t: i + 1, cat: 'Elixier' };
-    G.MATS['stone' + (i + 1)] = { n: 'Wetzstein ' + r, t: i + 1, cat: 'Wetzstein' };
-    G.MATS['oil' + (i + 1)] = { n: 'Zauberöl ' + r, t: i + 1, cat: 'Wetzstein' };
-  });
+  mats('prov', TIER.map(r => 'Proviant ' + r), 'Proviant');
 
-  G.PROFS = {
-    mining: { n: 'Bergbau', i: '⛏️', gather: 'ore', d: 'Sammelt Erz beim Erkunden.' },
-    herb: { n: 'Kräuterkunde', i: '🌿', gather: 'herb', d: 'Sammelt Kräuter beim Erkunden.' },
-    smith: { n: 'Schmiedekunst', i: '⚒️', d: 'Stellt aus Erz Waffen, Rüstungen und Wetzsteine her. Wertet mit Erz auf (+4 % statt +3 % je Stufe, weniger Gold, Chance auf ein Meisterwerk), schmiedet günstiger um, bohrt Sockel und flickt die eigene Rüstung zum halben Preis. Hilft auch deinen anderen Helden.' },
-    alch: { n: 'Alchemie', i: '⚗️', d: 'Braut aus Kräutern Tränke und Elixiere, die automatisch genutzt werden.' },
-    ench: { n: 'Verzauberkunst', i: '✨', d: 'Entzaubert Gegenstände, verzaubert mit Materialien in voller Stärke (gekauft nur 70 %), auch für deine anderen Helden, und stellt Zauberöl für Zauberer her.' },
-    tailor: { n: 'Schneiderei', i: '🧵', d: 'Näht aus Stoff Taschen, Stoffrüstung, Zauberfaden und Rüstungsbesatz in voller Stärke (gekauft nur 70 %). Stoff erbeutet jeder Held.' },
-    // Nebenberufe: zählen nicht zum Limit von 2
-    fish: { n: 'Angeln', i: '🎣', sec: 1, gather: 'fish', d: 'Nebenberuf: Angelt beim Reisen und Rasten nebenbei Fische.' },
-    cook: { n: 'Kochkunst', i: '🍳', sec: 1, d: 'Nebenberuf: Kocht aus Fisch und Fleisch Essen, das automatisch gegessen wird und 30 Min. stärkt. Fleisch erbeutet jeder Held von Tieren.' }
-  };
-  G.isSecProf = p => !!(G.PROFS[p] && G.PROFS[p].sec);
-
-  // Rezepte (pro Stufe generiert)
-  G.RECIPES = [];
+  // ---------- Verzauberungen (Werkstatt): je Art und Stufe; Glut-Verzauberungen auf 60 mit Glutkern ----------
+  G.ENCH = [];
   for (let t = 1; t <= 5; t++) {
-    const req = (t - 1) * 60 + 1, r = TIER[t - 1];
-    G.RECIPES.push(
-      { id: 'sm_helm' + t, p: 'smith', t, req, n: `Geschmiedeter Helm ${r}`, mats: { ['ore' + t]: 6 }, make: { cat: 'head', armor: 1 } },
-      { id: 'sm_chest' + t, p: 'smith', t, req: req + 15, n: `Geschmiedeter Harnisch ${r}`, mats: { ['ore' + t]: 10 }, make: { cat: 'chest', armor: 1 } },
-      { id: 'sm_weap' + t, p: 'smith', t, req: req + 30, n: `Geschmiedete Waffe ${r}`, mats: { ['ore' + t]: 12 }, make: { cat: 'weapon' } },
-      { id: 'sm_stone' + t, p: 'smith', t, req, n: `Wetzstein ${r}`, mats: { ['ore' + t]: 2 }, mat: 'stone' + t, qty: 2 },
-      { id: 'al_hp' + t, p: 'alch', t, req, n: G.MATS['hp' + t].n, mats: { ['herb' + t]: 2 }, mat: 'hp' + t, qty: 2 },
-      { id: 'al_mp' + t, p: 'alch', t, req: req + 10, n: G.MATS['mp' + t].n, mats: { ['herb' + t]: 2 }, mat: 'mp' + t, qty: 2 },
-      { id: 'al_elx' + t, p: 'alch', t, req: req + 25, n: G.MATS['elx' + t].n, mats: { ['herb' + t]: 4 }, mat: 'elx' + t, qty: 1 },
-      { id: 'al_tough' + t, p: 'alch', t, req: req + 35, n: G.MATS['tough' + t].n, mats: { ['herb' + t]: 4 }, mat: 'tough' + t, qty: 1 },
-      { id: 'en_weap' + t, p: 'ench', t, req: req + 20, n: `Waffe – Macht ${r}`, slot: 'main', mats: Object.assign({ ['dust' + t]: 4, ['ess' + t]: 1 }, t >= 4 ? { ['shard' + t]: 1 } : {}), st: 'power', v: t },
-      ...(t >= 2 ? [{ id: 'en_fire' + t, p: 'ench', t, req: req + 45, n: `Waffe – Feuerstoß ${r}`, slot: 'main', mats: { ['dust' + t]: 6, ['ess' + t]: 2 }, st: 'proc', proc: 'fire', v: t }] : []),
-      ...(t >= 3 ? [{ id: 'en_leech' + t, p: 'ench', t, req: req + 50, n: `Waffe – Lebensentzug ${r}`, slot: 'main', mats: { ['dust' + t]: 6, ['ess' + t]: 2, ['shard' + t]: 1 }, st: 'proc', proc: 'leech', v: t }] : []),
-      { id: 'en_oil' + t, p: 'ench', t, req: req + 5, n: `Zauberöl ${r}`, mats: { ['dust' + t]: 2 }, mat: 'oil' + t, qty: 2 },
-      { id: 'en_chest' + t, p: 'ench', t, req, n: `Brust – Werte ${r}`, slot: 'chest', mats: { ['dust' + t]: 3 }, st: 'stats', v: t },
-      { id: 'en_back' + t, p: 'ench', t, req, n: `Umhang – Schutz ${r}`, slot: 'back', mats: { ['dust' + t]: 2 }, st: 'armor', v: t },
-      { id: 'en_feet' + t, p: 'ench', t, req: req + 10, n: `Stiefel – Ausdauer ${r}`, slot: 'feet', mats: { ['dust' + t]: 3, ['ess' + t]: 1 }, st: 'sta', v: t },
-      { id: 'en_wrist' + t, p: 'ench', t, req: req + 30, n: `Armschiene – Hauptattribut ${r}`, slot: 'wrist', mats: { ['dust' + t]: 4, ['ess' + t]: 1 }, st: 'main', v: t },
-      { id: 'en_hands' + t, p: 'ench', t, req: req + 40, n: `Handschuhe – Eile ${r}`, slot: 'hands', mats: { ['dust' + t]: 4, ['ess' + t]: 1 }, st: 'haste', v: t },
-      { id: 'ta_bag' + t, p: 'tailor', t, req, n: `${G.MATS['cloth' + t].n.replace('stoff', '')}tasche (${6 + 2 * t} Plätze)`, mats: { ['cloth' + t]: 4 + 2 * t }, bag: 6 + 2 * t },
-      { id: 'ta_head' + t, p: 'tailor', t, req: req + 10, n: `Genähte Kapuze ${r}`, mats: { ['cloth' + t]: 6 }, make: { cat: 'head', t: 'cloth' } },
-      { id: 'ta_legs' + t, p: 'tailor', t, req: req + 20, n: `Genähte Hose ${r}`, mats: { ['cloth' + t]: 8 }, make: { cat: 'legs', t: 'cloth' } },
-      { id: 'ta_chest' + t, p: 'tailor', t, req: req + 30, n: `Genähte Robe ${r}`, mats: { ['cloth' + t]: 10 }, make: { cat: 'chest', t: 'cloth' } },
-      { id: 'ta_thread' + t, p: 'tailor', t, req: req + 40, n: `Beine – Zauberfaden ${r}`, slot: 'legs', mats: Object.assign({ ['cloth' + t]: 6 }, t >= 3 ? { ['dust' + t]: 2 } : {}), st: 'thread', v: t },
-      { id: 'co_fish' + t, p: 'cook', t, req, n: G.MATS['fsta' + t].n, mats: { ['fish' + t]: 2 }, mat: 'fsta' + t, qty: 2 },
-      { id: 'co_meat' + t, p: 'cook', t, req: req + 15, n: G.MATS['fpow' + t].n, mats: { ['meat' + t]: 2 }, mat: 'fpow' + t, qty: 2 },
-      { id: 'co_feast' + t, p: 'cook', t, req: req + 35, n: G.MATS['ffeast' + t].n, mats: { ['fish' + t]: 2, ['meat' + t]: 2 }, mat: 'ffeast' + t, qty: 2 }
+    const r = TIER[t - 1];
+    G.ENCH.push(
+      { id: 'en_weap' + t, t, n: `Waffe – Macht ${r}`, slot: 'main', st: 'power', v: t },
+      ...(t >= 2 ? [{ id: 'en_fire' + t, t, n: `Waffe – Feuerstoß ${r}`, slot: 'main', st: 'proc', proc: 'fire', v: t }] : []),
+      ...(t >= 3 ? [{ id: 'en_leech' + t, t, n: `Waffe – Lebensentzug ${r}`, slot: 'main', st: 'proc', proc: 'leech', v: t }] : []),
+      { id: 'en_chest' + t, t, n: `Brust – Werte ${r}`, slot: 'chest', st: 'stats', v: t },
+      { id: 'en_back' + t, t, n: `Umhang – Schutz ${r}`, slot: 'back', st: 'armor', v: t },
+      { id: 'en_feet' + t, t, n: `Stiefel – Ausdauer ${r}`, slot: 'feet', st: 'sta', v: t },
+      { id: 'en_wrist' + t, t, n: `Armschiene – Hauptattribut ${r}`, slot: 'wrist', st: 'main', v: t },
+      { id: 'en_hands' + t, t, n: `Handschuhe – Eile ${r}`, slot: 'hands', st: 'haste', v: t },
+      { id: 'ta_thread' + t, t, n: `Beine – Zauberfaden ${r}`, slot: 'legs', st: 'thread', v: t }
     );
   }
-  G.RECIPE_MAP = {}; G.RECIPES.forEach(r => (G.RECIPE_MAP[r.id] = r));
+  G.ENCH.push(
+    { id: 'en_e_weap', t: 5, n: 'Waffe – Glutmacht', slot: 'main', st: 'power', v: 8, core: 1 },
+    { id: 'en_e_chest', t: 5, n: 'Brust – Glutsegen', slot: 'chest', st: 'stats', v: 8, core: 1 }
+  );
+  G.ENCH_MAP = {}; G.ENCH.forEach(r => (G.ENCH_MAP[r.id] = r));
 
   // ---------- Prestige-Baum (accountweit) ----------
   G.PTREE = [
     { id: 'xp', n: 'Weisheit der Ahnen', max: 10, cost: 1, up: 1, fx: { xpPct: 10 } },
     { id: 'gold', n: 'Glückspfennig', max: 10, cost: 1, fx: { goldPct: 5 } },
     { id: 'rest', n: 'Kurze Rast', max: 5, cost: 1, fx: { restPct: 20 } },
-    { id: 'gather', n: 'Fleißige Hände', max: 5, cost: 1, fx: { gatherPct: 20 } },
+    { id: 'gather', n: 'Fleißige Hände', max: 5, cost: 1, fx: { rawPct: 20 } },
     { id: 'drop', n: 'Schatzsucher', max: 10, cost: 2, fx: { dropPct: 3 } },
     { id: 'power', n: 'Erbe der Helden', max: 20, cost: 2, fx: { dmgPct: 1.5 } },
     { id: 'vigor', n: 'Unbeugsam', max: 20, cost: 2, fx: { hpPct: 1.5 } },
@@ -209,7 +160,7 @@
     { id: 'bags', n: 'Tiefe Taschen', max: 4, cost: 3, fx: { bagSlots: 4 } },
     { id: 'start', n: 'Schneller Neubeginn', max: 5, cost: 3, fx: { startLvl: 2 } },
     // Späte Knoten: erst ab einer Summe gesammelter Prestigepunkte (need) und einer Ruhm-Stufe (fame) freigeschaltet
-    { id: 'craft', n: 'Meisterhände', max: 5, cost: 4, need: 40, fame: 3, fx: { profPct: 20 } },
+    { id: 'craft', n: 'Meisterhände', max: 5, cost: 4, need: 40, fame: 3, fx: { workPct: 6 } },
     { id: 'ride', n: 'Schnelle Hufe', max: 3, cost: 5, need: 50, fame: 5, fx: { travelPct: 10 } },
     { id: 'tower', n: 'Turmkletterer', max: 5, cost: 5, need: 60, fame: 8, fx: { towerStart: 5 } },
     { id: 'heir2', n: 'Reiches Erbe', max: 5, cost: 5, need: 80, fame: 10, fx: { heirXp: 5 } },

@@ -18,7 +18,7 @@
           { t: 'Dem Blut folgen', d: 'Die Bande zur Rechenschaft ziehen', v: 'b', x: 'Wer das getan hat, soll dafür büßen.' }] },
         { k: 'go', z: 'daemmer', p: 'a', d: 'Folge den Wagenspuren in den Dämmerforst' },
         { k: 'kill', z: 'daemmer', m: 'Worg', n: 50, p: 'a', d: 'Halte die Worge vom Versteck der Händler fern', x: 'Im Unterholz kauern Elsas Leute, verletzt, aber am Leben. Worge kreisen um das Versteck.' },
-        { k: 'mats', t: 2, g: { cloth: 12, herb: 8 }, p: 'a', d: 'Bringe Stoff und Heilkräuter für Verbände', x: 'Die Verletzten brauchen Verbände und Kräuter gegen das Wundfieber.' },
+        { k: 'mats', t: 2, g: { cloth: 12, herb: 8 }, p: 'a', d: 'Bringe Rohstoffe für Verbände', x: 'Die Verletzten brauchen Verbände und Kräuter gegen das Wundfieber.' },
         { k: 'dun', dg: 'kohle', b: 0, p: 'b', d: 'Stelle Vorarbeiter Grimmbart in den Kohleschächten', x: 'Die Blutspur endet an den Kohleschächten. Der Vorarbeiter dort steckt mit der Bande unter einer Decke.' },
         { k: 'dun', dg: 'kohle', b: 2, p: 'b', d: 'Bezwinge Kapitän Kohlenherz, den Hehler der Bande', x: 'Grimmbart verrät, wer die Ware weiterverkauft: Kapitän Kohlenherz, tief in den Schächten.' },
         { k: 'go', z: 'daemmer', p: 'b', d: 'Folge dem Anführer in den Dämmerforst', x: 'Kohlenherz gesteht: Der Anführer versteckt sich mit dem Rest der Beute im Dämmerforst.' },
@@ -39,7 +39,7 @@
           { t: 'Mit offenen Ohren gehen', d: 'Die Gefangenen hören und befreien', v: 'b', x: 'Du gießt den Trank in den Sand. Du willst hören, wer um Hilfe ruft.' }] },
         { k: 'kill', z: 'sturm', m: 'Schlangenkrieger', n: 50, p: 'a', d: 'Kämpfe dich durch die Schlangenkrieger zur Bucht', x: 'Taub für alles stürmst du die Küste. Die Schlangenkrieger bewachen den Weg zur Bucht.' },
         { k: 'dun', dg: 'klingen', b: 2, p: 'b', d: 'Bezwinge Aufseher Kalgor im Klingenverlies', x: 'Die Rufe führen dich ins Klingenverlies. Dort verkauft Aufseher Kalgor die Gefangenen an die Sirenen.' },
-        { k: 'mats', t: 3, g: { ore: 10, cloth: 15 }, d: 'Bringe Erz und Stoff für Nägel und Segel', x: 'Ein alter Fischer leiht dir sein Boot, doch es braucht neue Nägel und ein Segel.',
+        { k: 'mats', t: 3, g: { ore: 10, cloth: 15 }, d: 'Bringe Rohstoffe für Nägel und Segel', x: 'Ein alter Fischer leiht dir sein Boot, doch es braucht neue Nägel und ein Segel.',
           alt: { 'karawane:a': { g: { ore: 5, cloth: 8 }, x: 'Händlerin Elsa hat von deiner Reise gehört. Ihre Karawane bringt die Hälfte der Nägel und des Segeltuchs.' } } },
         { k: 'foe', z: 'sturm', f: 'Die Sirenenkönigin', d: 'Stelle die Sirenenkönigin in ihrer Bucht', x: 'Das Boot gleitet in die Bucht. Auf einem Felsen erhebt sich die Königin und beginnt zu singen.' }
       ] },
@@ -55,7 +55,7 @@
         { k: 'pick', d: 'Was geschieht mit Ilsa?', x: 'Ilsa fleht um Gnade. Sie kennt den Weg zum Propheten, doch sie hat viele Unschuldige brennen lassen.', o: [
           { t: 'Gnade gewähren', d: 'Ein Eid schützt, wer sich ergibt', v: 'a', x: 'Du senkst die Klinge. Ilsa soll büßen, nicht sterben.' },
           { t: 'Das Urteil vollstrecken', d: 'Asche zu Asche', v: 'b', x: 'Das Schwert des Paladins fällt. Den Weg zum Propheten findest du auch allein.' }] },
-        { k: 'mats', t: 3, g: { meat: 12, herb: 10, cloth: 10 }, p: 'a', d: 'Versorge das Lager der Büßer mit Essen, Kräutern und Decken', x: 'Ilsa führt ihre früheren Anhänger in ein Büßerlager. Sie brauchen Vorräte, um den Winter zu überstehen.' },
+        { k: 'mats', t: 3, g: { meat: 12, herb: 10, cloth: 10 }, p: 'a', d: 'Versorge das Lager der Büßer mit Rohstoffen', x: 'Ilsa führt ihre früheren Anhänger in ein Büßerlager. Sie brauchen Vorräte, um den Winter zu überstehen.' },
         { k: 'kill', z: 'schwarz', m: 'Ogerschläger', n: 50, p: 'a', d: 'Schütze das Büßerlager vor den Ogerschlägern' },
         { k: 'kill', z: 'schwarz', m: 'Steinwächter', n: 55, p: 'b', d: 'Brich durch die Steinwächter zum Geheimgang', x: 'Ohne Ilsa bleibt nur der alte Geheimgang. Steinwächter versperren den Weg.' },
         { k: 'drop', z: 'schwarz', m: 'Basiliskenjäger', it: 'Aschenschlüssel', n: 10, q: 0.4, p: 'b', d: 'Nimm den Basiliskenjägern die Aschenschlüssel ab' },
@@ -76,7 +76,7 @@
         { k: 'pick', d: 'Was wird aus dem Herz des Titanen?', x: 'Vor dir schlägt das Herz des Titanen. Ysolde will seine Kraft bewahren, die Wüstenvölker wollen es für immer zerstören.', o: [
           { t: 'Das Herz versiegeln', d: 'Seine Kraft soll schützen', v: 'a', x: 'Ihr legt das Herz in Ketten aus Runen. Es schlägt ruhiger.' },
           { t: 'Das Herz zerschlagen', d: 'Seine Splitter sollen kämpfen', v: 'b', x: 'Ein Schlag, und das Herz zerspringt. Die Splitter glühen noch lange.' }] },
-        { k: 'mats', t: 4, g: { ore: 16, herb: 10 }, d: 'Bringe Erz und Kräuter für die Arbeit am Herzen', x: 'Ysolde braucht Metall für die Fassung und Kräuter für die Tinktur, die das Herz beruhigt.' },
+        { k: 'mats', t: 4, g: { ore: 16, herb: 10 }, d: 'Bringe Rohstoffe für die Arbeit am Herzen', x: 'Ysolde braucht Metall für die Fassung und Kräuter für die Tinktur, die das Herz beruhigt.' },
         { k: 'foe', z: 'wueste', f: 'Erwachter Sandkoloss', d: 'Stelle den erwachten Sandkoloss', x: 'Die Wüste bebt. Etwas Altes hat bemerkt, was mit dem Herzen geschehen ist.' }
       ] },
     { id: 'pakt', n: 'Der Seuchenpakt', i: '☣️', lv: 50, L: 58, slot: 'ring',
@@ -88,7 +88,7 @@
         { k: 'pick', d: 'Wie dringst du in die Verseuchten Lande ein?', x: 'Der Überläufer will dich als Kultist verkleidet einschleusen. Oder du gehst mit offenem Visier.', o: [
           { t: 'Sich einschleusen lassen', d: 'List und Geduld', v: 'a', x: 'Du ziehst die Kutte über. Sie riecht nach Asche und Fäulnis.' },
           { t: 'Offen angreifen', d: 'Feuer und Stahl', v: 'b', x: 'Du verbrennst die Kutte. Sie sollen sehen, wer kommt.' }] },
-        { k: 'mats', t: 5, g: { herb: 12, meat: 10 }, p: 'a', d: 'Besorge Kräuter und Fleisch als Opfergaben', x: 'Wer zum Kult gehört, bringt Gaben. Ohne sie fällt die Tarnung sofort auf.',
+        { k: 'mats', t: 5, g: { herb: 12, meat: 10 }, p: 'a', d: 'Besorge Rohstoffe als Opfergaben', x: 'Wer zum Kult gehört, bringt Gaben. Ohne sie fällt die Tarnung sofort auf.',
           alt: { 'titan:a': { g: { herb: 6, meat: 5 }, x: 'Wer zum Kult gehört, bringt Gaben. Ysolde schickt dir ein Amulett aus dem versiegelten Titanenherz, es lässt dich unauffällig wirken. Du brauchst nur halb so viele Gaben.' } } },
         { k: 'go', z: 'seuche', p: 'a', d: 'Schleiche dich in die Verseuchten Lande' },
         { k: 'drop', z: 'seuche', m: 'Kultist der Verdammten', it: 'Geheime Weisung', n: 10, q: 0.4, p: 'a', d: 'Stiehl die geheimen Weisungen der Kultisten' },
@@ -111,7 +111,7 @@
           { t: 'Die Macht bändigen', d: 'Schutz vor Zauber und Bossen', v: 'a', x: 'Du legst die Hand auf das Eis und zwingst die Kälte zur Ruhe.' },
           { t: 'Die Macht entfesseln', d: 'Zorn gegen Bosse', v: 'b', x: 'Du lässt die Kälte frei. Sie gehorcht, aber sie ist hungrig.' }] },
         { k: 'dun', dg: 'schwarzspitze', b: 3, d: 'Hole Drachenglut: Bezwinge Oberanführer Skarg', x: 'Nur Drachenglut kann die Krone neu schmieden. Oberanführer Skarg hütet sie in der Schwarzfelsspitze.' },
-        { k: 'mats', t: 5, g: { ore: 20, cloth: 12 }, d: 'Bringe Erz und Stoff für die Schmiede', x: 'Der Schmied braucht Thorium für die Krone und Runenstoff, um sie zu bergen.' },
+        { k: 'mats', t: 5, g: { ore: 20, cloth: 12 }, d: 'Bringe Rohstoffe für die Schmiede', x: 'Der Schmied braucht Thorium für die Krone und Runenstoff, um sie zu bergen.' },
         { k: 'foe', z: 'winter', f: 'Geist der Frostkönigin', d: 'Stelle den Geist der Frostkönigin', x: 'Als die Krone im Feuer liegt, heult der Wind auf. Die Königin will zurück, was ihr gehört.' }
       ] }
   ];
@@ -139,11 +139,10 @@
   };
   // Erzählung zum aktuellen Schritt: die jüngste bis hierher
   G.sagaStory = c => { const L = list(c.S, c.st.path || 'a', c.st.e); for (let i = c.i; i >= 0; i--) if (L[i].x) return L[i].x; return ''; };
-  G.sagaNeed = x => (x.k === 'kill' || x.k === 'drop' ? x.n : x.k === 'mats' ? Object.values(x.g).reduce((a, b) => a + b, 0) : 1);
+  // Abgaben: die alten Mengen je Art zusammen, mal Stufenbereich, in Rohstoffen
+  G.sagaNeed = x => (x.k === 'kill' || x.k === 'drop' ? x.n : x.k === 'mats' ? Object.values(x.g).reduce((a, b) => a + b, 0) * x.t : 1);
   // Rohstoffe für eine Abgabe: bestimmte Arten ab der verlangten Stufe. Woher sie kommen, steht dabei
-  G.SAGA_MAT = { ore: ['Erz', '⛏️', 'Bergbau, Tiefe Stollen, Begegnungen'], herb: ['Kräuter', '🌿', 'Kräuterkunde, Tiefe Stollen, Begegnungen'], cloth: ['Stoff', '🧵', 'Humanoide Gegner, Tiefe Stollen'], meat: ['Fleisch', '🍖', 'Tiere, Tiefe Stollen'] };
-  G.sagaHaveK = (x, p) => { let n = 0; for (let t = x.t; t <= 5; t++) n += G.acc.mats[p + t] || 0; return n; };
-  G.sagaHave = x => Object.entries(x.g).reduce((a, [p, k]) => a + Math.min(k, G.sagaHaveK(x, p)), 0);
+  G.sagaHave = x => Math.min(G.mat('raw'), G.sagaNeed(x));
   // Welche Wege einer Saga schon vollendet wurden (über alle Leben)
   G.sagaGot = (id, p) => !!((G.acc.sagaPath || {})[id] || {})[p];
   G.sagaDone = (ch, id) => !!G.sagaSt(ch).done[id];
@@ -222,8 +221,7 @@
   G.sagaGive = ch => {
     const c = G.sagaCur(ch); if (!c || c.x.k !== 'mats') return 'Gerade nichts abzugeben.';
     if (G.sagaHave(c.x) < G.sagaNeed(c.x)) return 'Noch nicht genug Rohstoffe.';
-    // Zuerst die niedrigste erlaubte Stufe, damit Wertvolles bleibt
-    for (const [p, n] of Object.entries(c.x.g)) { let need = n; for (let t = c.x.t; t <= 5 && need > 0; t++) { const id = p + t, k = Math.min(need, G.acc.mats[id] || 0); if (k > 0) { G.acc.mats[id] -= k; need -= k; } } }
+    G.acc.mats.raw -= G.sagaNeed(c.x);
     c.st.p = G.sagaNeed(c.x); advance(ch, c); return null;
   };
   G.sagaPick = (ch, i) => {

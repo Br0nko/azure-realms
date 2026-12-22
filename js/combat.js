@@ -103,7 +103,7 @@
   function dmgMult(school, ab) {
     const ch = G.char(), side = ch && C && C.pet && !C.pet.dead && C.pet.hp > 0 && G.hasPet(ch) && G.petSk(ch, 'side') ? 0.05 : 0;
     const m = 1 + mod('dmgPct') + side + sitBonus() + (school === 'phys' ? mod('physPct') : mod('spellPct') + mod(school + 'Pct')) + (ab ? mod('ab_' + ab) : 0);
-    // Gegner im Schlachtzug: gegen Zauber zäher, so wie Rüstung Waffenschaden mindert
+    // Gegner im Raid: gegen Zauber zäher, so wie Rüstung Waffenschaden mindert
     return m * (1 + debSum('dmgTakenPct') / 100) * (school !== 'phys' && C && C.mob && C.mob.resist ? 1 - C.mob.resist : 1);
   }
   // Talent-Bedingungen: Schaden je nach Lage (Hinrichtung, Eröffnung, Bosse, Gruppen, Steigerung im Kampf)
@@ -714,7 +714,8 @@
     };
   };
   // Flächenschaden in Anteilen der eigenen Gesundheit
-  G.BOSS = { raid: 0.2, raidLast: 0.26, dun: 0.2, dunLast: 0.24, dunUp: 0.12, zone: 0.24, zoneUp: 0.14 };
+  // Auf 60 so stark, dass Abwehren zählt; Aufwerten hilft, ersetzt es aber nicht bei jeder Klasse
+  G.BOSS = { raid: 0.34, raidLast: 0.42, dun: 0.3, dunLast: 0.26, dunUp: 0.2, zone: 0.24, zoneUp: 0.14 };
   // Stärke heroischer Gegner: steigt je Stufe etwas schneller als die Beute
   G.heroMul = N => 1 + 0.12 * N + 0.004 * N * N;
   G.makeMob = (n, L, o) => {
@@ -798,13 +799,13 @@
     if (!C.pack.length || !C.pack.includes(C.mob)) C.pack = [C.mob];
   }
 
-  // Dungeons & Schlachtzüge werden allein bewältigt.
+  // Dungeons & Raids werden allein bewältigt.
   // Vielfache der normalen Gegnerwerte (Trash: für die ganze Gruppe aus 2–3 Gegnern)
   G.RAID_RESIST = 0.12;
   G.bossKnow = b => { const r = C.run; return r && !r.N && r.know ? Math.min(30, 5 * (r.know[b] || 0)) : 0; };
   G.SOLO = {
-    dTrashHp: 1.6, dTrashDmg: 1.15, dBossHp: 5, dBossDmg: 1.3,
-    rTrashHp: 2.3, rTrashDmg: 0.85, rBossHp: 14, rBossHpStep: 1.26, rBossDmg: 0.43, rBossDmgStep: 0.022
+    dTrashHp: 1.6, dTrashDmg: 1.15, dBossHp: 5, dBossDmg: 1.5,
+    rTrashHp: 2.3, rTrashDmg: 0.85, rBossHp: 14, rBossHpStep: 1.26, rBossDmg: 0.55, rBossDmgStep: 0.022
   };
   // Reittier: Faktor für Laufzeiten
   G.MOUNTS = [
@@ -832,10 +833,9 @@
     fightClose('lost', C.mob ? Math.max(1, Math.round(C.mob.hp / C.mob.max * 100)) : 0);
     C.phase = 'dead'; C.t = 6; C.cast = null; C.lostF = lf;
     G.sesAdd('deaths', 1);
-    // Schmiede flicken ihre Rüstung selbst: halbe Reparatur
-    const smith = ch.prof.smith !== undefined, fee = Math.round((ch.level * ch.level * 2 + 5) * (smith ? 0.5 : 1));
+    const fee = Math.round(ch.level * ch.level * 2 + 5);
     G.acc.money = Math.max(0, G.acc.money - fee);
-    G.log(smith ? `💀 Du sinkst zu Boden. Du flickst deine Rüstung selbst für ${G.money(fee)}.` : `💀 Du sinkst zu Boden. Der Schmied verlangt ${G.money(fee)} für die Reparatur.`, 'hurt', 'imp');
+    G.log(`💀 Du sinkst zu Boden. Der Schmied verlangt ${G.money(fee)} für die Reparatur.`, 'hurt', 'imp');
     const bm = C.mob;
     if (bm && (bm.boss || bm.questBoss)) {
       const left = `${G.esc(bm.n)} hatte noch ${Math.max(1, Math.round(bm.hp / bm.max * 100))} % Gesundheit.`;
@@ -914,9 +914,9 @@
     C.consT -= dt;
     if (C.consT <= 0) {
       C.consT = 5;
-      // Berufs-Automatik alle 15 Sek. (vor dem Verbrauch, damit frische Vorräte gleich genutzt werden)
+      // Vorräte alle 15 Sek. nachkaufen (vor dem Verbrauch, damit Frisches gleich genutzt wird)
       C.profT = (C.profT || 0) + 1;
-      if (C.profT >= 3 && C.phase !== 'fight') { C.profT = 0; try { G.autoProf(ch, 10); } catch (e) { console.error(e); } }
+      if (C.profT >= 3 && C.phase !== 'fight') { C.profT = 0; try { G.autoStock(ch); } catch (e) { console.error(e); } }
       G.useConsumables(ch);
     }
     C.achT -= dt;
@@ -935,7 +935,6 @@
     if (C.phase === 'travel' || C.phase === 'rest') {
       if (rt === 'rage') C.res = Math.max(0, C.res - 3 * dt);
       C.combo = 0;
-      if (ch.prof.fish !== undefined) { C.fishT = (C.fishT || 0) + dt; if (C.fishT >= 6) { C.fishT = 0; G.fish(ch, 1); } }
       const restM = 1 + (S.mod.restPct || 0) / 100;
       const thr = ch.loc.type === 'zone' ? 0.6 : 0.92;
       const petLow = petOn && !C.pet.dead && C.pet.hp < C.pet.max * 0.5;
@@ -1218,70 +1217,33 @@
     }
   }
 
-  // Tränke & Elixiere
+  // Vorräte: Proviant (30 Min.) und Fläschchen der Titanen (2 Std.), gekauft beim Händler
   G.useConsumables = ch => {
     G.autoGem(ch);
     if (!G.acc.settings.useCons || G.trialOn(ch, 'dry')) return;
-    const mats = G.acc.mats, now = Date.now(), maxT = G.clamp(Math.ceil(ch.level / 12), 1, 5);
-    const best = pre => { for (let t = maxT; t >= 1; t--) if (mats[pre + t] > 0) return t; return 0; };
-    if (!ch.elix || ch.elix.until < now) {
-      const em = G.pspec(ch, 'alch') === 'elix', mins = em ? 60 : 30, f = em ? 1.5 : 1;
-      if (mats.elxg > 0 && ch.level >= 55 && !(mats.flask > 0)) { // Großes Elixier der Titanen (Meisterrezept), 60 Min.
-        mats.elxg--;
-        ch.elix = { n: G.MATS.elxg.n, until: now + 60 * 60 * 1000, st: { ap: Math.round(150 * f), sp: Math.round(90 * f), sta: Math.round(30 * f) } };
-        G.log(`Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc();
-      } else if (mats.flask > 0 && ch.level >= 55) { // Fläschchen der Titanen: alles in einem, 2 Std.
-        mats.flask--;
-        ch.elix = { n: G.MATS.flask.n, until: now + 120 * 60 * 1000, st: { ap: Math.round(125 * f), sp: Math.round(75 * f), sta: Math.round(50 * f), armor: Math.round(420 * f) } };
-        G.log(`Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc();
-      } else {
-        let t = best('elx'), id = 'elx';
-        if (!t) { t = best('tough'); id = 'tough'; }
-        if (t) {
-          mats[id + t]--;
-          ch.elix = { n: G.MATS[id + t].n, until: now + mins * 60 * 1000, st: id === 'elx' ? { ap: Math.round(22 * t * f), sp: Math.round(13 * t * f) } : { sta: Math.round(9 * t * f), armor: Math.round(90 * t * f) } };
-          G.log(`Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc();
-        }
-      }
+    const mats = G.acc.mats, now = Date.now();
+    if (mats.flask > 0 && ch.level >= 55 && (!ch.elix || ch.elix.until < now)) {
+      mats.flask--;
+      ch.elix = { n: G.MATS.flask.n, until: now + 120 * 60 * 1000, st: Object.assign({}, G.FLASK_ST) };
+      G.log(`Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc();
     }
-    // Essen (Kochkunst): bestes vorhandenes Gericht
     if (!ch.food || ch.food.until < now) {
-      if (mats.ffeastg > 0 && ch.level >= 55) { // Festmahl der Titanen (Meisterrezept), 60 Min.
-        mats.ffeastg--;
-        ch.food = { n: G.MATS.ffeastg.n, until: now + 60 * 60 * 1000, st: { sta: 40, ap: 95, sp: 57, spi: 20 } };
-        G.log(`🍳 Du isst ${ch.food.n}.`, 'sys', 'min'); G.recalc();
-      } else
-      for (const f of G.FOOD) {
-        const t = best(f.pre);
-        if (!t) continue;
-        mats[f.pre + t]--;
-        ch.food = { n: G.MATS[f.pre + t].n, until: now + 30 * 60 * 1000, st: f.st(t) };
-        G.log(`🍳 Du isst ${ch.food.n}.`, 'sys', 'min'); G.recalc();
-        break;
-      }
-    }
-    // Wetzstein für alle, die mit Waffen kämpfen (auch Jäger und Druiden in Gestalt), Zauberöl für Zauberer
-    if (!ch.stone || ch.stone.until < now) {
-      const pre = G.oilUser(ch) ? 'oil' : 'stone', t = best(pre);
+      let t = G.tier(ch.level); while (t > 0 && !(mats['prov' + t] > 0)) t--;
       if (t) {
-        mats[pre + t]--;
-        ch.stone = { n: G.MATS[pre + t].n, until: now + 30 * 60 * 1000, st: pre === 'oil' ? { sp: 9 * t } : { ap: 16 * t } };
-        G.log(`Du benutzt ${ch.stone.n}.`, 'sys', 'min'); G.recalc();
+        mats['prov' + t]--;
+        ch.food = { n: G.MATS['prov' + t].n, t, until: now + 30 * 60 * 1000, st: G.provSt(t) };
+        G.log(`🍲 Du öffnest ${ch.food.n}.`, 'sys', 'min'); G.recalc();
       }
     }
   };
-  // Heil-/Manatränke im Kampf
-  // Wirkung eines Tranks (hp = Gesundheit, mp = Mana) nach Stufe
-  G.potVal = (k, t) => { const ch = G.char(); return Math.round((k === 'hp' ? t * t * 80 + 40 : t * t * 90 + 60) * (G.pspec(ch, 'alch') === 'pot' ? 1.5 : 1) * (1 + (G.profFx(ch).consPct || 0) / 100)); };
+  // Zauberer oder Kämpfer: welche Werte für den Helden zählen
   G.oilUser = ch => { const w = G.weights(ch); return (w.sp || 0) > (w.ap || 0) + (w.rap || 0); };
+  // Heil- und Manatränke aus dem Proviant: im Notfall, je alle 60 Sek., solange der Proviant wirkt
+  G.potVal = (k, t) => (k === 'hp' ? t * t * 80 + 40 : t * t * 90 + 60);
   G.potions = ch => {
-    if (!G.acc.settings.useCons || C.phase !== 'fight' || G.trialOn(ch, 'dry')) return;
-    const mats = G.acc.mats, maxT = G.clamp(Math.ceil(ch.level / 12), 1, 5);
-    if (C.hp < G.S.hp * 0.3 && C.potCd <= 0) {
-      for (let t = maxT; t >= 1; t--) if (mats['hp' + t] > 0) { mats['hp' + t]--; const v = G.potVal('hp', t); C.hp = Math.min(G.S.hp, C.hp + v); C.potCd = 60; G.log(`${G.MATS['hp' + t].n}: +${v} Gesundheit`, 'heal'); break; }
-    }
-    if (G.resType() === 'mana' && C.res < G.S.mana * 0.2 && C.mpotCd <= 0) {
-      for (let t = maxT; t >= 1; t--) if (mats['mp' + t] > 0) { mats['mp' + t]--; const v = G.potVal('mp', t); C.res = Math.min(G.S.mana, C.res + v); C.mpotCd = 60; G.log(`${G.MATS['mp' + t].n}: +${v} Mana`, 'heal'); break; }
-    }
+    const f = ch.food, t = f && f.until > Date.now() ? f.t || 0 : 0;
+    if (!t || !G.acc.settings.useCons || C.phase !== 'fight' || G.trialOn(ch, 'dry')) return;
+    if (C.hp < G.S.hp * 0.3 && C.potCd <= 0) { const v = G.potVal('hp', t); C.hp = Math.min(G.S.hp, C.hp + v); C.potCd = 60; G.log(`Heiltrank: +${v} Gesundheit`, 'heal'); }
+    if (G.resType() === 'mana' && C.res < G.S.mana * 0.2 && C.mpotCd <= 0) { const v = G.potVal('mp', t); C.res = Math.min(G.S.mana, C.res + v); C.mpotCd = 60; G.log(`Manatrank: +${v} Mana`, 'heal'); }
   };
 })(window.G);

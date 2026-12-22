@@ -28,7 +28,7 @@
       G.SETS.push(s); G.SET_MAP[s.id] = s;
     });
   }
-  // ---------- Instanz-Sets: Ausrüstung aus jedem Dungeon und Schlachtzug ----------
+  // ---------- Instanz-Sets: Ausrüstung aus jedem Dungeon und Raid ----------
   // Fünf Teile (Rüstung, Umhang, Schmuck). (2) Werte, (3) besonderer Effekt, (5) stärkere Wirkung.
   // Die Boni wirken auf jeder Stufe: Sie gleichen die niedrigere Gegenstandsstufe alter Teile aus.
   const ISET = {
@@ -46,13 +46,17 @@
     sturmthron: ['des Sturmdrachen', ['shoulder', 'feet', 'back', 'ring', 'neck'], { dmgPct: 5, hpPct: 5 }, { cheatPct: 30, bossPct: 6 }, { bossPct: 8, critDmg: 15 }]
   };
   G.ISLOT = Object.assign({ neck: 'Halskette', ring: 'Ring', trinket: 'Talisman', back: 'Umhang' }, PIECE);
+  // Namen der Dungeon-Sets
+  const ISET_N = { glutklamm: 'Insignien der Glut', kohle: 'Montur des Grubenvogts', schattenzahn: 'Ornat des Schattenfürsten', klingen: 'Garnitur des Kerkermeisters',
+    dornen: 'Dornenwehr des Krals', kloster: 'Gewandung der Asche', uldarin: 'Wacht von Uldarin', tempel: 'Insignien der Tiefe', schwarzspitze: 'Kriegsrüstung der Schwarzfelsspitze',
+    frostweh: 'Totenornat von Frostweh', flammenherz: 'Regalien des Flammenherzens', sturmthron: 'Sturmregalien des Drachen' };
   G.ISET_MAP = {};
   for (const id in ISET) {
     const [suf, slots, two, three, five] = ISET[id];
-    const s = { id: 'i_' + id, inst: id, n: `Rüstzeug ${suf}`, suf, size: slots.length, slots, bonus: [{ n: 2, fx: two }, { n: 3, fx: three }, { n: 5, fx: five }] };
+    const s = { id: 'i_' + id, inst: id, n: ISET_N[id], suf, size: slots.length, slots, bonus: [{ n: 2, fx: two }, { n: 3, fx: three }, { n: 5, fx: five }] };
     G.SETS.push(s); G.SET_MAP[s.id] = s; G.ISET_MAP[id] = s;
   }
-  // Rüstzeug fällt nur in Dungeons ohne Klassen-Set: je Instanz genau ein Set (alte Teile behalten ihre Boni)
+  // Dungeon-Sets fallen nur in Dungeons ohne Klassen-Set: je Instanz genau ein Set (alte Teile behalten ihre Boni)
   G.isetDrop = id => (G.SET_SRC[id] === undefined && G.ISET_MAP[id]) || null;
   G.setOn = () => true;  // Zählt angelegte Teile; bei Instanz-Sets zählt jede Art (Halskette, Ring, Talisman) nur einmal
   G.setCounts = ch => {
@@ -107,9 +111,9 @@
   // ---------- Ruf ----------
   G.REPS = [
     { id: 'wild', n: 'Wächter der Wildnis', i: '🌲', d: 'Questgebiete bis Stufe 30', fx: { xpPct: 5 }, slots: ['back', 'neck', 'ring'] },
-    { id: 'dawn', n: 'Orden der Morgenwacht', i: '🌅', d: 'Questgebiete ab Stufe 30', fx: { goldPct: 5 }, slots: ['trinket', 'waist', 'feet'] },
+    { id: 'dawn', n: 'Orden der Morgenwacht', i: '🌅', d: 'Questgebiete ab Stufe 30', fx: { goldPct: 5 }, slots: ['trinket', 'waist', 'wrist', 'feet'] },
     { id: 'silver', n: 'Silberne Wacht', i: '🛡️', d: 'Alle Dungeons', fx: { dropPct: 5 }, slots: ['weapon', 'hands', 'shoulder'] },
-    { id: 'ember', n: 'Zirkel der Glut', i: '🔥', d: 'Schlachtzüge', fx: { dmgPct: 2 }, slots: ['head', 'chest', 'legs'] }
+    { id: 'ember', n: 'Zirkel der Glut', i: '🔥', d: 'Raids', fx: { dmgPct: 2 }, slots: ['head', 'chest', 'legs'] }
   ];
   G.REP_MAP = {}; G.REPS.forEach(r => (G.REP_MAP[r.id] = r));
   G.REP_RANKS = [[0, 'Neutral'], [3000, 'Freundlich'], [9000, 'Wohlwollend'], [21000, 'Respektvoll'], [42000, 'Ehrfürchtig']];
@@ -135,22 +139,6 @@
     if (!G.acc || !G.acc.rep) return fx;
     G.REPS.forEach(r => { if (G.repRank(G.acc.rep[r.id] || 0) >= 2) for (const k in r.fx) fx[k] = (fx[k] || 0) + r.fx[k]; });
     return fx;
-  };
-  G.REP_SHOP = [{ r: 3, q: 3, ilvl: 62, price: 500000, n: 'Rare Ausrüstung' }, { r: 4, q: 4, ilvl: 72, price: 3000000, n: 'Epische Ausrüstung' }];
-  G.buyRepItem = (ch, rid, slot, tier) => {
-    const s = G.REP_SHOP[tier], info = G.repInfo(rid);
-    if (info.r < s.r) return 'Ruf zu niedrig.';
-    if (G.acc.money < s.price) return 'Nicht genug Gold.';
-    if (ch.inv.length >= G.capacity(ch)) return 'Taschen sind voll.';
-    G.acc.money -= s.price;
-    const it = G.genItem({ ilvl: s.ilvl, q: s.q, cat: slot, cls: ch.cls });
-    it.n += ` (${G.REP_MAP[rid].n})`;
-    it.req = Math.min(it.req, 60);
-    ch.inv.push(it);
-    G.log(`Gekauft: <span class="q${it.q}">${G.esc(it.n)}</span>`, 'loot');
-    G.autoEquipInv(ch);
-    G.dirty();
-    return null;
   };
 
   // ---------- Statistik ----------
@@ -180,9 +168,11 @@
   const ach = (id, n, d, p, f) => A.push({ id, n, d, p, f });
   [[100, 'Erste Schritte'], [1000, 'Monsterjäger'], [10000, 'Schlächter'], [50000, 'Legende der Klinge']].forEach(([n, t]) => ach('kills' + n, t, `Besiege ${G.fmt(n)} Gegner mit allen Helden.`, 10, () => (G.acc.stats.kills || 0) >= n));
   [10, 20, 30, 40, 50, 60].forEach(L => ach('lvl' + L, `Stufe ${L}`, `Erreiche mit einem Helden Stufe ${L}.`, 10, () => anyChar(c => (c.maxLevel || c.level) >= L)));
-  [[1, 'Wiedergeboren'], [5, 'Ewiger Kreislauf'], [10, 'Unsterblich']].forEach(([n, t]) => ach('pres' + n, t, `Erreiche Prestige-Rang ${n}.`, n >= 5 ? 20 : 10, () => anyChar(c => (c.prestige || 0) >= n)));
+  [[1, 'Wiedergeboren'], [5, 'Ewiger Kreislauf'], [10, 'Unsterblich']].forEach(([n, t]) => ach('pres' + n, t, `Werde ${n}-mal wiedergeboren.`, n >= 5 ? 20 : 10, () => anyChar(c => (c.prestige || 0) >= n)));
   [[1e6, '100 Gold'], [1e7, '1.000 Gold'], [1e8, '10.000 Gold']].forEach(([n, t], i) => ach('gold' + i, t, `Verdiene insgesamt ${t}.`, 10, () => (G.acc.stats.gold || 0) >= n));
-  ach('prof300', 'Meister des Handwerks', 'Bringe einen Beruf auf 300.', 10, () => anyChar(c => Object.values(c.prof).some(v => v >= 300)));
+  // Höchste Aufwertung, die ein Held trägt oder bei sich hat
+  G.upTop = c => Math.max(0, ...G.SLOTS.map(s => c.eq[s]).concat(c.inv).filter(Boolean).map(it => it.up || 0));
+  ach('work10', 'Meister der Werkstatt', 'Werte einen Gegenstand auf +10 auf.', 10, () => anyChar(c => G.upTop(c) >= 10));
   ach('epic', 'Lila Glanz', 'Finde einen epischen Gegenstand.', 10, () => (G.acc.stats.loot[4] || 0) > 0);
   ach('legend', 'Legendär!', 'Finde einen legendären Gegenstand.', 25, () => (G.acc.stats.loot[5] || 0) > 0);
   ach('hero5', 'Heroisch +5', 'Schließe einen Dungeon auf Heroisch +5 ab.', 10, () => anyChar(c => Object.values(c.hmax || {}).some(v => v > 5)));
@@ -213,7 +203,7 @@
     if (G._achFull) return G._achFull;
     const L = A.slice();
     G.DUNGEONS.forEach(d => L.push({ id: 'd_' + d.id, n: d.n, d: `Schließe „${d.n}“ ab.`, p: 10, f: () => anyChar(c => (c.clears || {})[d.id] > 0) }));
-    G.RAIDS.forEach(d => L.push({ id: 'd_' + d.id, n: d.n, d: `Bezwinge den Schlachtzug „${d.n}“.`, p: 25, f: () => anyChar(c => (c.clears || {})[d.id] > 0) }));
+    G.RAIDS.forEach(d => L.push({ id: 'd_' + d.id, n: d.n, d: `Bezwinge den Raid „${d.n}“.`, p: 25, f: () => anyChar(c => (c.clears || {})[d.id] > 0) }));
     G.ZONES.forEach(z => L.push({ id: 'r_' + z.id, n: '⭐ ' + z.rare, d: `Besiege den seltenen Gegner ${z.rare} (${z.n}).`, p: 5, f: () => ((G.acc.rares || {})[z.id] || 0) > 0 }));
     L.push({ id: 'rare8', n: 'Großwildjäger', d: 'Besiege 8 verschiedene seltene Gegner.', p: 15, f: () => Object.keys(G.acc.rares || {}).length >= 8 });
     return (G._achFull = L);
@@ -222,7 +212,7 @@
   G.ACH_CATS = [
     { id: 'lvl', i: '⬆️', n: 'Stufen & Rang', re: /^(lvl|pres|alts)/ },
     { id: 'fight', i: '⚔️', n: 'Kampf', re: /^(kills|deaths|hero\d)/ },
-    { id: 'dung', i: '🏰', n: 'Dungeons & Schlachtzüge', re: /^d_/ },
+    { id: 'dung', i: '🏰', n: 'Dungeons & Raids', re: /^d_/ },
     { id: 'rare', i: '⭐', n: 'Seltene Gegner', re: /^(r_|rare)/ },
     { id: 'saga', i: '📖', n: 'Sagen, Sammlung & Ruhm', re: /^(saga|curio|relic|mast|fame)/ },
     { id: 'own', i: '💰', n: 'Beute & Besitz', re: /./ }
@@ -238,7 +228,7 @@
     if (id === 'lvl') return P(top(c => c.maxLevel || c.level), num);
     if (id === 'pres') return P(top(c => c.prestige || 0), num);
     if (id === 'gold') return P(Math.floor((st.gold || 0) / 1e4), [100, 1000, 10000][num], v => G.fmt(v) + 'g');
-    if (id === 'prof') return P(top(c => Math.max(0, ...Object.values(c.prof || {}))), num);
+    if (id === 'work') return P(top(G.upTop), num);
     if (id === 'hero') return P(top(c => Math.max(0, ...Object.values(c.hmax || {}).map(v => v - 1))), num);
     if (id === 'set') return P(top(c => Math.max(0, ...Object.values(G.setCounts(c)))), num);
     if (id === 'rare') return P(Object.keys(G.acc.rares || {}).length, num);
@@ -272,7 +262,7 @@
   };
 
   // ---------- Kopfgelder (pro Charakter, 3 Steckbriefe) ----------
-  // Ziele: seltene Gegner passender Gebiete (Erscheinen ×4, solange gesucht) und Bosse passender Dungeons/Schlachtzüge
+  // Ziele: seltene Gegner passender Gebiete (Erscheinen ×4, solange gesucht) und Bosse passender Dungeons/Raids
   G.BOUNTY_N = 3; G.BOUNTY_RARE_X = 4;
   G.bountyPool = ch => {
     const L = ch.level, out = [];
@@ -335,54 +325,6 @@
     G.dirty(); return null;
   };
 
-  // ---------- Berufsaufträge (accountweit, 3 Plätze) ----------
-  // Gefragt sind Waren, die der aktive Charakter herstellen kann (Tränke, Elixiere, Essen …), sonst Rohstoffe seiner Stufe.
-  G.ORDER_N = 3; G.ORDER_WAIT = 2 * 3600 * 1000;
-  G.orderTier = ch => G.clamp(Math.ceil(ch.level / 12), 1, 5);
-  G.orderPool = ch => {
-    const t = G.orderTier(ch), out = [];
-    (G.RECIPES || []).forEach(r => {
-      if (!r.mat || !G.MATS[r.mat] || r.spec || ch.prof[r.p] === undefined || !G.knows(ch, r.id)) return;
-      if ((G.MATS[r.mat].t || 1) < t - 1) return; // keine Anfängerware
-      out.push({ mat: r.mat, craft: 1, p: r.p, n: Math.max(2, Math.round((r.qty || 1) * G.ri(2, 4))) });
-    });
-    // Rohstoffe aus Sammelberufen und Beute
-    const raw = ['cloth', 'meat'].concat(ch.prof.mining !== undefined ? ['ore'] : [], ch.prof.herb !== undefined ? ['herb'] : [], ch.prof.fish !== undefined ? ['fish'] : []);
-    raw.forEach(pre => [t, t - 1].forEach(tt => { if (G.MATS[pre + tt]) out.push({ mat: pre + tt, craft: 0, n: G.ri(8, 16) }); }));
-    return out;
-  };
-  G.orderReward = (ch, o) => {
-    const t = G.MATS[o.mat] ? G.MATS[o.mat].t || 1 : 1, L = Math.max(ch.level, t * 12 - 6);
-    return { gold: Math.round(G.mobMoney(L) * o.n * (o.craft ? 7 : 2.2)), rep: o.craft ? 200 : 100 };
-  };
-  G.ordersFill = ch => {
-    const O = G.acc.orders || (G.acc.orders = { list: [], done: 0, next: [] });
-    const now = Date.now();
-    O.next = (O.next || []).filter(x => x > now);
-    const pool = G.orderPool(ch).filter(p => !O.list.some(o => o.mat === p.mat));
-    while (O.list.length + O.next.length < G.ORDER_N && pool.length) {
-      // gemischte Tafel: bevorzugt hergestellte Waren
-      const crafted = pool.filter(p => p.craft), from = crafted.length && (O.list.filter(o => o.craft).length < 2) ? crafted : pool;
-      const p = from[Math.floor(Math.random() * from.length)];
-      pool.splice(pool.indexOf(p), 1);
-      O.list.push(Object.assign({}, p, { t: now }));
-    }
-  };
-  G.orderDeliver = (ch, mat) => {
-    const O = G.acc.orders; if (!O) return 'Kein Auftrag.';
-    const i = O.list.findIndex(o => o.mat === mat); if (i < 0) return 'Kein Auftrag.';
-    const o = O.list[i];
-    if ((G.acc.mats[o.mat] || 0) < o.n) return 'Nicht genug Waren.';
-    const r = G.orderReward(ch, o);
-    G.acc.mats[o.mat] -= o.n; G.acc.money += r.gold; G.stat && G.stat('gold', r.gold);
-    G.gainRep(G.repFor(ch), r.rep);
-    if (o.craft && o.p && ch.prof[o.p] !== undefined && G.chance(0.5)) G.skillUp(ch, o.p, ch.prof[o.p]); // Übung macht den Meister
-    O.list.splice(i, 1); O.done = (O.done || 0) + 1; O.next = (O.next || []).concat(Date.now() + G.ORDER_WAIT);
-    G.log(`📦 Auftrag erfüllt: ${o.n}× ${G.MATS[o.mat].n}. Lohn: ${G.money(r.gold)}, +${r.rep} Ruf.`, 'loot', 'imp');
-    G.dirty(); return null;
-  };
-  G.orderDrop = mat => { const O = G.acc.orders; if (!O) return; O.list = O.list.filter(o => o.mat !== mat); O.next = (O.next || []).concat(Date.now() + G.ORDER_WAIT / 4); G.dirty(); };
-
   // ---------- Automatisierungs-Regeln (pro Charakter) ----------
   // ch.auto = { d60: Dungeon-ID oder '', setRaid, bagSell, heroUp, done: {} }
   G.autoCfg = ch => ch.auto || (ch.auto = { d60: '', setRaid: false, bagSell: false, heroUp: false, chest: false, order: false, rew: false, dFirst: false, done: {} });
@@ -395,7 +337,7 @@
       a.done.d60 = 1;
       if (ch.loc.id !== a.d60) { G.travel('dungeon', a.d60); note(`Stufe ${G.MAX_LEVEL} erreicht. Neues Ziel: ${G.DUNGEON_MAP[a.d60].n}.`); }
     }
-    // 2) Klassen-Set vollständig → nächster Schlachtzug (je einmal)
+    // 2) Klassen-Set vollständig → nächster Raid (je einmal)
     if (a.setRaid && ch.level >= G.MAX_LEVEL) {
       const sc = G.setCounts(ch);
       const steps = [[0, 'flammenherz'], [1, 'sturmthron']];
@@ -419,8 +361,6 @@
       const r = G.openChests(ch, '', true);
       if (r.n) G.log(`🤖 Regel: ${r.n} ${r.n === 1 ? 'Truhe' : 'Truhen'} geöffnet, +${G.money(r.gold)}${r.items.length ? `, ${r.items.map(x => `<span class="q${x.it.q}">${G.esc(x.it.n)}</span> (${x.s})`).join(', ')}` : ''}.`, 'loot', 'imp');
     }
-    // 5) Abgabebereite Aufträge abliefern
-    if (a.order && G.acc.orders) for (const o of G.acc.orders.list.slice()) if ((G.acc.mats[o.mat] || 0) >= o.n) G.orderDeliver(ch, o.mat);
     // 6) Questbelohnung: nach einer Minute Bedenkzeit das beste Teil nehmen
     const qr = (ch.qrew || [])[0];
     if (a.rew && qr) {
@@ -453,11 +393,6 @@
     (a.dSkip || (a.dSkip = {}))[a.dz] = 1; delete a.dz;
     const bz = G.bestZone(ch); G.travel('zone', bz.id); G.log(`🤖 Regel abgebrochen, zurück nach ${bz.n}.`, 'sys'); return bz.n;
   };
-  // Gebiet, in dem ein Rohstoff für diesen Charakter am besten zu finden ist
-  G.matZone = (ch, id) => {
-    const zs = G.matZones(id).filter(x => x.z.lv[0] <= ch.level + 2);
-    return zs.length ? zs[0].z : null;
-  };
   // Angelegte Ausrüstung je eine Stufe aufwerten, das Günstigste zuerst
   G.upAllList = ch => G.SLOTS.map(s => ch.eq[s]).filter((it, i, a) => it && a.indexOf(it) === i && G.canUpgrade(it, ch)).map(it => ({ it, c: G.upgradeCost(ch, it) })).sort((a, b) => a.c.gold - b.c.gold);
   G.upgradeAll = ch => {
@@ -472,12 +407,10 @@
   };
   // Offene Kleinigkeiten, die ein Tipp erledigen kann
   G.chores = ch => {
-    const l = [], O = G.acc.orders, money = G.acc.money;
+    const l = [], money = G.acc.money;
     if (G.acc.chests.length && ch.inv.length < G.capacity(ch)) l.push(['chest', `${G.acc.chests.length} ${G.acc.chests.length === 1 ? 'Truhe' : 'Truhen'}`]);
-    const ord = O ? O.list.filter(o => (G.acc.mats[o.mat] || 0) >= o.n).length : 0; if (ord) l.push(['order', `${ord} ${ord === 1 ? 'Auftrag' : 'Aufträge'}`]);
     const ups = Object.keys(G.bagUpgrades(ch)).length; if (ups) l.push(['up', `${ups} ${ups === 1 ? 'Verbesserung' : 'Verbesserungen'}`]);
     const tc = G.trainTotal(ch); if (tc > 0 && money >= tc) l.push(['train', 'neue Ränge']);
-    const pr = Object.keys(ch.prof).filter(p => { const nx = G.profNext(ch, p); return nx && nx.okSkill && nx.okLvl && nx.okGold; }); if (pr.length) l.push(['prof', 'Berufsrang']);
     const junk = ch.inv.filter(x => x.k === 'junk' || x.q === 0).length; if (junk) l.push(['junk', `${junk} Plunder`]);
     return l;
   };
@@ -485,79 +418,17 @@
     const out = [];
     for (const [k] of G.chores(ch)) {
       if (k === 'chest') { const r = G.openChests(ch, '', true); if (r.n) out.push(`${r.n} ${r.n === 1 ? 'Truhe' : 'Truhen'} geöffnet`); }
-      if (k === 'order') { let n = 0; for (const o of G.acc.orders.list.slice()) if ((G.acc.mats[o.mat] || 0) >= o.n && !G.orderDeliver(ch, o.mat)) n++; if (n) out.push(`${n} ${n === 1 ? 'Auftrag' : 'Aufträge'} abgeliefert`); }
       if (k === 'up') { const n = G.equipAllUpgrades(ch); if (n) out.push(`${n} ${n === 1 ? 'Teil' : 'Teile'} angelegt`); }
       if (k === 'train') { const r = G.trainAll(ch); if (r.n) out.push(`${r.n} ${r.n === 1 ? 'Rang' : 'Ränge'} gelernt`); }
-      if (k === 'prof') { let n = 0; for (const p in ch.prof) if (!G.profTrain(ch, p)) n++; if (n) out.push(`${n} Berufsrang${n > 1 ? 'e' : ''} gelernt`); }
       if (k === 'junk') { const t = G.sellJunk(ch); if (t) out.push(`Plunder für ${G.moneyTxt(t)} verkauft`); }
     }
     G.recalc(); G.save(); G.dirty();
     return out;
   };
 
-  // ---------- Berufs-Spezialisierungen (ab Fertigkeit 225) ----------
-  G.PSPEC_REQ = 225;
-  G.PSPEC_COST = 500000; // Wechsel: 50 Gold (erste Wahl gratis)
-  G.PSPEC = {
-    smith: { weap: { n: 'Waffenschmied', d: 'Geschmiedete Waffen sind blau und 2 Stufen höher. Rezept: Meisterklinge (episch).' },
-      armor: { n: 'Rüstungsschmied', d: 'Geschmiedete Rüstung ist blau und 2 Stufen höher, Aufwerten 25 % günstiger. Rezept: Meisterharnisch (episch).' } },
-    alch: { elix: { n: 'Elixiermeister', d: 'Elixiere wirken 50 % stärker und 60 Min. lang. Rezept: Fläschchen der Titanen.' },
-      pot: { n: 'Trankmeister', d: 'Tränke wirken 50 % stärker, jede Herstellung ergibt einen Trank mehr.' } },
-    tailor: { bags: { n: 'Taschenmacher', d: 'Genähte Taschen haben 2 Plätze mehr. Rezept: Bodenlose Tasche (20 Plätze).' },
-      thread: { n: 'Zauberweber', d: 'Zauberfaden 50 % stärker, genähte Rüstung ist blau und 2 Stufen höher. Rezept: Robe des Zauberwebers (episch).' } },
-    ench: { weap: { n: 'Waffenverzauberer', d: 'Waffenverzauberungen (auch Feuerstoß und Lebensentzug) wirken 50 % stärker.' },
-      armor: { n: 'Rüstungsverzauberer', d: 'Alle Verzauberungen außer Waffen wirken 50 % stärker.' } }
-  };
-  G.pspec = (ch, p) => (ch.pspec || {})[p] || null;
-  // ---------- Berufsbonus: jeder Beruf stärkt den Charakter, der ihn hat. Wächst mit der Fertigkeit, voll bei 300 ----------
-  G.PROF_PERK = {
-    mining: { n: 'Zähigkeit', fx: { hpPct: 8 }, gem: 1 },
-    herb: { n: 'Lebensblüte', fx: { killHealPct: 3 } },
-    smith: { n: 'Waffenkunde', fx: { dmgPct: 2, armorPct: 10 } },
-    alch: { n: 'Kenner der Tränke', fx: { consPct: 40 } },
-    ench: { n: 'Zauberkundig', fx: { enchPct: 40 } },
-    tailor: { n: 'Feine Fäden', fx: { allPct: 5 } },
-    jewel: { n: 'Geschliffenes Auge', fx: { gemPct: 40 } },
-    cook: { n: 'Feinschmecker', fx: { foodPct: 40 } },
-    fish: { n: 'Geduld des Anglers', fx: { goldPct: 8 } }
-  };
-  G.perkShare = (ch, p) => Math.min(1, (ch.prof[p] || 0) / 300);
-  // Wirkung je Beruf bei der aktuellen Fertigkeit (eine Nachkommastelle)
-  G.perkFx = (ch, p, full) => { const P = G.PROF_PERK[p], f = full ? 1 : G.perkShare(ch, p), o = {}; if (!P) return o; for (const k in P.fx) o[k] = Math.round(P.fx[k] * f * 10) / 10; return o; };
-  G.profFx = ch => { const o = {}; for (const p in ch.prof || {}) { const fx = G.perkFx(ch, p); for (const k in fx) o[k] = (o[k] || 0) + fx[k]; } return o; };
-  G.setPspec = (ch, p, k) => {
-    if (!G.PSPEC[p] || !G.PSPEC[p][k]) return 'Unbekannt.';
-    if ((ch.prof[p] || 0) < G.PSPEC_REQ) return `Erst ab Fertigkeit ${G.PSPEC_REQ}.`;
-    const cur = G.pspec(ch, p); if (cur === k) return null;
-    if (cur) { if (G.acc.money < G.PSPEC_COST) return 'Nicht genug Gold.'; G.acc.money -= G.PSPEC_COST; }
-    ch.pspec = ch.pspec || {}; ch.pspec[p] = k;
-    G.RECIPES.filter(r => r.spec && r.spec[0] === p && r.spec[1] === k).forEach(r => { ch.recipes[r.id] = 1; });
-    G.dirty(); return null;
-  };
-  G.MATS.flask = { n: 'Fläschchen der Titanen', t: 5, cat: 'Elixier' };
-  [
-    { id: 'sm_mweap', p: 'smith', t: 5, req: 275, n: 'Meisterklinge', mats: { ore5: 20, shard5: 2 }, make: { cat: 'weapon', q: 4, ilvl: 66 }, spec: ['smith', 'weap'] },
-    { id: 'sm_mplate', p: 'smith', t: 5, req: 275, n: 'Meisterharnisch', mats: { ore5: 18, shard5: 2 }, make: { cat: 'chest', q: 4, ilvl: 66, armor: 1 }, spec: ['smith', 'armor'] },
-    { id: 'al_flask', p: 'alch', t: 5, req: 275, n: 'Fläschchen der Titanen', mats: { herb5: 10, ess5: 1 }, mat: 'flask', qty: 1, spec: ['alch', 'elix'] },
-    { id: 'ta_mbag', p: 'tailor', t: 5, req: 275, n: 'Bodenlose Tasche (20 Plätze)', mats: { cloth5: 30, dust5: 4 }, bag: 20, spec: ['tailor', 'bags'] },
-    { id: 'ta_mrobe', p: 'tailor', t: 5, req: 275, n: 'Robe des Zauberwebers', mats: { cloth5: 24, ess5: 2 }, make: { cat: 'chest', t: 'cloth', q: 4, ilvl: 66 }, spec: ['tailor', 'thread'] }
-  ].forEach(r => { G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r; });
-
-  // ---------- Meisterrezepte (Fertigkeit 300, für alle) – brauchen Glutkerne aus Schlachtzügen & Dungeons auf Stufe 60 ----------
+  // Seltene Materialien: Glutkern (Raids, Dungeon-Bosse ab 58) und das Fläschchen der Titanen
   G.MATS.core = { n: 'Glutkern', t: 5, cat: 'Selten' };
-  G.MATS.elxg = { n: 'Großes Elixier der Titanen', t: 5, cat: 'Elixier' };
-  G.MATS.ffeastg = { n: 'Festmahl der Titanen', t: 5, cat: 'Essen' };
-  [
-    { id: 'sm_e_weap', p: 'smith', t: 5, req: 300, n: 'Glutgeschmiedete Klinge', mats: { ore5: 24, shard5: 2, core: 4 }, make: { cat: 'weapon', q: 4, ilvl: 72 } },
-    { id: 'sm_e_legs', p: 'smith', t: 5, req: 300, n: 'Glutgeschmiedete Beinschützer', mats: { ore5: 20, shard5: 1, core: 3 }, make: { cat: 'legs', q: 4, ilvl: 72, armor: 1 } },
-    { id: 'sm_e_hands', p: 'smith', t: 5, req: 300, n: 'Glutgeschmiedete Handschuhe', mats: { ore5: 14, shard5: 1, core: 2 }, make: { cat: 'hands', q: 4, ilvl: 70, armor: 1 } },
-    { id: 'ta_e_back', p: 'tailor', t: 5, req: 300, n: 'Umhang der Glutweber', mats: { cloth5: 24, ess5: 2, core: 3 }, make: { cat: 'back', q: 4, ilvl: 72, plain: 1 } },
-    { id: 'ta_e_head', p: 'tailor', t: 5, req: 300, n: 'Kapuze der Glutweber', mats: { cloth5: 20, ess5: 2, core: 3 }, make: { cat: 'head', t: 'cloth', q: 4, ilvl: 72 } },
-    { id: 'al_e_elx', p: 'alch', t: 5, req: 300, n: 'Großes Elixier der Titanen', mats: { herb5: 6, core: 1 }, mat: 'elxg', qty: 3 },
-    { id: 'en_e_weap', p: 'ench', t: 5, req: 300, n: 'Waffe – Glutmacht', slot: 'main', mats: { dust5: 10, ess5: 3, shard5: 1, core: 1 }, st: 'power', v: 8 },
-    { id: 'en_e_chest', p: 'ench', t: 5, req: 300, n: 'Brust – Glutsegen', slot: 'chest', mats: { dust5: 8, ess5: 2, core: 1 }, st: 'stats', v: 8 },
-    { id: 'co_e_feast', p: 'cook', t: 5, req: 300, n: 'Festmahl der Titanen', mats: { fish5: 3, meat5: 3, core: 1 }, mat: 'ffeastg', qty: 4 }
-  ].forEach(r => { G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r; });
+  G.MATS.flask = { n: 'Fläschchen der Titanen', t: 5, cat: 'Fläschchen' };
 
   // ---------- Turm der Prüfungen (ab Stufe 60, endlos) ----------
   G.TOWER_N = ['Steinwächter', 'Glutgolem', 'Schattenläufer', 'Frostriese', 'Knochenfürst', 'Sturmrufer', 'Dornenbestie', 'Leerenwandler', 'Aschedrache', 'Herr des Turms'];
@@ -593,23 +464,13 @@
     t.f = f + 1;
   };
   G.towerFail = ch => { const t = G.tower(ch); t.f = G.towerStart(ch); G.log(`🗼 Gescheitert, du beginnst wieder bei Etage ${t.f}. Rekord: ${t.best}.`, 'sys'); };
-  // ---------- Edelsteine & Juwelierskunst ----------
+  // ---------- Edelsteine ----------
   const ROM = ['I', 'II', 'III'], ROM5 = ['I', 'II', 'III', 'IV', 'V'];
   G.GEM_STATS = { str: 'Blutrubin', agi: 'Tigerauge', sta: 'Erdsmaragd', int: 'Sternsaphir', spi: 'Mondperle', ap: 'Feuerjaspis', sp: 'Arkankristall', haste: 'Sturmtopas' };
   const GEM_V = [4, 7, 10], GEM_M = { ap: 2, sp: 1.2, haste: 0.1 };
   // Prozentwerte (Tempo) behalten eine Nachkommastelle
   G.gemSt = id => { const m = /^gem_([a-z]+)(\d)$/.exec(id); if (!m) return {}; const v = GEM_V[+m[2] - 1] * (GEM_M[m[1]] || 1); return { [m[1]]: G.PCT_ST[m[1]] ? Math.round(v * 10) / 10 : Math.round(v) }; };
   for (const s in G.GEM_STATS) for (let t = 1; t <= 3; t++) G.MATS[`gem_${s}${t}`] = { n: `${G.GEM_STATS[s]} ${ROM[t - 1]}`, t, cat: 'Edelstein' };
-  G.PROFS.jewel = { n: 'Juwelierskunst', i: '💎', d: 'Schleift aus Erz Edelsteine für die Sockel blauer und epischer Gegenstände. Was ein Juwelier fasst, wirkt 20 % stärker, auch bei deinen anderen Helden.' };
-  for (let t = 1; t <= 3; t++) for (const s in G.GEM_STATS) {
-    const r = { id: `jc_${s}${t}`, p: 'jewel', t, n: `${G.GEM_STATS[s]} ${ROM[t - 1]} (+${G.dec(G.gemSt(`gem_${s}${t}`)[s], G.gemSt(`gem_${s}${t}`)[s] % 1 ? 1 : 0)} ${G.STAT_N[s]})`, req: [1, 75, 150][t - 1], mats: { ['ore' + t]: 2 + t }, mat: `gem_${s}${t}`, qty: 1 };
-    G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r;
-  }
-  // Schmuck je Erzstufe: Ring und Halskette (Fertigkeit in jedem Band, Gegenstandsstufe folgt der Charakterstufe)
-  for (let t = 1; t <= 5; t++) [
-    { id: 'jc_ring' + t, p: 'jewel', t, req: (t - 1) * 60 + 10, n: `Gefasster Ring ${ROM5[t - 1]}`, mats: { ['ore' + t]: 6 }, make: { cat: 'ring', plain: 1 } },
-    { id: 'jc_neck' + t, p: 'jewel', t, req: (t - 1) * 60 + 35, n: `Gefasste Halskette ${ROM5[t - 1]}`, mats: { ['ore' + t]: 8 }, make: { cat: 'neck', plain: 1 } }
-  ].forEach(r => { G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r; });
   // Meister-Edelsteine: nur im Kopf-Sockel, wirken ab 2 weiteren gesockelten Edelsteinen (v99: leichter und stärker)
   G.META_NEED = 2;
   G.META = {
@@ -619,8 +480,6 @@
   };
   for (const id in G.META) {
     G.MATS[id] = { n: G.META[id].n, t: 3, cat: 'Edelstein' };
-    const r = { id: 'jc_' + id, p: 'jewel', t: 3, n: `${G.META[id].n} (${G.fxDesc(G.META[id].fx)})`, req: 225, mats: { ore5: 6, core: 1 }, mat: id, qty: 1 };
-    G.RECIPES.push(r); G.RECIPE_MAP[r.id] = r;
   }
   G.isMeta = id => !!G.META[id];
   // Status des Meta-Edelsteins: { id, active, n (Anzahl anderer Edelsteine) }
@@ -629,8 +488,8 @@
     for (const s of G.SLOTS) { const it = ch.eq[s]; if (!it || !it.sock) continue; it.sock.forEach(g => { if (!g) return; if (G.isMeta(g.id)) { if (s === 'head') meta = g.id; } else n++; }); }
     return meta ? { id: meta, active: n >= G.META_NEED, n } : null;
   };
-  G.dropMeta = () => { const id = G.pick(Object.keys(G.META)); G.addMat(id, 1); G.log(`💠 Meister-Edelstein: <span class="q4">${G.META[id].n}</span>`, 'loot', 'imp'); };
-  const gemScore = (ch, id) => { const st = G.gemSt(id), w = G.weights(ch); let v = 0; for (const k in st) v += st[k] * (w[k] || 0); return v; };
+  G.dropMeta = () => { const id = G.pick(Object.keys(G.META)); G.addMat(id, 1); G.log(`👁️ Meister-Edelstein: <span class="q4">${G.META[id].n}</span>`, 'loot', 'imp'); };
+  const gemScore = G.gemScore = (ch, id) => { const st = G.gemSt(id), w = G.weights(ch); let v = 0; for (const k in st) v += st[k] * (w[k] || 0); return v; };
   // Bester Edelstein-Typ für die Klasse (gewichtet zufällig) – für Beute
   G.dropGem = (ch, L) => {
     const t = L >= 58 ? 3 : L >= 40 ? 2 : 1, pool = {};
@@ -647,13 +506,13 @@
     it.sock[idx] = G.gemSet(ch, gemId);
     G.recalc(); G.dirty(); return null;
   };
-  // Von Juwelierhand gefasst: +20 % Wirkung
+  // Eingesetzt wirken Edelsteine 20 % stärker als ihr Grundwert (früher nur von Juwelierhand)
   G.GEM_CUT = 1.2;
   G.gemSet = (ch, gemId) => {
-    const st = G.gemSt(gemId), cr = !G.isMeta(gemId) && G.crafter(ch, 'jewel');
-    if (!cr) return { id: gemId, st };
+    const st = G.gemSt(gemId);
+    if (G.isMeta(gemId)) return { id: gemId, st };
     for (const k in st) st[k] = G.PCT_ST[k] ? Math.round(st[k] * G.GEM_CUT * 10) / 10 : Math.round(st[k] * G.GEM_CUT);
-    return { id: gemId, st, cut: 1 };
+    return { id: gemId, st };
   };
   // Leere Sockel der angelegten Ausrüstung mit dem besten vorhandenen Edelstein füllen
   G.autoGem = ch => {
@@ -672,44 +531,31 @@
     if (n) { G.log(`💎 ${n} ${n === 1 ? 'Edelstein' : 'Edelsteine'} automatisch eingesetzt.`, 'sys'); G.recalc(); G.dirty(); }
   };
 
-  // ---------- Aufwertung: für alle mit Gold, Schmiede selbst mit Erz und besserer Wirkung ----------
+  // ---------- Aufwertung in der Werkstatt: mit Rohstoffen günstiger ----------
   // Bis +10; auf Höchststufe als Meisteraufwertung bis +15 nur mit (viel) Gold
   G.UPGRADE_MAX = 10; G.UPGRADE_MASTER = 15;
-  G.UP_PCT = 3; G.UP_PCT_SMITH = 4;
+  G.UP_PCT = 4;
   G.upMax = ch => (ch && ch.level >= G.MAX_LEVEL ? G.UPGRADE_MASTER : G.UPGRADE_MAX);
   G.canUpgrade = (it, ch = G.char()) => it && it.k !== 'junk' && it.k !== 'bag' && !it.heir && (it.up || 0) < G.upMax(ch);
-  // self: Schmied macht es selbst (+4 % statt +3 % je Stufe). Mit Erz kostet es ihn wenig Gold, ohne Erz etwas mehr
-  // Wer die Arbeit macht: der Held selbst oder ein anderer deiner Helden mit dem Beruf (der mit der höchsten Fertigkeit)
-  G.crafter = (ch, p, min = 0) => {
-    if (ch.prof[p] !== undefined && ch.prof[p] >= min) return ch;
-    return G.acc.chars.filter(c => c !== ch && c.prof && c.prof[p] !== undefined && c.prof[p] >= min).sort((a, b) => b.prof[p] - a.prof[p])[0] || null;
-  };
-  G.byName = (ch, cr) => (cr && cr !== ch ? ` (von ${G.esc(cr.name)})` : '');
   G.upgradeCost = (ch, it) => {
-    const next = (it.up || 0) + 1, base = it.base ? it.base.ilvl : it.ilvl, master = next > G.UPGRADE_MAX;
-    const cr = G.crafter(ch, 'smith'), self = !!cr, g0 = base * base * 2 * next * next * (master ? 3 : 1), spec = cr && G.pspec(cr, 'smith') === 'armor' ? 0.75 : 1;
-    const pct = self ? G.UP_PCT_SMITH : G.UP_PCT;
-    if (!self) return { next, gold: Math.round(g0 * 1.6), master, mats: {}, self, pct };
-    const ore = { ['ore' + G.tier(base)]: next };
-    if (master) return { next, gold: Math.round(g0 * 0.75 * spec), master, mats: {}, self, pct, cr };
-    if (G.hasMats(ore)) return { next, gold: Math.round(g0 * 0.5 * spec), master, mats: ore, self, pct, cr };
-    return { next, gold: Math.round(g0 * 1.2 * spec), master, mats: {}, self, pct, cr, noOre: ore };
+    const next = (it.up || 0) + 1, base = it.base ? it.base.ilvl : it.ilvl, master = next > G.UPGRADE_MAX, pct = G.UP_PCT;
+    const g0 = base * base * 2 * next * next * (master ? 3 : 1), raw = next * G.tier(base);
+    if (master) return { next, gold: G.workGold(g0 * 0.75), master, raw: 0, pct };
+    if (G.mat('raw') >= raw) return { next, gold: G.workGold(g0 * 0.5), master, raw, pct };
+    return { next, gold: G.workGold(g0 * 1.2), master, raw: 0, pct, noRaw: raw };
   };
   G.MASTERWORK = 0.1;
   G.upgradeItem = (ch, it) => {
     if (!G.canUpgrade(it, ch)) return 'Nicht aufwertbar.';
-    const c = G.upgradeCost(ch, it);
-    if (G.acc.money < c.gold) return 'Nicht genug Gold.';
-    if (!G.hasMats(c.mats)) return 'Nicht genug Erz.';
-    G.acc.money -= c.gold;
-    for (const k in c.mats) G.acc.mats[k] -= c.mats[k];
+    const c = G.upgradeCost(ch, it), e = G.payErr(c); if (e) return e;
+    G.pay(c);
     if (!it.base) it.base = { st: Object.assign({}, it.st), armor: it.armor, min: it.min, max: it.max, ilvl: it.ilvl, n: it.n };
-    // Wirkung je Stufe merken: Schmiede-Stufen zählen mehr (ältere Teile: 3 % je Stufe)
+    // Wirkung je Stufe merken (ältere Teile: 3 % je Stufe)
     if (it.upB == null) it.upB = 0.03 * (it.up || 0);
-    // Meisterwerk: von Schmiedehand mit etwas Glück doppelte Wirkung dieser Stufe
-    const mw = c.self && G.chance(G.MASTERWORK);
+    // Meisterwerk: mit etwas Glück doppelte Wirkung dieser Stufe
+    const mw = G.chance(G.MASTERWORK);
     it.upB = Math.round((it.upB + c.pct / 100 * (mw ? 2 : 1)) * 1000) / 1000;
-    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🌟 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
+    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🌟 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
     G.lastMw = mw;
     const b = it.base, f = 1 + it.upB;
     it.up = c.next;
@@ -718,51 +564,30 @@
     if (b.min) { it.min = Math.round(b.min * f); it.max = Math.max(it.min + 1, Math.round(b.max * f)); }
     it.ilvl = b.ilvl + c.next;
     it.n = `${b.n} +${c.next}`;
-    if (c.cr) G.skillUp(c.cr, 'smith', (G.tier(b.ilvl) - 1) * 60);
     G.recalc(); G.dirty(); return null;
   };
 
-  // ---------- Sockel bohren: nur Schmiede, einmal je Teil (Armschienen, Handschuhe, Gürtel) ----------
-  G.DRILL_SLOTS = ['wrist', 'hands', 'waist']; G.DRILL_REQ = 100;
+  // ---------- Sockel bohren: einmal je Teil (Armschienen, Handschuhe, Gürtel) ----------
+  G.DRILL_SLOTS = ['wrist', 'hands', 'waist'];
   G.drillOk = it => it && G.DRILL_SLOTS.includes(it.slot) && !it.drill && it.q >= 2 && (it.sock || []).length < 3;
-  G.drillCost = it => { const t = G.tier(it.base ? it.base.ilvl : it.ilvl); return { gold: 4000 * t * t, mats: { ['ore' + t]: 4 } }; };
+  G.drillCost = it => { const t = G.tier(it.base ? it.base.ilvl : it.ilvl); return { gold: G.workGold(4000 * t * t), raw: 4 * t }; };
   G.drill = (ch, it) => {
-    const cr = G.crafter(ch, 'smith', G.DRILL_REQ);
-    if (!cr) return `Braucht einen Schmied mit Fertigkeit ${G.DRILL_REQ}.`;
     if (!G.drillOk(it)) return 'Hier lässt sich kein Sockel bohren.';
-    const c = G.drillCost(it);
-    if (G.acc.money < c.gold) return 'Nicht genug Gold.';
-    if (!G.hasMats(c.mats)) return 'Nicht genug Erz.';
-    G.acc.money -= c.gold; for (const k in c.mats) G.acc.mats[k] -= c.mats[k];
-    it.sock = (it.sock || []).concat([null]); it.drill = 1;
-    G.skillUp(cr, 'smith', G.DRILL_REQ);
+    const c = G.drillCost(it), e = G.payErr(c); if (e) return e;
+    G.pay(c); it.sock = (it.sock || []).concat([null]); it.drill = 1;
     G.recalc(); G.dirty(); return null;
   };
 
-  // ---------- Rüstungsbesatz: für alle beim Händler (70 %), Schneider nähen ihn selbst aus Stoff ----------
+  // ---------- Rüstungsbesatz: für Brust, Schultern, Beine und Füße ----------
   G.KIT_SLOTS = ['chest', 'legs', 'shoulder', 'feet'];
   G.kitOk = it => it && G.KIT_SLOTS.includes(it.slot) && it.k === 'armor';
   G.kitTier = it => G.tier(it.base ? it.base.ilvl : it.ilvl);
   G.kitSt = (t, x = 1) => ({ armor: Math.max(1, Math.round(15 * t * x)), sta: Math.max(1, Math.round(2 * t * x)) });
-  G.kitBuyCost = t => 2000 * t * t;
-  G.kitMats = t => ({ ['cloth' + t]: 4 });
-  G.kitReq = t => (t - 1) * 60;
-  G.kitBuy = (ch, it) => {
+  G.kitCost = t => ({ gold: G.workGold(1000 * t * t), raw: 4 * t });
+  G.kit = (ch, it) => {
     if (!G.kitOk(it)) return 'Passt nicht.';
-    const t = G.kitTier(it), cost = G.kitBuyCost(t);
-    if (G.acc.money < cost) return 'Nicht genug Gold.';
-    G.acc.money -= cost;
-    it.kit = { n: `Rüstungsbesatz ${ROM5[t - 1]} (gekauft)`, st: G.kitSt(t, 0.7), buy: 1 };
-    G.recalc(); G.dirty(); return null;
-  };
-  G.kitSelf = (ch, it) => {
-    const t = G.kitTier(it), cr = G.crafter(ch, 'tailor', G.kitReq(t));
-    if (!cr) return `Braucht einen Schneider mit Fertigkeit ${G.kitReq(t)}.`;
-    if (!G.kitOk(it)) return 'Passt nicht.';
-    if (!G.hasMats(G.kitMats(t))) return 'Nicht genug Stoff.';
-    for (const k in G.kitMats(t)) G.acc.mats[k] -= G.kitMats(t)[k];
-    it.kit = { n: `Rüstungsbesatz ${ROM5[t - 1]}`, st: G.kitSt(t, 1) };
-    G.skillUp(cr, 'tailor', G.kitReq(t));
+    const t = G.kitTier(it), c = G.kitCost(t), e = G.payErr(c); if (e) return e;
+    G.pay(c); it.kit = { n: `Rüstungsbesatz ${ROM5[t - 1]}`, st: G.kitSt(t) };
     G.recalc(); G.dirty(); return null;
   };
 
@@ -809,7 +634,7 @@
   G.buyHeirloom = id => {
     const h = G.HEIRLOOMS.find(x => x.id === id);
     if (G.acc.heir[id]) return 'Bereits freigeschaltet.';
-    if (G.acc.pp < h.cost) return 'Nicht genug Prestigepunkte.';
+    if (G.acc.pp < h.cost) return 'Nicht genug Ahnenpunkte.';
     G.acc.pp -= h.cost; G.acc.heir[id] = 1;
     const ch = G.char(); if (ch) G.giveHeirlooms(ch);
     G.dirty(); return null;

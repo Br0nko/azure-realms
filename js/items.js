@@ -274,9 +274,9 @@
     if (slot === 'off' && ch.eq.main && ch.eq.main.slot === '2h') { back.push(ch.eq.main); ch.eq.main = null; }
     ch.eq[slot] = it;
     back.forEach(b => {
-      // Beim automatischen Umrüsten: alte Teile nach Beute-Regeln verkaufen/entzaubern
+      // Beim automatischen Umrüsten: alte Teile nach Beute-Regeln verkaufen oder zerlegen
       if (auto && !b.lock && (G.shouldAutoSell(ch, b) || ch.inv.length >= G.capacity(ch))) {
-        if (G.acc.settings.autoDE && ch.prof.ench !== undefined && b.q >= 2 && b.q <= 4) { ch.inv.push(b); G.disenchant(ch, b, true); }
+        if (G.acc.settings.autoDE && G.canSalvage(b) && b.q <= 4) G.salvage(ch, b, true);
         else G.acc.money += b.sell;
       } else G.stash(ch, b, true);
     });
@@ -387,7 +387,7 @@
       if (up) { ch.inv.push(it); G.equipUp(ch, it, up, true, true); if (sum) sum.equipped++; else got(' <small>angelegt</small>', 'imp0'); return; }
     }
     if (G.shouldAutoSell(ch, it)) {
-      if (set.autoDE && ch.prof.ench && it.q >= 2 && it.q <= 4 && it.k !== 'junk') { G.disenchant(ch, it, !!sum); if (sum) sum.de++; return; }
+      if (set.autoDE && G.canSalvage(it) && it.q <= 4) { G.salvage(ch, it, !!sum); if (sum) sum.de++; return; }
       if (it.q >= 2) G.toBuyback(ch, it);
       G.acc.money += it.sell; if (sum) sum.sold++;
       else if (it.k !== 'junk') got(` <small>verkauft für</small> ${G.money(it.sell)}`, 'min');
@@ -411,7 +411,7 @@
   };
   G.deMany = (ch, ids) => {
     let n = 0;
-    ids.forEach(id => { const it = ch.inv.find(x => x.id === id); if (it && !it.lock && it.q >= 2 && it.k !== 'junk' && it.k !== 'bag') { G.disenchant(ch, it, true); n++; } });
+    ids.forEach(id => { const it = ch.inv.find(x => x.id === id); if (G.canSalvage(it)) { G.salvage(ch, it, true); n++; } });
     return n;
   };
 
@@ -470,7 +470,7 @@
   const isGear = it => it.k !== 'junk' && it.k !== 'bag', cap = t => t[0].toUpperCase() + t.slice(1);
   const itemHead = G.itemHead = (ch, it) => {
     const gear = isGear(it), kind = it.k === 'junk' ? 'Plunder' : it.k === 'bag' ? 'Tasche' : [G.SLOT_N[it.slot] || it.slot, it.k === 'weapon' ? G.WEAP[it.t].tn : it.k === 'armor' && G.ARMOR_SLOTS.includes(it.slot) ? G.ARMOR_N[it.t] : '', it.req > 1 ? `<span class="nw${it.req > ch.level ? ' bad' : ''}">ab Stufe ${it.req}</span>` : ''].filter(Boolean).join(' · ');
-    return G.UI.mHead(G.itemIcon(it), G.esc(it.n), kind, gear && it.ilvl ? `<span class="eqlv"><b>${it.ilvl}</b><span class="small muted">Stufe</span></span>` : '', { ic: `qb${it.q}`, tc: `q${it.q}` });
+    return G.UI.mHead(G.itemIcon(it), G.esc(it.n), kind, gear && it.ilvl ? `<span class="eqlv"><b>${it.ilvl}</b><span class="small muted">iLvl</span></span>` : '', { ic: `qb${it.q}`, tc: `q${it.q}` });
   };
   // Alle Werte eines Teils: [Name, Zahl, Anzeige, wichtig für die Klasse]
   const PCT = { crit: 1, hit: 1, haste: 1 }, statName = k => (G.STAT_N[k] || k).replace(/^%\s/, '');
@@ -507,13 +507,13 @@
     if (it.kit) L.push(`🧵 ${G.esc(it.kit.n)}${ch && G.enchDesc ? ': ' + G.enchDesc(it.kit.st) : ''}`);
     if (it.mw && ch) L.push(`<span class="gold">🌟 Meisterwerk${it.mw > 1 ? ` ×${it.mw}` : ''}</span>`);
     const free = (it.sock || []).filter(g => !g).length;
-    (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `💠 ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + (g.cut ? ' ★' : '') + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
+    (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `👁️ ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
     if (free) L.push(`<span class="muted">○ ${free > 1 ? free + ' leere' : 'Leerer'} Sockel</span>`);
     if (it.uniq && G.SAGA_MAP && G.SAGA_MAP[it.uniq]) L.push(`<span class="gold">📖 Einzigartig${ch ? `: Lohn der Saga „${G.esc(G.SAGA_MAP[it.uniq].n)}“` : ''}</span>`);
     if (it.fx) L.push(G.fxDesc(it.fx));
     if (it.up) L.push(`<span class="gold">Aufgewertet +${it.up}</span>`);
     if (it.heir) L.push(`<span class="gold">✧ Erbstück${ch ? ', wächst mit deiner Stufe' : ''}</span>`);
-    if (it.lock) L.push(`<span class="gold">🔒 Geschützt${ch ? ' vor Verkaufen und Entzaubern' : ''}</span>`);
+    if (it.lock) L.push(`<span class="gold">🔒 Geschützt${ch ? ' vor Verkaufen und Zerlegen' : ''}</span>`);
     return L;
   };
   // Meister-Edelstein, der noch nicht wirkt
@@ -534,7 +534,7 @@
     try {
       const ch2 = Object.assign({}, ch, { eq: G.eqWith(ch, it, s) }), S0 = G.calcStats(ch, null), S1 = G.calcStats(ch2, null), dd = G.estDps(ch2, S1) - G.estDps(ch, S0);
       const f = (v, n, F) => { const z = Math.abs(v) < 0.05; return `<div><b class="${z ? 'muted' : v > 0 ? 'good' : 'bad'}">${z ? '±0' : (v > 0 ? '+' : '−') + F(Math.abs(v))}</b><span>${n}</span></div>`; };
-      sum = `<div class="keystats n3 icsum">${f(G.gearGain(ch, it, s), 'Insgesamt', v => G.dec(v, 1) + ' %')}${f(dd, 'Schaden/Sek.', v => G.dec(v, 1))}${f(S1.hp - S0.hp, 'Gesundheit', G.fmt)}</div>`;
+      sum = `<div class="keystats n3 icsum">${f(G.gearGain(ch, it, s), 'Insgesamt', v => G.dec(v, 1) + ' %')}${f(dd, 'DPS', v => G.dec(v, 1))}${f(S1.hp - S0.hp, 'Gesundheit', G.fmt)}</div>`;
     } catch (e) { /* Vorschau optional */ }
     // Werteliste: alt blass, neu farbig mit Pfeil
     const a = cur ? vals(cur, w) : {}, b = vals(it, w), keys = ['dps', 'spd', 'armor'].concat(STAT_ORDER), all = keys.concat(Object.keys(Object.assign({}, a, b)).filter(k => !keys.includes(k))).filter(k => a[k] || b[k]);

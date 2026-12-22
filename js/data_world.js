@@ -4,7 +4,7 @@
   const mod = k => (((G.S && G.S.mod[k]) || 0) / 100);
 
   // ---------- Gegenstände schützen ----------
-  // Geschützte Teile werden weder verkauft noch entzaubert, auch nicht automatisch
+  // Geschützte Teile werden weder verkauft noch zerlegt, auch nicht automatisch
   G.toggleLock = it => { if (!it || it.k === 'junk') return; if (it.lock) delete it.lock; else it.lock = 1; G.save(); G.dirty(); };
   // Passendes, tragbares Teil für eine Klasse
   G.fitItem = (ch, o) => {
@@ -21,8 +21,8 @@
   };
 
   // ---------- Fenster öffnen sich nach und nach (nur beim ersten Charakter spürbar) ----------
-  G.UNLOCK = { map: 3, profs: 5, fame: 10 };
-  G.UNLOCK_N = { map: 'Karte', profs: 'Berufe', fame: 'Ruhm' };
+  G.UNLOCK = { map: 3, shop: 3, fame: 10 };
+  G.UNLOCK_N = { map: 'Karte', shop: 'Händler', fame: 'Ruhm' };
   G.tabOpen = t => !G.UNLOCK[t] || (G.acc.top || 0) >= G.UNLOCK[t];
   G.unlockCheck = (ch, quiet) => {
     const A = G.acc, was = A.top || 0; if (ch.level <= was) return;
@@ -91,7 +91,10 @@
   G.runLevel = (ch, d) => (d.raid ? G.MAX_LEVEL : G.clamp(ch.level, d.lv[0], d.lv[1]));
   G.firstClear = (ch, r) => {
     const d = r.d, F = ch.dfirst || (ch.dfirst = {}); if (F[d.id]) return;
-    F[d.id] = 1; if (d.raid) return;
+    const blue0 = G.orderOk && G.orderOk(ch, G.ORDER_Q[1]);
+    F[d.id] = 1;
+    if (blue0 && !G.orderOk(ch, G.ORDER_Q[1])) G.log('⚒️ Die Werkstatt fertigt dir jetzt auch blaue Teile (Händler → Werkstatt).', 'sys', 'imp');
+    if (d.raid) return;
     const ilvl = r.L + 5, xp = Math.round(G.firstXp(r.L) * (1 + mod('xpPct')));
     // Zwei Fundstücke dieses Dungeons, die zur Klasse passen, dazu ein freies Teil
     const items = [], pool = d.loot.slice();
@@ -109,10 +112,10 @@
   // Nächster lohnender Dungeon auf dem Weg nach oben: passend zur Stufe und in diesem Leben noch nicht geschafft
   G.nextDungeon = ch => (ch.level >= G.MAX_LEVEL ? null : G.DUNGEONS.find(d => !(ch.dfirst || {})[d.id] && ch.level >= d.lv[0] + 1 && ch.level <= d.lv[1] + 1) || null);
 
-  // ---------- Der Weg auf Stufe 60: Dungeons, Schlachtzüge, Wiedergeburt ----------
+  // ---------- Der Weg auf Stufe 60: Dungeons, Raids, Wiedergeburt ----------
   G.endPath = ch => {
     const F = ch.dfirst || {}, part = (n, i, list, go) => ({ n, i, go, list: list.map(d => ({ d, ok: !!F[d.id] })), ok: list.every(d => F[d.id]) });
-    const P = [part('Dungeons', '🏰', G.DUNGEONS.filter(d => d.lv[1] >= G.MAX_LEVEL), 'map|dungeon'), part('Schlachtzüge', '🐉', G.RAIDS, 'map|raid'), { n: 'Wiedergeburt', i: '✦', go: 'fame|prestige', list: [], ok: false }];
+    const P = [part('Dungeons', '🏰', G.DUNGEONS.filter(d => d.lv[1] >= G.MAX_LEVEL), 'map|dungeon'), part('Raids', '🐉', G.RAIDS, 'map|raid'), { n: 'Wiedergeburt', i: '✦', go: 'fame|prestige', list: [], ok: false }];
     const at = P.findIndex(p => !p.ok), o = P[at].list.find(x => !x.ok);
     return { steps: P, at, next: o ? o.d : null };
   };
@@ -150,11 +153,9 @@
       const gold = Math.round(G.mobMoney(c.L) * d.gold * G.rnd(0.8, 1.25) * (1 + mod('goldPct')));
       G.acc.money += gold; out.gold += gold; G.stat('gold', gold);
       const tier = G.tier(c.L), give = (id, n) => { G.addMat(id, n); out.mats[id] = (out.mats[id] || 0) + n; };
-      // Erst der Rohstoff des Ortes (reichlich), dann ein zufälliger
-      const sp = G.ZONE_SPEC[c.z], amt = () => Math.max(1, Math.round(d.mats / 2 * G.rnd(0.7, 1.3)));
-      give((sp || G.pick(['ore', 'herb', 'cloth', 'fish', 'meat'])) + tier, Math.round(amt() * (sp ? 1.5 : 1)));
-      give(G.pick(['ore', 'herb', 'cloth', 'fish', 'meat']) + tier, amt());
-      if (c.t !== 'wood') give((c.t === 'gold' ? 'shard' : 'ess') + tier, 1);
+      // Rohstoffe reichlich, ab Silber auch Essenz
+      give('raw', Math.max(1, Math.round(d.mats * tier * G.rnd(0.7, 1.3))));
+      if (c.t !== 'wood') give('ess', (c.t === 'gold' ? 4 : 2) * tier);
       if (c.L >= 20 && G.chance(d.gem)) give('gem_' + G.gemFor(ch) + (c.L >= 58 ? 3 : c.L >= 40 ? 2 : 1), 1);
       G.chestCurio(ch, c, out);
       if (G.chance(d.item) || !G.acc.stats.chests) {
@@ -162,7 +163,7 @@
         const q = d.epic && c.L >= 58 && G.chance(d.epic) ? 4 : G.chance(d.blue * G.clamp(0.3 + c.L / 40, 0.3, 1)) ? 3 : 2;
         const it = G.chestItem(ch, c, q);
         const m0 = G.acc.money; G.gainItem(ch, it);
-        out.items.push({ it, s: G.SLOTS.some(s => ch.eq[s] === it) ? 'angelegt' : ch.inv.includes(it) ? 'in den Taschen' : G.acc.money > m0 ? 'verkauft' : 'entzaubert' });
+        out.items.push({ it, s: G.SLOTS.some(s => ch.eq[s] === it) ? 'angelegt' : ch.inv.includes(it) ? 'in den Taschen' : G.acc.money > m0 ? 'verkauft' : 'zerlegt' });
       }
       if (!all) break;
     }
@@ -172,9 +173,8 @@
   // Passende Edelstein-Art für die Klasse (gewichtet zufällig)
   G.gemFor = ch => { const w = G.weights(ch), pool = {}; for (const s in G.GEM_STATS) if ((w[s] || 0) > 0) pool[s] = w[s] * w[s]; return Object.keys(pool).length ? G.pickW(pool) : 'sta'; };
 
-  // ---------- Fahrender Händler ----------
-  // Alle 4 Std. neue Waren, davon 3 Std. vor Ort
-  G.TR_EVERY = 4 * 3600e3; G.TR_STAY = 3 * 3600e3; G.TR_LVL = 10;
+  // ---------- Händlerware: wechselt nach einer Stunde Spielzeit und bei jedem Stufenaufstieg ----------
+  G.TR_EVERY = 3600; G.TR_LVL = 10;
   // Preis in Vielfachen dessen, was ein Gegner der eigenen Stufe einbringt, auf zwei Stellen gerundet
   const trPrice = (ch, x) => { const v = G.mobMoney(ch.level) * x, p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.round(v / p) * p; };
   // Zwei Ausrüstungsteile für verschiedene Plätze: aus vielen Entwürfen die, die dem Helden am meisten bringen
@@ -188,39 +188,37 @@
     return [c[0], b].filter(Boolean).map(x => ({ k: 'item', it: x.it, n: 1, price: trPrice(ch, x.it.q >= 4 ? 320 : 130) }));
   }
   function trGoods(ch) {
-    const L = ch.level, tier = G.tier(L), gt = L >= 58 ? 3 : L >= 40 ? 2 : 1, P = x => trPrice(ch, x), has = p => ch.prof[p] !== undefined;
+    const L = ch.level, tier = G.tier(L), gt = L >= 58 ? 3 : L >= 40 ? 2 : 1, P = x => trPrice(ch, x);
     const off = trGear(ch), w = G.weights(ch), gem = Object.keys(G.GEM_STATS).sort((a, b) => (w[b] || 0) * G.gemSt(`gem_${b}1`)[b] - (w[a] || 0) * G.gemSt(`gem_${a}1`)[a])[0];
     off.push({ k: 'mat', id: 'gem_' + gem + gt, n: 1, price: P(55) });
-    const pt = G.clamp(Math.ceil(L / 12), 1, 5);
-    off.push({ k: 'mat', id: (G.resType() === 'mana' && G.chance(0.4) ? 'mp' : 'hp') + pt, n: 5, price: P(15) });
-    // Rohstoffe für die eigenen Berufe; Erz braucht jeder zum Aufwerten
-    off.push({ k: 'mat', id: G.pick(['ore'].concat(has('alch') ? ['herb'] : [], has('tailor') ? ['cloth'] : [])) + tier, n: 12, price: P(24) });
-    if (has('ench')) { const s = G.chance(0.5); off.push({ k: 'mat', id: (s ? 'shard' : 'ess') + tier, n: 2, price: P(s ? 70 : 45) }); }
-    if (L >= 58 && G.mainProfs(ch).length) off.push({ k: 'mat', id: 'core', n: 2, price: P(110) });
-    else if (G.chance(0.5)) off.push({ k: 'chest', id: 'silver', n: 1, L, price: P(50) });
+    // Rohstoffe oder Essenz für die Werkstatt
+    if (G.chance(0.5)) off.push({ k: 'mat', id: 'raw', n: 12 * tier, price: P(24) }); else off.push({ k: 'mat', id: 'ess', n: 4 * tier, price: P(40) });
+    if (G.chance(0.5)) off.push({ k: 'chest', id: 'silver', n: 1, L, price: P(50) });
     return off;
   }
   // Gegen Gold andere Waren zeigen lassen; jedes Mal je Besuch doppelt so teuer
-  G.traderRollCost = ch => trPrice(ch, 40 * Math.pow(2, (G.acc.trader && G.acc.trader.n) || 0));
+  G.traderRollCost = ch => trPrice(ch, 40 * Math.pow(2, (ch.trader && ch.trader.n) || 0));
   G.traderRoll = ch => {
-    if (!G.trader(ch).here) return 'Der Händler ist weitergezogen.';
+    if (!G.trader(ch).here) return 'Die Ware gibt es erst ab Stufe ' + G.TR_LVL + '.';
     const c = G.traderRollCost(ch); if (G.acc.money < c) return 'Nicht genug Gold.';
-    G.acc.money -= c; G.acc.trader.n = (G.acc.trader.n || 0) + 1; G.acc.trader.off = trGoods(ch);
+    G.acc.money -= c; ch.trader.n = (ch.trader.n || 0) + 1; ch.trader.off = trGoods(ch);
     G.save(); G.dirty(); return null;
   };
+  // Jeder Held hat seine eigene Ware (Heldenwechsel ändert nichts); die Zeit zählt nur, während gespielt wird
+  const playT = () => (G.acc.stats && G.acc.stats.time) || 0;
   G.trader = ch => {
-    const now = Date.now(), k = Math.floor(now / G.TR_EVERY), t0 = k * G.TR_EVERY, here = ch.level >= G.TR_LVL && now < t0 + G.TR_STAY;
-    if (here && (!G.acc.trader || G.acc.trader.k !== k)) G.acc.trader = { k, off: trGoods(ch), seen: 0 };
-    return { here, until: t0 + G.TR_STAY, next: t0 + G.TR_EVERY, off: here ? G.acc.trader.off : [] };
+    const here = ch.level >= G.TR_LVL, now = playT(); let T = ch.trader;
+    if (here && (!T || T.L !== ch.level || now - T.t0 >= G.TR_EVERY)) T = ch.trader = { L: ch.level, t0: now, off: trGoods(ch), seen: 0, told: T && T.L !== ch.level ? 1 : 0, n: 0 };
+    return { here, left: here ? Math.max(0, T.t0 + G.TR_EVERY - now) : 0, off: here ? T.off : [], seen: here ? T.seen : 1, T };
   };
-  // Hinweis bei Ankunft (einmal je Besuch)
+  // Hinweis bei neuer Ware (einmal; beim Stufenaufstieg nur der Punkt am Reiter)
   G.traderCheck = ch => {
-    const t = G.trader(ch); if (!t.here || G.acc.trader.told) return;
-    G.acc.trader.told = 1; G.log('🧳 Ein Fahrender Händler schlägt sein Lager auf (Taschen → Händler).', 'sys', 'imp'); G.event && G.event('🧳 Der Fahrende Händler ist eingetroffen.', 'sys'); G.dirty();
+    const t = G.trader(ch); if (!t.here || t.T.told) return;
+    t.T.told = 1; G.log('🧳 Der Händler hat neue Ware (Händler → Ware).', 'sys', 'imp'); G.dirty();
   };
   G.traderBuy = (ch, i) => {
     const t = G.trader(ch), o = t.off[i];
-    if (!t.here || !o) return 'Der Händler ist weitergezogen.';
+    if (!t.here || !o) return 'Die Ware gibt es erst ab Stufe ' + G.TR_LVL + '.';
     if (o.sold) return 'Schon verkauft.';
     if (G.acc.money < o.price) return 'Nicht genug Gold.';
     if (o.k === 'item' && ch.inv.length >= G.capacity(ch)) return 'Taschen sind voll.';
@@ -262,15 +260,15 @@
     const hx = Math.max(0, ...Object.values(ch.hmax || {})), T = G.tower(ch), D = G.delve(ch);
     // Jeder Modus hat seine Rolle (r): wofür er sich lohnt
     const g = [
-      { id: 'path', i: '🏰', n: 'Dungeons auf Stufe 60', r: 'Erste Ausrüstung für den Schlachtzug', s: P.steps[0].ok ? '✓ alle geschafft' : `${cnt(P.steps[0])} geschafft`, ok: P.steps[0].ok, go: 'map|dungeon' },
-      { id: 'raid', i: '🐉', n: 'Schlachtzüge', r: 'Set-Teile und die beste Ausrüstung', s: P.steps[1].ok ? '✓ beide bezwungen' : `${cnt(P.steps[1])} bezwungen`, ok: P.steps[1].ok, go: 'map|raid' },
+      { id: 'path', i: '🏰', n: 'Dungeons auf Stufe 60', r: 'Erste Ausrüstung für den Raid', s: P.steps[0].ok ? '✓ alle geschafft' : `${cnt(P.steps[0])} geschafft`, ok: P.steps[0].ok, go: 'map|dungeon' },
+      { id: 'raid', i: '🐉', n: 'Raids', r: 'Set-Teile und die beste Ausrüstung', s: P.steps[1].ok ? '✓ beide bezwungen' : `${cnt(P.steps[1])} bezwungen`, ok: P.steps[1].ok, go: 'map|raid' },
       { id: 'saga', i: '📖', n: 'Heldensagen', r: 'Relikte und Ruhm', s: sagaOpen ? `${sagaOpen} noch nie vollendet` : pathOpen > 0 ? `${pathOpen} Relikte noch offen` : epiOpen ? `${epiOpen} Epiloge offen` : '✓ alles erreicht', ok: !sagaOpen && !pathOpen && !epiOpen, go: 'map|saga', x: sagaLife ? `${sagaLife} in diesem Leben offen` : '' },
       { id: 'curio', i: '🏺', n: 'Sammlung', r: 'Ruhm', s: `${have}/${G.CURIO_N} Stücke, ${G.CURIO_SETS.length - setsOpen.length}/${G.CURIO_SETS.length} Sammlungen`, ok: !setsOpen.length, go: 'fame|curio', x: zMiss ? `Am nächsten dran: ${G.chestPlace(zMiss.z)} (${G.curioCount(zMiss)}/${zMiss.items.length})` : '' },
       { id: 'mast', i: '🗺️', n: 'Gebietsmeisterschaft', r: 'Ruhm und Vorteile im Gebiet', s: `${mastN}/${G.MAST_Z.length} Gebiete gemeistert`, ok: mastN >= G.MAST_Z.length, go: 'map|zone' },
       { id: 'hero', i: '🔥', n: 'Heroische Stufen', r: 'Bessere Ausrüstung', s: hx ? `bis +${hx} frei` : 'nach dem ersten Abschluss', ok: false, go: 'map|dungeon' },
       { id: 'delve', i: '⛏️', n: 'Tiefe Stollen', r: 'Rohstoffe und Edelsteine', s: D.best ? `Rekord Tiefe ${D.best}` : 'noch nicht betreten', ok: false, go: 'map|delve' },
       { id: 'tower', i: '🗼', n: 'Turm', r: `Ruhm: +${G.FAME.tower} je 10 Etagen`, s: T.best ? `Rekord Etage ${T.best}` : 'noch nicht betreten', ok: false, go: 'map|tower' },
-      { id: 'reb', i: '✦', n: 'Wiedergeburt', r: 'Prestigepunkte für den Ahnenbaum', s: `jetzt +${G.prestigePoints(ch)} ✦`, ok: false, go: 'fame|prestige' }
+      { id: 'reb', i: '✦', n: 'Wiedergeburt', r: 'Ahnenpunkte für den Ahnenbaum', s: `jetzt +${G.prestigePoints(ch)} ✦`, ok: false, go: 'fame|prestige' }
     ];
     // Empfehlung: zuerst der Weg auf 60, dann Sagen und Epiloge, dann die Sammlung, sonst die Wiedergeburt
     const rec = !P.steps[0].ok ? 'path' : !P.steps[1].ok ? 'raid' : (sagaOpen && sagaLife) || epiOpen ? 'saga' : setsOpen.length && have < G.CURIO_N * 0.5 ? 'curio' : 'reb';

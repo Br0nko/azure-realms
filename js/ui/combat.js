@@ -43,7 +43,7 @@ function combatShell() {
   <div class="panel clogp"><div class="unit"><span class="seg mini" style="justify-content:flex-start"><button id="clog" data-act="sub" data-v="combat|log">📜 Log</button><button id="cdmg" data-act="sub" data-v="combat|dmg">📊 Auswertung</button></span>
       <select id="lfsel" data-set="logFilter" class="sm" aria-label="Log filtern">${[[1, 'Kämpfe'], [0, 'Treffer'], [2, 'Wichtiges'], [3, 'Automatik']].map(([v, n]) => `<option value="${v}" ${G.acc.settings.logFilter === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <button id="dreset" class="sm" data-act="dmgReset">Schaden zurücksetzen</button></div>
-    <div class="log" id="log" style="margin-top:6px"></div><button id="lnew" class="sm" data-act="logTop">⬆️ Neues</button><div id="dmgt" style="margin-top:6px"></div></div></div>`;
+    <div class="log mt6" id="log"></div><button id="lnew" class="sm" data-act="logTop">⬆️ Neues</button><div class="mt6" id="dmgt"></div></div></div>`;
 }
 // ---------- Log ----------
 // Symbol eines Treffers: aus der Fähigkeit gleichen Namens, sonst nach Art
@@ -118,7 +118,7 @@ function dmgTable(C) {
   const tot = rows.reduce((s, [, x]) => s + x.sum, 0);
   if (!tot) return '<div class="small muted">Noch kein Schaden verursacht.</div>';
   const ft = Math.max(1, (C.ses.fightT || 0) - (C.dmgT0 || 0));
-  return `<div class="unit small mb6"><span>Gesamt <b>${G.fmt(tot)}</b></span><span>im Kampf <b class="gold">${G.fmt(tot / ft)}</b> Schaden/Sek.</span></div>
+  return `<div class="unit small mb6"><span>Gesamt <b>${G.fmt(tot)}</b></span><span>im Kampf <b class="gold">${G.fmt(tot / ft)}</b> DPS</span></div>
     <div class="dmgt">${rows.map(([n, s]) => {
       const p = s.sum / tot * 100, hits = s.n + (s.miss || 0);
       return `<div class="drow"><div class="unit small"><b>${G.esc(n)}</b><span>${G.fmt(s.sum)} · <b>${G.dec(p, 1)} %</b></span></div>
@@ -153,22 +153,16 @@ G.nextGoal = ch => {
   if (sr) return { t: `Saga: ${G.esc(sr)}`, act: 'goSub', v: 'map|saga', i: '📖' };
   const nc = G.acc.chests.length;
   if (nc) return { t: `${nc} ${nc === 1 ? 'Schatztruhe' : 'Schatztruhen'} öffnen`, act: 'goSub', v: 'bags|inv' };
-  const ord = G.acc.orders && G.acc.orders.list.find(o => (G.acc.mats[o.mat] || 0) >= o.n);
-  if (ord) return { t: `📦 Auftrag bereit: ${ord.n}× ${G.MATS[ord.mat].n} abliefern`, act: 'tab', v: 'profs' };
   const tp = G.talentPoints(ch);
   if (tp > 0) return { t: `${tp} Talentpunkt${tp > 1 ? 'e' : ''} verteilen`, act: 'goSub', v: 'hero|tal' };
   const pf = G.paraFree(ch);
   if (pf > 0) return { t: `${pf} Paragon-Punkt${pf > 1 ? 'e' : ''} verteilen`, act: 'goSub', v: 'hero|tal' };
   if (G.fameChOpen()) return { t: 'Ruhm-Meilenstein wählen', act: 'goSub', v: 'fame|ms' };
-  if (G.trader(ch).here && !G.acc.trader.seen) return { t: 'Ein Fahrender Händler ist da', act: 'goSub', v: 'bags|shop' };
+  if (G.tabOpen('shop') && !G.trader(ch).seen) return { t: 'Neue Ware beim Händler', act: 'goSub', v: 'shop|buy' };
   const tc = G.trainTotal(ch);
   if (tc > 0) return { t: `Neue Ränge beim Lehrer${money >= tc ? '' : ' (noch ' + G.money(tc - money) + ' sparen)'}`, act: 'goSub', v: 'hero|abil' };
-  for (const p in ch.prof) {
-    const nx = G.profNext(ch, p);
-    if (nx && nx.okSkill && nx.okLvl) return { t: `${G.PROFS[p].n}: Rang ${nx.r.n} beim Lehrer lernen${nx.okGold ? '' : ' (' + G.money(nx.r.cost) + ')'}`, act: 'tab', v: 'profs' };
-  }
   const mt = G.MOUNTS[(ch.mount || 0) + 1];
-  if (mt && L >= mt.lvl && money >= mt.price) return { t: `${mt.n} jetzt kaufbar!`, act: 'goSub', v: 'bags|shop' };
+  if (mt && L >= mt.lvl && money >= mt.price) return { t: `${mt.n} jetzt kaufbar!`, act: 'goSub', v: 'shop|buy' };
   // Dungeons: der erste Abschluss ist der beste Weg zu Erfahrung und Ausrüstung
   const run = ch.loc.type === 'dungeon', nd = G.nextDungeon(ch);
   if (nd && ch.loc.id !== nd.id) return { t: `Neuer Dungeon: ${nd.n} <span class="nw">(+${G.fmt(G.firstXp(G.runLevel(ch, nd)))} EP)</span>`, act: 'goSub', v: 'map|dungeon', i: '🏰' };
@@ -176,12 +170,11 @@ G.nextGoal = ch => {
   if (L >= G.DELVE.lvl && !G.delve(ch).runs && !dr && ch.loc.type === 'zone') return { t: 'Neu auf der Karte: die Tiefen Stollen', act: 'goSub', v: 'map|delve' };
   const empty = ['neck', 'back', 'ring1', 'ring2', 'trinket1', 'trinket2'].concat(G.ARMOR_SLOTS).filter(s => !ch.eq[s]);
   if (empty.length && L >= 20) return { t: `Leerer Platz: ${[...new Set(empty.map(s => G.SLOT_N[s]))].slice(0, 3).join(', ')}. Dungeons und seltene Gegner helfen`, act: 'goSub', v: 'hero|gear' };
-  if (L >= 6 && L < 20 && !G.mainProfs(ch).length && money >= G.PROF_RANKS[0].cost) return { t: 'Ersten Beruf lernen', act: 'tab', v: 'profs' };
   if (L < G.MAX_LEVEL) {
     // Ganz am Anfang steht das Abenteuer, nicht das Menü
     const z0 = ch.loc.type === 'zone' && G.ZONE_MAP[ch.loc.id];
     if (z0 && L < 3 && (ch.q[z0.id] || { i: 0 }).i < G.zoneQuests(z0).length) return { t: `Befreie ${z0.n} von „${z0.boss}“`, act: 'qList', v: '', i: '⚔️' };
-    if (mt && L >= mt.lvl && money >= mt.price * 0.5) return { t: `${mt.n}: noch ${G.money(mt.price - money)} sparen`, act: 'goSub', v: 'bags|shop' };
+    if (mt && L >= mt.lvl && money >= mt.price * 0.5) return { t: `${mt.n}: noch ${G.money(mt.price - money)} sparen`, act: 'goSub', v: 'shop|buy' };
     const nxt = G.CLASSES[ch.cls].abil.map(id => G.ABIL[id]).filter(a => !a.talent && a.lvl > L).sort((a, b) => a.lvl - b.lvl)[0];
     const win = Object.keys(G.UNLOCK).find(t => !G.tabOpen(t));
     if (win && (!nxt || G.UNLOCK[win] <= nxt.lvl)) return { t: `Stufe ${G.UNLOCK[win]}: Fenster ${G.UNLOCK_N[win]} öffnet sich`, act: 'tab', v: win };
@@ -323,14 +316,14 @@ function rateTiles(ch, C) {
   const gph = ok ? s.money / h : 0, gold = !ok ? '–' : G.money(gph >= 1e6 ? Math.round(gph / 1e4) * 1e4 : gph >= 1e4 ? Math.round(gph / 100) * 100 : Math.round(gph));
   const dmg = Object.values(C.abStats).reduce((a, x) => a + x.sum, 0), ft = (s.fightT || 0) - (C.dmgT0 || 0);
   const tile = (v, n, c) => `<div><b${c ? ` class="${c}"` : ''}>${v}</b><span>${n}</span></div>`;
-  return tile(time, max ? `bis Paragon ${p.lvl + 1}` : `bis Stufe ${ch.level + 1}`) + tile(ok ? G.fmt(xph) : '–', 'EP/Std.', 'xp') + tile(gold, 'Gold/Std.') + tile(ft >= 3 ? G.fmt(dmg / ft) : '–', 'Schaden/Sek.', 'dmg');
+  return tile(time, max ? `bis Paragon ${p.lvl + 1}` : `bis Stufe ${ch.level + 1}`) + tile(ok ? G.fmt(xph) : '–', 'EP/Std.', 'xp') + tile(gold, 'Gold/Std.') + tile(ft >= 3 ? G.fmt(dmg / ft) : '–', 'DPS', 'dmg');
 }
 function updateCombat(ch) {
   const C = G.C, S = G.S; if (!C || !S) return;
   const cls = G.CLASSES[ch.cls], now = Date.now();
   const run = C.run, heroN = run && run.N;
   $('locn').textContent = G.locName(ch);
-  setH('locmode', ({ zone: G.hardZone(ch) ? 'Schweres Gebiet' : 'Questgebiet', raid: 'Schlachtzug', tower: 'Turm', delve: `Tiefe ${(G.delveRun(ch) || {}).d || 1}` }[ch.loc.type] || 'Dungeon') + (heroN ? ` · <span class="gold">Heroisch +${heroN}</span>` : ''));
+  setH('locmode', ({ zone: G.hardZone(ch) ? 'Schweres Gebiet' : 'Questgebiet', raid: 'Raid', tower: 'Turm', delve: `Tiefe ${(G.delveRun(ch) || {}).d || 1}` }[ch.loc.type] || 'Dungeon') + (heroN ? ` · <span class="gold">Heroisch +${heroN}</span>` : ''));
   setH('quest', placeHtml(ch, C));
   // Held
   const hpP = pct(C.hp, S.hp), dead = C.phase === 'dead';
