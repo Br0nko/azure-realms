@@ -163,7 +163,7 @@
   // Lohn je Schritt: etwa so viel wie sechs passende Siege
   const stepPay = (ch, x) => {
     if (x.k === 'go' || x.k === 'pick') return '';
-    const xp = Math.round(G.mobXp(ch.level, ch.level) * 6 * (1 + mod('xpPct'))), gold = Math.round(G.mobMoney(ch.level) * 8 * (1 + mod('goldPct')));
+    const xp = Math.round(G.mobXp(ch.level, ch.level) * 6 * (1 + mod('xpPct'))), gold = Math.round(G.mobGold(ch.level) * 8 * (1 + mod('goldPct')));
     G.acc.money += gold; G.stat('gold', gold); if (G.C) G.C.ses.money += gold;
     if (xp > 0) G.gainXp(ch, xp);
     return ` +${G.money(gold)}${xp > 0 ? `, +${G.fmt(xp)} EP` : ''}`;
@@ -181,7 +181,7 @@
     const A = G.sagaSt(ch), path = st.path || 'a';
     A.done[S.id] = 1; A.on = null; delete A.s[S.id];
     const xp = ch.level < G.MAX_LEVEL ? Math.round(G.xpNeed(ch.level) * 0.3 * (1 + mod('xpPct'))) : Math.round(G.mobXp(60, 60) * 40);
-    const gold = Math.round(G.mobMoney(ch.level) * 60 * (1 + mod('goldPct')));
+    const gold = Math.round(G.mobGold(ch.level) * 60 * (1 + mod('goldPct')));
     G.acc.money += gold; G.stat('gold', gold); if (G.C) G.C.ses.money += gold;
     G.gainRep(G.repFor(ch), 1000);
     const AS = G.acc.saga || (G.acc.saga = {}), first = !AS[S.id];
@@ -280,7 +280,7 @@
     const S = G.SAGA_MAP[m.saga]; if (!S) return;
     const A = G.acc.relicLv || (G.acc.relicLv = {}), lv = Math.min(G.RELIC_MAX, Math.max(G.relicLv(S.id), m.epi) + 1);
     A[S.id] = lv;
-    const gold = Math.round(G.mobMoney(ch.level) * 40 * (1 + mod('goldPct')));
+    const gold = Math.round(G.mobGold(ch.level) * 40 * (1 + mod('goldPct')));
     G.acc.money += gold; G.stat('gold', gold); if (G.C) G.C.ses.money += gold;
     const names = ['a', 'b'].filter(p => G.sagaGot(S.id, p)).map(p => S.rw[p].n).join(' und ');
     G.log(`📖 Epilog von <b>${S.n}</b> bestanden! ${names ? `<span class="q4">${G.esc(names)}</span>: Relikt-Stufe ${lv}` : `Relikt-Stufe ${lv}`} (+${G.FAME.relic} Ruhm), dazu ${G.money(gold)}.`, 'lvl', 'imp');

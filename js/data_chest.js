@@ -157,7 +157,7 @@
     const pool = G.curiosAt(c.z); if (!pool.length || !G.chance(G.CHESTS[c.t].curio * (1 + mod('dropPct')))) return;
     const miss = pool.filter(x => !G.curioHas(x.id)), cu = miss.length && G.chance(0.75) ? G.pick(miss) : G.pick(pool), S = G.CURIO_SET_MAP[cu.set];
     if (G.curioHas(cu.id)) {
-      const gold = Math.round(G.mobMoney(c.L) * 20 * (1 + mod('goldPct')));
+      const gold = Math.round(G.mobGold(c.L) * 20 * (1 + mod('goldPct')));
       G.acc.money += gold; out.gold += gold; G.stat('gold', gold);
       out.curios.push({ c: cu, dup: gold });
       return;

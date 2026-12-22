@@ -122,9 +122,9 @@
 
   // ---------- Schatztruhen (für alle Helden) ----------
   G.CHESTS = {
-    wood: { n: 'Holztruhe', i: '📦', q: 1, w: 50, gold: 16, mats: 6, gem: 0.1, item: 0.6, blue: 0.15, curio: 0.2 },
-    silver: { n: 'Silbertruhe', i: '🧰', q: 2, w: 35, gold: 40, mats: 10, gem: 0.5, item: 1, blue: 0.6, curio: 0.45 },
-    gold: { n: 'Goldtruhe', i: '👑', q: 3, w: 15, gold: 110, mats: 16, gem: 1, item: 1, blue: 1, curio: 0.9, epic: 0.2 }
+    wood: { n: 'Holztruhe', i: '📦', q: 1, w: 50, gold: 16, mats: 3, gem: 0.1, item: 0.6, blue: 0.15, curio: 0.2 },
+    silver: { n: 'Silbertruhe', i: '🧰', q: 2, w: 35, gold: 40, mats: 5, gem: 0.5, item: 1, blue: 0.6, curio: 0.45 },
+    gold: { n: 'Goldtruhe', i: '👑', q: 3, w: 15, gold: 110, mats: 8, gem: 1, item: 1, blue: 1, curio: 0.9, epic: 0.2 }
   };
   G.CHEST_MAX = 40; G.CHEST_P = 0.008;
   // z: Herkunft (Gebiet oder Dungeon). Ohne Angabe der Ort des Helden
@@ -150,7 +150,7 @@
       G.acc.chests.splice(i, 1); out.n++; out.t = c.t;
       if (!c.z) c.z = G.zoneForLevel(ch, c.L);
       out.from[c.z] = (out.from[c.z] || 0) + 1;
-      const gold = Math.round(G.mobMoney(c.L) * d.gold * G.rnd(0.8, 1.25) * (1 + mod('goldPct')));
+      const gold = Math.round(G.mobGold(c.L) * d.gold * G.rnd(0.8, 1.25) * (1 + mod('goldPct')));
       G.acc.money += gold; out.gold += gold; G.stat('gold', gold);
       const tier = G.tier(c.L), give = (id, n) => { G.addMat(id, n); out.mats[id] = (out.mats[id] || 0) + n; };
       // Rohstoffe reichlich, ab Silber auch Essenz

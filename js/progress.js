@@ -3,9 +3,12 @@
   const mod = k => ((G.S.mod[k] || 0) / 100);
 
   // ---------- Erfahrung ----------
-  // Ab Stufe 12 ansteigend bis +115 %, weil Quests, Truhen, Begegnungen, Dungeons und Stollen den Weg verkürzen; der Anfang bleibt flott
-  const xpBase = (L, up) => Math.floor((100 * Math.pow(L, 1.8) + 200) * (1 + up * G.clamp((L - 12) / 13, 0, 1)));
-  G.xpNeed = L => xpBase(L, 1.15);
+  const xpRaw = L => 100 * Math.pow(L, 1.8) + 200;
+  const xpBase = (L, up) => Math.floor(xpRaw(L) * (1 + up * G.clamp((L - 12) / 13, 0, 1)));
+  // Bedarf je Stufe: ab 12 ansteigend bis zum 6,6-Fachen (Stufe 30 bis 42), danach etwas flacher; der Anfang bleibt flott.
+  // Ziel (v101): etwa 6 Stunden am Gerät für einen normalen Spieler mit Pausen und Erholung, gemessen mit _sim
+  G.xpNeed = L => Math.floor(xpRaw(L) * (1 + 5.6 * G.clamp((L - 12) / 18, 0, 1) * (1 - 0.3 * G.clamp((L - 42) / 17, 0, 1))));
+  G.xpNeedOld = L => xpBase(L, 1.15); // bis v100, nur zum Umrechnen alter Spielstände
   G.mobXp = (pL, mL) => {
     const d = mL - pL;
     if (d <= -(5 + Math.floor(pL / 10))) return 0; // graue Gegner
@@ -86,15 +89,19 @@
     winter: ['k1 8 Vertreibe die Yetis vom Pass', 'c2 6 Sammle ewiges Eis der Elementare', 'e 6 Geleite Späherin Runa über den Grat', 'k0 8 Bezwinge die Frostriesen', 'k4 8 Jage die Winterwölfe', 'd 8 Halte das letzte Feuer am Gipfel', 'k3 7 Zerstöre die Brut der Frostwyrms']
   };
   const QCACHE = {}, QT = { k: 'kill', c: 'collect', e: 'escort', d: 'defend' };
+  // Kämpfen und Sammeln dauert mit der Stufe des Gebiets länger (ab Stufe 10 ansteigend, ab Stufe 40 das 4- bzw. 3,2-Fache),
+  // damit Quests den Weg bis 60 tragen. Schwere Gebiete behalten die Grundzahl
+  G.QUEST_X = { k: 4, c: 3.2 };
+  const questN = (z, t, n) => (z.hard || !G.QUEST_X[t] ? n : Math.round(n * (1 + (G.QUEST_X[t] - 1) * G.clamp((z.lv[0] - 8) / 32, 0, 1))));
   G.zoneQuests = z => {
     if (QCACHE[z.id]) return QCACHE[z.id];
     const mid = Math.round((z.lv[0] + z.lv[1]) / 2);
-    const q = QLIST[z.base || z.id].map(s => { const [, t, m, n, d] = s.match(/^(\w)(\d?) (\d+) (.+)$/); return { type: QT[t], mob: m ? z.mobs[+m] : undefined, n: +n, d }; });
+    const q = QLIST[z.base || z.id].map(s => { const [, t, m, n, d] = s.match(/^(\w)(\d?) (\d+) (.+)$/); return { type: QT[t], mob: m ? z.mobs[+m] : undefined, n: questN(z, t, +n), d }; });
     // Lohn passend zum Aufwand: lange Folgen geben insgesamt mehr, je Kampf bleibt es gleich
     const W = { kill: 0.17, collect: 0.17, escort: 0.2, defend: 0.2 }, effort = q.reduce((a, x) => a + x.n / ({ kill: 0.6, collect: 0.36 }[x.type] || 1), 0);
     const f = 1.08 * effort / 78 / q.reduce((a, x) => a + W[x.type], 0);
     q.push({ type: 'boss', n: 1, d: `Bezwinge „${z.boss}“` });
-    q.forEach(x => { const b = x.type === 'boss', s = x.type === 'escort' || x.type === 'defend'; x.lvl = mid; x.xp = Math.round(xpBase(mid, 0.3) * (b ? 0.45 : W[x.type] * f)); x.money = Math.round(G.mobMoney(mid) * (b ? 25 : (s ? 12 : 7) * f)); x.itemQ = s ? 2 : 0; x.choice = b; });
+    q.forEach(x => { const b = x.type === 'boss', s = x.type === 'escort' || x.type === 'defend'; x.lvl = mid; x.xp = Math.round(xpBase(mid, 0.3) * (b ? 0.45 : W[x.type] * f)); x.money = Math.round(G.mobGold(mid) * (b ? 25 : (s ? 12 : 7) * f)); x.itemQ = s ? 2 : 0; x.choice = b; });
     return (QCACHE[z.id] = q);
   };
   function questProgress(ch, m) {
@@ -198,11 +205,12 @@
       G.gainRep('silver', m.boss ? 100 : 10); G.dirty(); return;
     }
     G.sfx(m.boss || m.questBoss ? 'boss' : 'win');
-    const money = Math.round(G.mobMoney(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gold / 100 : 1));
+    const money = Math.round(G.mobGold(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gold / 100 : 1));
     G.acc.money += money; G.C.ses.money += money; G.fightAdd('gold', money);
     G.stat('kills', 1); G.stat('gold', money);
     G.rollLoot(ch, m);
     if (m.enc) G.encWin(ch, m);
+    if (m.nem) G.nemWin(ch);
     if (m.rare && ch.loc.type === 'zone') {
       G.sesAdd('rares', 1);
       const bz = G.ZONE_MAP[ch.loc.id].base || ch.loc.id; G.acc.rares = G.acc.rares || {}; G.acc.rares[bz] = (G.acc.rares[bz] || 0) + 1;
@@ -553,6 +561,7 @@
     const pts = G.prestigePoints(ch);
     G.acc.pp += pts; G.acc.ppTotal += pts;
     ch.prRec = ch.prRec || {}; G.PR_REC.forEach(r => { ch.prRec[r.id] = Math.max(ch.prRec[r.id] || 0, r.best(ch)); });
+    G.hallAdd(ch);
     ch.prestige = (ch.prestige || 0) + 1;
     ch.level = 1 + (G.acc.ptree.start || 0) * 2; ch.xp = 0;
     ch.eq = {}; ch.inv = []; ch.bags = [null, null, null, null];
@@ -583,7 +592,7 @@
     const ch = {
       id: G.uid(), name, race, cls, level: 1 + (G.acc.ptree.start ? 0 : 0), xp: 0, eq: {}, inv: [], bags: [null, null, null, null],
       tal: {}, q: {}, loc: { type: 'zone', id: G.RACES[race].start }, rot: null, off: {}, prestige: 0,
-      runBosses: {}, dfirst: {}, bk: {}, kills: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null]
+      runBosses: {}, dfirst: {}, bk: {}, kills: 0, lifeT: 0, lifeK: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null]
     };
     G.starterGear(ch);
     G.acc.chars.push(ch);

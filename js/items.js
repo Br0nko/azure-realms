@@ -105,7 +105,7 @@
     if (o.name) it.n = o.name;
     else if (q === 0) it.n = base + ' (abgenutzt)';
     else it.n = base + suffix;
-    it.sell = Math.round((ilvl * ilvl * 0.5 + ilvl * 3 + 3) * Q_SELL[q]);
+    it.sell = Math.round((ilvl * ilvl * 0.5 + ilvl * 3 + 3) * Q_SELL[q] * G.goldF(ilvl));
     rollProc(it);
     return it;
   };
@@ -134,7 +134,7 @@
 
 
 
-  G.genJunk = ilvl => ({ id: G.uid(), k: 'junk', q: 0, n: G.pick(G.JUNK), ilvl, sell: Math.round(ilvl * ilvl * 0.35 + ilvl * 4 + 2) });
+  G.genJunk = ilvl => ({ id: G.uid(), k: 'junk', q: 0, n: G.pick(G.JUNK), ilvl, sell: Math.max(1, Math.round((ilvl * ilvl * 0.35 + ilvl * 4 + 2) * G.goldF(ilvl))) });
   G.genBag = slots => { const b = G.BAG_SHOP.find(x => x.slots === slots) || G.BAG_SHOP[0]; return { id: G.uid(), k: 'bag', q: 1, n: b.n, slots, ilvl: slots * 3, sell: Math.round(b.price / 4) }; };
 
   // ---------- Nutzbarkeit & Slots ----------
@@ -191,35 +191,54 @@
   };
 
   // ---------- Was ist besser? ----------
-  // Wie stark der Held mit einer Ausrüstung ist: Schaden × Haltbarkeit, gerechnet mit Klasse, Talenten, Set-Boni und Effekten.
-  // Haltbarkeit zählt schwächer als Schaden, bei robusten Spielweisen stärker. Kampfeffekte zählen nicht mit, sonst schwankt das Ergebnis.
-  G.gearPower = (ch, eq) => {
-    const c2 = eq ? Object.assign({}, ch, { eq }) : ch, S = G.calcStats(c2, null), cls = G.CLASSES[ch.cls], sp = G.spec(ch), L = ch.level, info = (G.TREE_INFO[ch.cls] || [])[sp];
-    // Schamane mit Verstärkung kämpft im Nahkampf, auch wenn er zaubern könnte
-    const enh = ch.cls === 'shaman' && sp === 1, caster = cls.caster && !S.form && !enh, tank = S.form === 'bear' || (S.form !== 'cat' && info && info.r === 'tank'), md = k => (S.mod[k] || 0) / 100;
-    let dps = G.estDps(c2, enh ? Object.assign({}, S, { form: 'melee' }) : S);
-    // Zauberanteil der Mischklassen, der in der Schätzung fehlt
-    if (ch.cls === 'paladin') dps += S.sp * (sp === 0 ? 0.22 : 0.1);
-    else if (ch.cls === 'shaman') dps += S.sp * 0.05;
-    dps *= 1 - G.missChance(caster ? 'spell' : 'melee', 2, S) / 100;
-    if (cls.mana && !S.form) dps *= Math.pow(S.mana + S.regen * 45, caster ? 0.15 : 0.06);
-    // Haltbarkeit gegen Waffen (zwei Drittel) und Zauber (ein Drittel)
-    const arm = Math.min(0.75, S.armor / (S.armor + 400 + 85 * (L + 1)));
-    let ehp = S.hp / ((0.67 * (1 - arm) * (1 - Math.min(0.6, S.dodge / 100)) + 0.33) * Math.max(0.2, 1 + md('dmgTakenPct')));
-    G.procsOf(c2).forEach(p => { const P = G.PROCS[p.id]; if (p.id === 'haste') dps *= 1 + 0.003 * P.pct(p.v); else if (p.id === 'frost') ehp *= 1 + 0.004 * P.red(p.v); else if (p.id === 'leech') ehp *= 1.03; });
-    let v = dps * Math.pow(Math.max(1, ehp), tank ? 0.32 : 0.16);
-    // Was noch kommt: freie Sockel, angefangene eigene Sets, mehr Erfahrung durch Erbstücke
+  // Drei Werte je Ausrüstung: Angriff (Schaden je Sekunde), Verteidigung (wie viel Schaden der Held aushält, samt Heilung) und Gesamt.
+  // Gerechnet wird mit allem, was am Teil hängt: Werte, Aufwertung, Verzauberung, Besatz, Edelsteine, Set-Boni, Effekte, dazu Klasse und Talente.
+  G.STYLE = { warrior: ['2h', 0, 'shield'], paladin: [0, 'shield', '2h'], shaman: [0, '2h', 0] };
+  // Wie stark Verteidigung im Gesamtwert zählt (Angriff zählt voll)
+  G.DEF_W = { dmg: 0.2, heal: 0.25, tank: 0.45 };
+  G.defRole = (ch, form) => { const info = (G.TREE_INFO[ch.cls] || [])[G.spec(ch)]; return form === 'bear' ? 'tank' : form === 'cat' ? 'dmg' : (info && info.r) || 'dmg'; };
+  // Verteidigung: Gesundheit samt Heilung über einen langen Kampf, geteilt durch den Anteil, der vom Schaden ankommt
+  G.DEF_T = 40;
+  const HEALS = { paladin: 1, priest: 1, shaman: 1, druid: 1 };
+  G.estDef = (ch, S, dps) => {
+    const L = ch.level, cls = G.CLASSES[ch.cls], md = k => (S.mod[k] || 0) / 100;
+    const arm = Math.min(0.75, S.armor / (S.armor + 400 + 85 * (L + 1))), avoid = Math.min(0.75, 0.04 + S.dodge / 100);
+    // Zwei Drittel der Gegner schlagen zu (Rüstung und Ausweichen helfen), ein Drittel zaubert
+    let taken = 0.67 * (1 - arm) * (1 - avoid) + 0.33 * 0.85 * 0.96 * (1 - Math.min(0.5, md('magicDrPct')));
+    taken *= Math.max(0.2, 1 + md('dmgTakenPct')) * (1 - Math.min(0.5, md('bossDrPct')) * 0.4) * (1 - Math.min(0.6, md('lowHpDrPct')) * 0.3);
+    if (G.hasPet(ch)) taken *= 1 - Math.min(0.6, md('petShare'));
+    // Heilung je Sekunde: Lebensentzug, Regeneration, Ausweichen, Schutzschilde, eigene Heilzauber
+    const hit = 0.5 * (1 - avoid), crit = (cls.caster && !S.form ? S.scrit : S.crit) / 100;
+    let heal = dps * (md('leechPct') + md('critHealPct') * crit) + S.hp * (md('hpRegPct') / 5 + md('dodgeHealPct') * 0.5 * S.dodge / 100 + md('guardCh') * 0.08 * hit + md('killHealPct') / 20);
+    if (HEALS[ch.cls] && !S.form) heal += (L * 1.2 + S.sp * 0.25) / 5 * (1 + md('healPct'));
+    G.procsOf(ch).forEach(p => { const P = G.PROCS[p.id]; if (p.id === 'leech') heal += P.ch * P.dmg(p.v) * 1.3; else if (p.id === 'frost') taken *= 1 - P.red(p.v) / 100 * 0.4; });
+    // Tränke und Verband kommen als fester Betrag dazu
+    const pool = L * 20 + S.hp * (1 + md('openShieldPct') + md('secondWind') * 0.6 + md('cheatPct') * 0.4) + heal * G.DEF_T;
+    return Math.max(1, pool / Math.max(0.05, taken));
+  };
+  G.gearVals = (ch, eq) => {
+    const c2 = eq ? Object.assign({}, ch, { eq }) : ch, S = G.calcStats(c2, null), sp = G.spec(ch), L = ch.level;
+    const off = G.estDps(c2, S);
+    // Waffenart der Spielweise (G.STYLE): zählt nur im Gesamtwert, der gemessene Schaden steckt schon in off
+    const st = L >= G.TAL_LVL && sp >= 0 && (G.STYLE[ch.cls] || [])[sp], mw = c2.eq.main, ow = c2.eq.off;
+    const wrong = st === '2h' ? !(mw && mw.slot === '2h') : st === 'shield' ? !(ow && ow.t === 'shield') : false;
+    const def = G.estDef(c2, S, off);
+    // Was nur im Gesamtwert zählt: freie Sockel, angefangene eigene Sets, Erfahrung, Gold und Ähnliches
+    let more = wrong ? (st === '2h' ? 0.95 : 0.85) : 1;
     for (const s of G.SLOTS) {
       const it = c2.eq[s]; if (!it) continue;
-      if (it.sock) v *= 1 + 0.004 * it.sock.filter(g => !g).length;
-      if (it.set && it.set.startsWith(ch.cls + '_')) v *= 1.015;
-      if (it.fx && it.fx.xpPct && L < G.MAX_LEVEL) v *= 1 + it.fx.xpPct / 100;
-      if (it.fx) v *= 1 + G.fxWorth(it.fx);
+      if (it.sock) more *= 1 + 0.004 * it.sock.filter(g => !g).length;
+      if (it.set && it.set.startsWith(ch.cls + '_')) more *= 1.015;
+      if (it.fx && it.fx.xpPct && L < G.MAX_LEVEL) more *= 1 + it.fx.xpPct / 100;
+      if (it.fx) more *= 1 + G.fxWorth(it.fx);
     }
-    return v;
+    return { off, def, more, wrong: wrong ? st : '', S, all: off * Math.pow(def, G.DEF_W[G.defRole(ch, S.form)] || 0.2) * more };
   };
-  // Wert von Wirkungen, die Schaden und Haltbarkeit oben nicht erfassen (Saga-Teile, Mechaniken), als Anteil je Punkt
-  const FX_W = { bossPct: 0.004, killHealPct: 0.004, cdrPct: 0.005, critHastePct: 0.002, ignitePct: 0.002, woundPct: 0.003, hpRegPct: 0.01, lowHpDrPct: 0.002, guardCh: 0.003, openShieldPct: 0.002, secondWind: 0.002, splashPct: 0.002, packPct: 0.003, leechPct: 0.006, bossDrPct: 0.002, magicDrPct: 0.003, goldPct: 0.002, travelPct: 0.002, dropPct: 0.003, execPct: 0.003, freshPct: 0.003, thornsPct: 0.001, killHastePct: 0.002 };
+  G.gearPower = (ch, eq) => G.gearVals(ch, eq).all;
+  // Veränderung in Prozent: { off, def, all, more }
+  G.gearDiff = (a, b) => { const p = k => (b[k] / Math.max(1e-9, a[k]) - 1) * 100; return { off: p('off'), def: p('def'), all: p('all'), more: p('more') }; };
+  // Wirkungen, die weder Angriff noch Verteidigung sind, als Anteil je Punkt
+  const FX_W = { goldPct: 0.002, travelPct: 0.002, dropPct: 0.003 };
   G.fxWorth = fx => { let w = 0; for (const k in fx) w += (FX_W[k] || 0) * fx[k]; return w; };
   // Ausrüstung nach dem Anlegen: Zweihänder und Nebenhand schließen sich aus
   G.eqWith = (ch, it, s) => {
@@ -230,6 +249,9 @@
   };
   // Veränderung in Prozent, wenn der Held das Teil an diesem Platz trägt
   G.gearGain = (ch, it, s, p0) => (G.gearPower(ch, G.eqWith(ch, it, s)) / (p0 || G.gearPower(ch)) - 1) * 100;
+  // Anzeige einer Veränderung: +3,2 % grün, −1 % rot, ±0 blass
+  G.pctTxt = v => (Math.abs(v) < 0.05 ? '±0' : `${v > 0 ? '+' : '−'}${G.dec(Math.abs(v), Math.abs(v) < 10 ? 1 : 0)} %`);
+  G.pctCls = v => (Math.abs(v) < 0.05 ? 'muted' : v > 0 ? 'good' : 'bad');
   // Kleinste Veränderung, die als besser gilt (Prozent)
   G.UP_MIN = 0.2;
   const openSlots = (ch, it) => { const m = ch.eq.main; return G.slotsFor(ch, it).filter(s => s !== 'off' || ((!m || m.slot !== '2h') && (it.slot !== '1h' || (m && m.slot === '1h')))); };
@@ -252,7 +274,11 @@
         }
       }
     }
-    return best ? (partner ? [best, top, partner] : [best, top]) : null;
+    if (!best) return null;
+    const up = partner ? [best, top, partner] : [best, top], eq = G.eqWith(ch, it, best);
+    if (partner) eq[best === 'main' ? 'off' : 'main'] = partner;
+    up.d = G.gearDiff(G.gearVals(ch), G.gearVals(ch, eq));
+    return up;
   };
   // Teil anlegen, bei einem Paar (Einhand + Nebenhand statt Zweihänder) den Partner gleich mit
   G.equipUp = (ch, it, up, quiet, auto) => {
@@ -532,9 +558,22 @@
     // Wirkung auf den Charakter
     let sum = '';
     try {
-      const ch2 = Object.assign({}, ch, { eq: G.eqWith(ch, it, s) }), S0 = G.calcStats(ch, null), S1 = G.calcStats(ch2, null), dd = G.estDps(ch2, S1) - G.estDps(ch, S0);
-      const f = (v, n, F) => { const z = Math.abs(v) < 0.05; return `<div><b class="${z ? 'muted' : v > 0 ? 'good' : 'bad'}">${z ? '±0' : (v > 0 ? '+' : '−') + F(Math.abs(v))}</b><span>${n}</span></div>`; };
-      sum = `<div class="keystats n3 icsum">${f(G.gearGain(ch, it, s), 'Insgesamt', v => G.dec(v, 1) + ' %')}${f(dd, 'DPS', v => G.dec(v, 1))}${f(S1.hp - S0.hp, 'Gesundheit', G.fmt)}</div>`;
+      const eq2 = G.eqWith(ch, it, s), v0 = G.gearVals(ch), v1 = G.gearVals(ch, eq2), D = G.gearDiff(v0, v1), S0 = v0.S, S1 = v1.S;
+      const f = (v, n) => `<div><b class="${G.pctCls(v)}">${G.pctTxt(v)}</b><span>${n}</span></div>`;
+      // Woraus sich Angriff und Verteidigung ergeben: nur, was sich ändert
+      const part = (l, n, a, b, F, u) => { const d = b - a; if (Math.abs(d) >= (u ? 0.05 : 0.5)) l.push(`<span class="nw">${n} <b class="${d > 0 ? 'good' : 'bad'}">${d > 0 ? '+' : '−'}${F(Math.abs(d))}${u || ''}</b></span>`); };
+      const P = part, d1 = v => G.dec(v, 1), cast = G.CLASSES[ch.cls].caster && !S0.form && !(ch.cls === 'shaman' && G.spec(ch) === 1), M = k => [S0.mod[k] || 0, S1.mod[k] || 0], A = [], V = [];
+      P(A, 'DPS', v0.off, v1.off, d1);
+      if (cast) P(A, 'Zaubermacht', S0.sp, S1.sp, G.fmt); else if (G.CLASSES[ch.cls].ranged) P(A, 'Angriffskraft', S0.rap, S1.rap, G.fmt); else P(A, 'Angriffskraft', S0.ap, S1.ap, G.fmt);
+      P(A, 'Kritisch', cast ? S0.scrit : S0.crit, cast ? S1.scrit : S1.crit, d1, ' %'); P(A, 'Treffer', S0.hit, S1.hit, d1, ' %'); P(A, 'Tempo', S0.haste, S1.haste, d1, ' %');
+      P(V, 'Gesundheit', S0.hp, S1.hp, G.fmt); P(V, 'Rüstung', S0.armor, S1.armor, G.fmt); P(V, 'Ausweichen', S0.dodge, S1.dodge, d1, ' %'); P(V, 'Lebensentzug', ...M('leechPct'), d1, ' %');
+      const extra = [];
+      // Waffenart getrennt vom Rest, damit jeder Hinweis nur einmal erscheint
+      const wk = v => (v.wrong === '2h' ? 0.95 : v.wrong ? 0.85 : 1), rest = ((v1.more / wk(v1)) / (v0.more / wk(v0)) - 1) * 100;
+      if (v1.wrong !== v0.wrong) { const w1 = v1.wrong || v0.wrong; extra.push(`Deine Spielweise ist auf ${w1 === '2h' ? 'eine Zweihandwaffe' : 'einen Schild'} ausgelegt: ${G.pctTxt((wk(v1) / wk(v0) - 1) * 100)} im Gesamtwert.`); }
+      if (Math.abs(rest) >= 0.05) extra.push(`Set-Teile, freie Sockel und Boni wie Erfahrung oder Gold: ${G.pctTxt(rest)} im Gesamtwert.`);
+      sum = `<div class="keystats n3 icsum">${f(D.off, '⚔️ Angriff')}${f(D.def, '🛡️ Verteidigung')}${f(D.all, 'Gesamt')}</div>
+        <div class="small icwhy">${A.length ? `<div>⚔️ ${A.join(' · ')}</div>` : ''}${V.length ? `<div>🛡️ ${V.join(' · ')}</div>` : ''}${extra.map(x => `<div class="muted">${x}</div>`).join('')}</div>`;
     } catch (e) { /* Vorschau optional */ }
     // Werteliste: alt blass, neu farbig mit Pfeil
     const a = cur ? vals(cur, w) : {}, b = vals(it, w), keys = ['dps', 'spd', 'armor'].concat(STAT_ORDER), all = keys.concat(Object.keys(Object.assign({}, a, b)).filter(k => !keys.includes(k))).filter(k => a[k] || b[k]);

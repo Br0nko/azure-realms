@@ -12,7 +12,7 @@ const MOB_ICON = [
   [/stein|fels|^erd|titan|konstrukt/, '🗿'], [/dorn|wurzel|moos|baum|stachel/, '🌿'], [/kobold|gnoll|zentaur/, '👺'], [/fisch|sirene|murk|slarrk/, '🐟'],
   [/bandi|wegelagerer|schläger|räuber|pirat|kapitän|schlitzer|aufrührer/, '🥷'], [/wächter|krieger|aufseher|general|kriegsherr/, '🛡️']
 ];
-const mobIcon = m => { const n = m.n.toLowerCase(), f = MOB_ICON.find(([re]) => re.test(n)); return f ? f[1] : m.boss ? '👑' : '👹'; };
+const mobIcon = m => { const n = (m.of || m.n).toLowerCase(), f = MOB_ICON.find(([re]) => re.test(n)); return f ? f[1] : m.boss ? '👑' : '👹'; };
 function combatShell() {
   return `<div class="cview" id="cview"><div class="cleft">
   <div class="panel place"><div class="unit"><b id="locn"></b><span class="pill" id="locmode"></span></div><div id="quest"></div><div id="goal"></div></div>
@@ -107,6 +107,7 @@ function sessionView(ch, C) {
     <span>Bosse</span><span>${s.bosses || 0}</span>
     <span>Seltene Gegner</span><span>${s.rares || 0}</span>
     ${s.parry ? `<span>Flächenschaden abgewehrt</span><span class="good">${s.parry}×</span>` : ''}
+    ${s.counter ? `<span>Gegenstöße</span><span class="good">${s.counter}×</span>` : ''}
     <span>Niederlagen</span><span class="${s.deaths ? 'bad' : ''}">${s.deaths || 0}</span>
     <span>Beute</span><span>${loot}</span></div>
     ${s.best && s.best.length ? `<div class="small muted mt6">Beste Funde</div><div class="small">${s.best.slice().sort((a, b) => b.q - a.q).map(b => `${b.i} <span class="q${b.q}">${G.esc(b.n)}</span>`).join('<br>')}</div>` : ''}
@@ -207,8 +208,8 @@ function bossShow(m) {
   const was = UI.fxMob; if (was === m) return; UI.fxMob = m;
   const vs = document.querySelector('.vs'), show = (ic, t, s, cls) => { vs.querySelectorAll('.bossin').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'bossin ' + cls; d.innerHTML = `<i>${ic}</i><b>${G.esc(t)}</b><span>${s}</span>`; vs.append(d); setTimeout(() => d.remove(), 2100); };
   if (!vs) return;
-  const big = x => x && (x.boss || x.questBoss) && !x.tower;
-  if (big(m) && m.age < 2) show(mobIcon(m), m.n, `Stufe ${m.L} · Boss`, '');
+  const big = x => x && (x.boss || x.questBoss || x.nem) && !x.tower;
+  if (big(m) && m.age < 2) show(mobIcon(m), m.n, m.nem ? `Dein Erzfeind · ${G.esc(m.of)}` : `Stufe ${m.L} · Boss`, '');
   else if (!m && big(was) && was.hp <= 0) show('🏆', was.n, 'besiegt', 'won');
 }
 // Schwebende Kampfzahlen: steigen neben dem Porträt auf, ohne Namen und Balken zu verdecken
@@ -298,7 +299,8 @@ function statusHtml(C, m, adds) {
       // Geschätzte Zeit bis zum Sieg aus dem Schaden dieses Kampfes: blau, wenn es vor dem Wutanfall reicht
       const f = C.fight, k = f && f.dur >= 4 && f.out > 0 ? Math.ceil(Math.max(0, m.hp) / (f.out / f.dur)) : 0;
       if (k) out.push(`<span class="${m.enraged || k <= e ? 'ok' : 'hot'}" title="Geschätzte Zeit bis zum Sieg">⏳ Sieg ~${k < 100 ? k + ' Sek.' : Math.round(k / 60) + ' Min.'}</span>`);
-      if (x.aoe) out.push(gd && !m.enraged ? `<span class="ok">🛡️ Abwehr ${a} Sek.</span>` : `<span class="${a <= G.GUARD_WIN ? 'hot' : ''}">💥 ${now && a <= G.GUARD_WIN ? 'Abwehren!' : 'Fläche'} ${a} Sek.</span>`);
+      if (m.stag > 0) out.push(`<span class="stg">💫 Er wankt: zuschlagen! ${Math.ceil(m.stag)} Sek.</span>`);
+      else if (x.aoe) out.push(gd && !m.enraged ? `<span class="ok">🛡️ Abwehr ${a} Sek.</span>` : `<span class="${a <= G.GUARD_WIN ? 'hot' : ''}">💥 ${now && a <= G.GUARD_WIN ? 'Abwehren!' : 'Fläche'} ${a} Sek.</span>`);
       // Die zweite Phase steht als Marke auf dem Lebensbalken und, sobald sie läuft, unter dem Namen des Gegners
       return out.join('');
     }
@@ -355,11 +357,11 @@ function updateCombat(ch) {
   if (m) {
     const d = m.L - ch.level;
     const mi = mobIcon(m);
-    setH('mport', mi + ((m.boss || m.questBoss) && mi !== '👑' ? '<u>👑</u>' : m.rare ? '<u>⭐</u>' : ''));
+    setH('mport', mi + ((m.boss || m.questBoss) && mi !== '👑' ? '<u>👑</u>' : m.rare ? '<u>⭐</u>' : m.nem ? '<u>👿</u>' : ''));
     $('mname').textContent = m.n;
-    $('mlvl').className = 'csub ' + lvClass(d, ch.level); setH('mlvl', `Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.elite ? ' · Elite' : ''}${m.phase2 ? ' · <span class="bad">⚠️ Phase 2</span>' : ''}`);
+    $('mlvl').className = 'csub ' + lvClass(d, ch.level); setH('mlvl', `Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.nem ? ' · Erzfeind' : m.elite ? ' · Elite' : ''}${m.phase2 ? ' · <span class="bad">⚠️ Phase 2</span>' : ''}`);
     // Bosse und Seltene: Prozent zuerst, weil Wutanfall und Phasen daran hängen
-    const big = m.boss || m.questBoss || m.rare, hp = Math.max(0, m.hp);
+    const big = m.boss || m.questBoss || m.rare || m.nem, hp = Math.max(0, m.hp);
     $('mhp').style.width = $('mhg').style.width = pct(m.hp, m.max) + '%'; $('mhpt').textContent = big ? `${Math.ceil(pct(hp, m.max))} % · ${G.fmt(hp)}` : `${G.fmt(hp)} / ${G.fmt(m.max)}`;
     $('mtick').style.display = m.mech && m.mech.phase && !m.phase2 ? 'block' : 'none';
     setH('mdebs', efxRow(foeEffects(m)));
@@ -377,13 +379,14 @@ function updateCombat(ch) {
     UI.abKey = key; UI.abCd = {};
     $('abar').innerHTML = order.map(id => `<div class="ab" role="button" data-act="abUse" data-v="${id}" title="${G.esc(G.ABIL[id].n)}${G.ABIL[id].pre ? '' : ': antippen zum Einsetzen'}, gedrückt halten für die Erklärung">${G.ABIL[id].i}<div class="cd"></div><small></small></div>`).join('');
   }
-  const warn = guardNow(C, m);
+  const warn = guardNow(C, m), stag = !!m && m.stag > 0;
   [...$('abar').children].forEach((el, i) => {
     const a = G.ABIL[order[i]], cd = C.cds[a.id] || 0, off = !!ch.off[a.id], free = !!m && !(cd > 0);
     // Vorgemerkt, zum Abwehren geeignet oder eine starke Fähigkeit, die auf dich wartet
     el.classList.toggle('want', !!C.want && C.want.id === a.id);
     el.classList.toggle('grd', warn && free && G.isGuard(a.id));
-    el.classList.toggle('rdy', free && !off && !warn && G.isStrong(a.id) && !a.save);
+    el.classList.toggle('rdy', free && !off && !warn && !stag && G.isStrong(a.id) && !a.save);
+    el.classList.toggle('ctr', stag && free && !warn && !a.pre && G.isHit(ch, a.id) && G.tapOk(ch, a));
     if (C.handAt && C.handAt.id === a.id && UI.handN !== C.handAt.n) { UI.handN = C.handAt.n; el.classList.add('hand'); setTimeout(() => el.classList.remove('hand'), 600); }
     el.classList.toggle('off', off);
     el.classList.toggle('nores', !off && C.res < G.abCost(a));

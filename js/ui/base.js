@@ -30,9 +30,11 @@ const itemMarks = it => {
 };
 // Kennzeichen „besser“ mit der Verbesserung in Prozent (u aus G.upgradeSlot)
 const upTag = u => (u ? `<span class="iup">▲ ${G.dec(u[1], u[1] < 10 ? 1 : 0)} % besser${u[2] ? (u[0] === 'main' ? ' mit Nebenhand' : ' mit Waffe') : ''}</span>` : '');
+// Zweite Zeile dazu: Angriff und Verteidigung einzeln
+const upParts = u => (u && u.d ? `<span class="itl iup2"><span class="${G.pctCls(u.d.off)}">⚔️ Angriff ${G.pctTxt(u.d.off)}</span><span class="${G.pctCls(u.d.def)}">🛡️ Verteidigung ${G.pctTxt(u.d.def)}</span></span>` : '');
 // Textteil einer Zeile: Name, Art mit Hinweisen, Werte. o: r = rechts neben dem Namen, up = besser, no = nicht tragbar, all = alle Werte
 const itemText = (ch, it, wgt, o = {}) => `<span class="eqtx itx"><span class="itl"><span class="itn q${it.q}">${G.esc(it.n)}</span>${o.r || ''}</span>
-  <span class="itl"><span class="itk">${o.no ? '<span class="bad">✕ Nicht tragbar</span> · ' : it.req > ch.level ? `<span class="bad">Ab Stufe ${it.req}</span> · ` : ''}${itemKind(it)}</span>${itemMarks(it)}${upTag(o.up)}</span>${it.k === 'junk' || it.k === 'bag' ? '' : itemStatLine(it, wgt, o.all)}</span>`;
+  <span class="itl"><span class="itk">${o.no ? '<span class="bad">✕ Nicht tragbar</span> · ' : it.req > ch.level ? `<span class="bad">Ab Stufe ${it.req}</span> · ` : ''}${itemKind(it)}</span>${itemMarks(it)}${upTag(o.up)}</span>${upParts(o.up)}${it.k === 'junk' || it.k === 'bag' ? '' : itemStatLine(it, wgt, o.all)}</span>`;
 // Art eines Gegenstands in Worten, z. B. „Kopf · Platte“ oder „Zweihändig · Schwert“
 const itemKind = it => {
   if (it.k === 'junk') return 'Plunder';

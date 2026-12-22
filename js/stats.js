@@ -123,34 +123,52 @@
     return w && w.min && (w.t === 'bow' || w.t === 'gun') ? w : null;
   };
 
+  // Zauberschule je Baum und fester Anteil der Fähigkeiten, der nicht mit der Ausrüstung wächst
+  G.SCHOOL = { priest: ['holy', 'holy', 'shadow'], shaman: ['nature', 'nature', 'nature'], mage: ['arcane', 'fire', 'frost'], warlock: ['shadow', 'shadow', 'fire'], druid: ['nature', 'nature', 'nature'], paladin: ['holy', 'holy', 'holy'] };
+  G.FLAT_P = 0.3;
+  // Im Kampf nachgemessen (_sim/wert.js): Paladine schaden viel mit Zaubern, die nicht mit der Waffe wachsen; Zaubermacht wirkt je Baum verschieden stark
+  G.FLAT = { paladin: [1.6, 3.5, 0.6] };
+  G.SP_K = { warlock: [1.6, 0.8, 1.1], druid: [1, 1, 0.5], shaman: [1.1, 1, 0.75] };
   // Geschätzter Schaden pro Sekunde (für Anzeige und Vergleiche)
   G.estDps = (ch, S) => {
     const cls = G.CLASSES[ch.cls], L = ch.level;
-    const dmgM = 1 + ((S.mod.dmgPct || 0)) / 100;
+    const m0 = k => (S.mod[k] || 0) / 100, sp = G.spec(ch), enh = ch.cls === 'shaman' && sp === 1;
+    const dmgM = 1 + m0('dmgPct'), spellcaster = cls.caster && !S.form && !enh;
+    // Kritische Treffer: Waffen doppelt, Zauber anderthalbfach, dazu der Bonus auf kritischen Schaden
+    const critM = 1 + Math.min(1, S.crit / 100) * (1 + m0('critDmg')), scritM = 1 + Math.min(1, S.scrit / 100) * (0.5 + m0('critDmg'));
+    const phys = 1 + m0('physPct'), haste = 1 + S.haste / 100, hasteW = 1 + S.haste * 0.7 / 100, hitP = 1 - G.missChance('melee', 2, S) / 100, hitS = 1 - G.missChance('spell', 2, S) / 100;
+    // Schaden der eigenen Zauberschule (Bonus auf Feuerschaden hilft dem Feuermagier, nicht dem Frostmagier)
+    const sch = (G.SCHOOL[ch.cls] || [])[Math.max(0, sp)] || 'holy', magic = 1 + m0('spellPct') + m0(sch + 'Pct');
     const mw = G.mainWeapon(ch, S);
-    let melee = ((mw.min + mw.max) / 2 / mw.spd + S.ap / 14) * (1 + S.crit / 100) * 1.4 * (1 + S.haste / 100);
+    let melee = ((mw.min + mw.max) / 2 / mw.spd + S.ap / 14 + L * G.FLAT_P) * 1.4;
     const ow = G.offWeapon(ch);
-    if (ow) melee += ((ow.min + ow.max) / 2 / ow.spd + S.ap / 14) * 0.5;
+    if (ow) melee += ((ow.min + ow.max) / 2 / ow.spd + S.ap / 14) * 0.5 * (1 + m0('ohPct'));
+    melee = melee * critM * hasteW * phys * hitP + L * ((G.FLAT[ch.cls] || [])[sp] || 0) * magic;
+    // Zauberanteil der Mischklassen
+    if (ch.cls === 'paladin') melee += S.sp * (sp === 0 ? 0.22 : 0.1) * magic * hitS;
+    else if (enh) melee += S.sp * 0.05 * magic * hitS;
     let dps = melee;
     if (cls.ranged) {
       const rw = G.rangedWeapon(ch);
-      if (rw) dps = Math.max(dps, ((rw.min + rw.max) / 2 / rw.spd + S.rap / 14) * (1 + S.crit / 100) * 1.45);
+      if (rw) dps = ((rw.min + rw.max) / 2 / rw.spd + S.rap / 14 + L * G.FLAT_P) * 1.45 * critM * hasteW * phys * hitP;
     }
-    if (cls.caster && !S.form) {
-      const spell = (6 + 7.6 * L + S.sp * 0.85) / 2.6 * (1 + S.scrit / 200) * 1.15 * (1 + ((S.mod.spellPct || 0)) / 100) * (1 + S.haste / 100);
+    if (spellcaster) {
+      const spell = (6 + 7.6 * L + S.sp * 0.85 * ((G.SP_K[ch.cls] || [])[sp] || 1)) / 2.6 * 1.15 * scritM * magic * haste * hitS;
       dps = cls.melee ? Math.max(dps, spell) : spell;
     }
+    if (cls.mana && !S.form) dps *= Math.pow((S.mana + S.regen * 45) / (G.baseMana(ch) + 100), spellcaster ? 0.08 : 0.03);
     if (cls.pet && L >= cls.petLvl) {
-      const pi = G.petInfo(ch); const pb = G.petBonus(ch), pm = pb.dmg * (1 + (S.mod.petPct || 0) / 100) * (pi ? pi.dmg : 1);
+      const pi = G.petInfo(ch); const pb = G.petBonus(ch), pm = 0.6 * pb.dmg * (1 + (S.mod.petPct || 0) / 100) * (pi ? pi.dmg : 1);
       dps += (3 + L * 1.6) / 2 * (pi ? 1 + pi.crit + pb.crit : 1) * pm * (1 + (S.mod.petHastePct || 0) / 100) * (1 + (S.mod.petTwin || 0) / 100);
       if (G.petSk && G.petSk(ch, 'strike')) dps += (3 + L * 1.6) * 2 / 6 * pm; // Wilder Angriff
       if (G.petSk && G.petSk(ch, 'side')) dps *= 1.05; // Seite an Seite
     }
     if (G.procDps) dps += G.procDps(ch);
+    if (G.procsOf) G.procsOf(ch).forEach(p => { if (p.id === 'haste') dps *= 1 + 0.003 * G.PROCS.haste.pct(p.v); });
     // Mechanik-Talente im Mittel (Anteil der Kampfzeit, in dem sie greifen)
-    const md = k => (S.mod[k] || 0) / 100, cr = (cls.caster && !S.form ? S.scrit : S.crit) / 100;
+    const md = k => (S.mod[k] || 0) / 100, cr = (spellcaster ? S.scrit : S.crit) / 100;
     const mech = md('execPct') * 0.3 + md('freshPct') * 0.2 + md('bossPct') * 0.1 + md('packPct') * 0.25 + md('rampPct') * 3
-      + md('extraAtkCh') * (cls.caster && !S.form ? 0 : 0.8) + md('ignitePct') * cr + md('echoCh') * 0.4 + md('clearCh') * 0.3
+      + md('extraAtkCh') * (spellcaster ? 0 : 0.8) + md('ignitePct') * cr + md('echoCh') * 0.4 + md('clearCh') * 0.3
       + md('splashPct') * 0.25 + md('woundPct') * 0.5 + md('highHpDmgPct') * 0.55 + md('lowHpDmgPct') * 0.18 + md('killHastePct') * 0.4 + md('critHastePct') * Math.min(0.8, cr * 2) + md('dotCritCh') * 0.14 + md('cdrPct') * 0.2
       + md('fifthPct') * 0.18 + md('chaosPct') * 0.5 + md('resDmgPct') * 0.6 + md('perDotPct') * 1.5 + md('shieldDmgPct') * 0.5 + md('stunPct') * 0.2 + md('clearDmgPct') * 0.12 + md('eclipsePct') * 0.4 + md('hotPct') * 0.6 + md('dodgeDmgPct') * 0.35
       + md('critBuild') * 1.2 + (md('venomPct') + md('afterPct')) * 0.7 + md('counterCh') * 0.25 + md('instCritCh') * cr * 0.5 + md('openCrit') * 4 + md('extraDouble') * md('extraAtkCh') * 0.7 + (S.mod.extraChain ? md('extraAtkCh') * 0.3 : 0) + (S.mod.ohAbility ? 0.1 : 0)

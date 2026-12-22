@@ -150,7 +150,7 @@
   ]);
 
   def('hunter', [
-    { id: 'bw', n: 'Zorn des Wildtiers', i: '🐺', lvl: 1, talent: 1, cd: 120, gcd: 0, use: c => c.mobP() > 0.5, fx: c => c.buff('bw', 18, { petPct: 50 }), d: 'Begleiterschaden +50 % für 18 Sek.' },
+    { id: 'bw', n: 'Zorn des Wildtiers', i: '🐺', lvl: 1, talent: 1, cd: 90, gcd: 0, use: c => c.mobP() > 0.3, fx: c => c.buff('bw', 18, { petPct: 80, dmgPct: 10 }), d: 'Begleiterschaden +80 % und dein Schaden +10 % für 18 Sek.' },
     { id: 'hawk', n: 'Aspekt des Falken', i: '🦅', lvl: 10, m: 0.05, pre: 1, use: c => !c.has('hawk'), fx: c => c.buff('hawk', 600, { rap: 5 + 1.6 * c.L }), d: 'Erhöht die Distanzangriffskraft.' },
     { id: 'mark', n: 'Mal des Jägers', i: '🎯', lvl: 6, m: 0.04, use: c => !c.mobHas('mark') && c.mobP() > 0.5, fx: c => c.debuff('mark', 120, { dmgTakenPct: 5 }), d: 'Gegner erleidet 5 % mehr Schaden.' },
     { id: 'sting', n: 'Schlangenbiss', i: '🐍', lvl: 4, m: 0.07, use: c => !c.mobHas('sting') && c.mobP() > 0.3, fx: c => c.dot('sting', 6 + 4.6 * c.L + c.rap() * 0.1, 15, 'nature'), d: 'Naturschaden über 15 Sek.' },
@@ -190,11 +190,11 @@
 
   def('shaman', [
     { id: 'wave', n: 'Welle der Heilung', i: '🌊', lvl: 1, m: 0.2, cast: 2.5, use: c => c.hpP() < 0.4, fx: c => c.heal(15 + 9 * c.L, 0.86), d: 'Heilt dich.' },
-    { id: 'mtide', n: 'Manaflutstotem', i: '💧', lvl: 1, talent: 1, cd: 300, gcd: 0, use: c => c.resP() < 0.3, fx: c => c.gain(c.maxRes() * 0.25), d: 'Stellt 25 % Mana wieder her.' },
+    { id: 'mtide', n: 'Manaflutstotem', i: '💧', lvl: 1, talent: 1, cd: 90, gcd: 0, use: c => c.mobP() > 0.3, fx: c => { c.gain(c.maxRes() * 0.25); c.buff('mtide', 15, { spellPct: 25, healPct: 25 }); }, d: 'Stellt 25 % Mana wieder her. 15 Sek. lang +25 % Zauberschaden und Heilung.' },
     { id: 'rock', n: 'Waffe des Felsbeißers', i: '🪨', lvl: 1, m: 0.04, pre: 1, use: c => !c.has('rock'), fx: c => c.buff('rock', 300, { ap: 10 + 2.5 * c.L }), d: 'Erhöht die Angriffskraft.' },
     { id: 'lshield', n: 'Blitzschlagschild', i: '⚡', lvl: 8, m: 0.06, pre: 1, use: c => !c.has('lshield'), fx: c => c.buff('lshield', 600, {}, null, { onTaken: c => c.spell(3 + 1.5 * c.L, 0.1, 'nature', 'Blitzschlagschild') }), d: 'Fügt Angreifern Naturschaden zu.' },
     { id: 'soe', n: 'Totem der Erdstärke', i: '🗿', lvl: 10, m: 0.05, pre: 1, use: c => !c.has('soe'), fx: c => c.buff('soe', 120, { str: 5 + 1.4 * c.L }), d: 'Erhöht die Stärke.' },
-    { id: 'em', n: 'Elementarbeherrschung', i: '🌋', lvl: 1, talent: 1, cd: 180, gcd: 0, use: c => c.mobP() > 0.6, fx: c => c.buff('em', 4, { spellCritAdd: 100 }), d: 'Der nächste Zauber trifft kritisch.' },
+    { id: 'em', n: 'Elementarbeherrschung', i: '🌋', lvl: 1, talent: 1, cd: 90, gcd: 0, use: c => c.mobP() > 0.3, fx: c => c.buff('em', 10, { spellCritAdd: 100 }), d: '10 Sek. lang treffen deine Zauber immer kritisch.' },
     { id: 'storm', n: 'Sturmschlag', i: '🌩️', lvl: 1, talent: 1, m: 0.06, cd: 10, fx: c => { c.weap(1, 0); c.weap(1, 0); c.debuff('storm', 12, { dmgTakenPct: 10 }); }, d: 'Zwei schnelle Waffenangriffe, der Gegner erleidet danach mehr Schaden.' },
     { id: 'fshock', n: 'Flammenschock', i: '🔥', lvl: 10, m: 0.1, cd: 6, use: c => !c.mobHas('fshock'), fx: c => { c.spell(3 + 2 * c.L, 0.15, 'fire'); c.dot('fshock', 6 + 5 * c.L + c.sp() * 0.4, 12, 'fire'); }, d: 'Feuerschaden und Brand.' },
     { id: 'sear', n: 'Totem der Verbrennung', i: '🏮', lvl: 10, m: 0.06, use: c => !c.mobHas('sear') && c.mobP() > 0.3, fx: c => c.dot('sear', (2 + 0.9 * c.L) * 20 + c.sp() * 0.5, 30, 'fire'), d: 'Totem, das den Gegner verbrennt.' },
@@ -240,7 +240,7 @@
     { id: 'thorns', n: 'Dornen', i: '🌵', lvl: 6, pre: 1, use: c => !c.has('thorns'), fx: c => c.buff('thorns', 600, {}, null, { onTaken: c => c.spell(3 + 1.2 * c.L, 0.05, 'nature', 'Dornen') }), d: 'Fügt Angreifern Naturschaden zu.' },
     { id: 'moonkin', n: 'Gestalt des Mondes', i: '🌙', lvl: 1, talent: 1, pre: 1, form: 'caster', use: c => !c.has('moonkin'), fx: c => c.buff('moonkin', 600, { spellPct: 15, armorPct: 50 }), d: '+15 % Zauberschaden, +50 % Rüstung.' },
     { id: 'roots', n: 'Wucherwurzeln', i: '🌿', lvl: 8, m: 0.08, cd: 30, form: 'caster', use: c => c.mobP() > 0.4 && c.hpP() < 0.85, fx: c => { c.debuff('roots', 6, { stun: 1 }, 'Verwurzelt'); c.dot('roots_d', 3 + 2 * c.L, 9, 'nature'); }, d: 'Hält den Gegner 6 Sek. fest.' },
-    { id: 'mangle', n: 'Zerfleischen', i: '🐯', lvl: 1, talent: 1, e: 45, r: 15, cd: 6, form: 'feral', fx: c => { c.weap(1.6, 0); if (c.res !== undefined) c.addCp(1); c.debuff('mangle', 12, { dmgTakenPct: 10 }); }, d: 'Wuchtiger Hieb, Gegner erleidet 10 % mehr Schaden.' },
+    { id: 'mangle', n: 'Zerfleischen', i: '🐯', lvl: 1, talent: 1, e: 45, r: 15, cd: 6, form: 'feral', fx: c => { c.weap(2.2, 10 + 2 * c.L); if (c.res !== undefined) c.addCp(1); c.debuff('mangle', 12, { dmgTakenPct: 10 }); }, d: 'Wuchtiger Hieb, Gegner erleidet 10 % mehr Schaden.' },
     { id: 'rip', n: 'Zerfetzen', i: '🩸', lvl: 20, e: 30, cp: 4, form: 'cat', use: c => !c.mobHas('rip') && c.mobP() > 0.4, fx: c => { const n = c.useCp(); c.dot('rip', (6 + 3 * c.L) * n + c.ap() * 0.06 * n, 12, 'phys'); }, d: 'Verbraucht Combopunkte: starke Blutung.' },
     { id: 'bite', n: 'Wilder Biss', i: '🦷', lvl: 32, e: 35, cp: 1, form: 'cat', use: c => c.cp() >= 5 || c.mobP() < 0.15, fx: c => { const n = c.useCp(); c.phys((8 + 4 * c.L) * n / 1.5 + c.ap() * 0.1); }, d: 'Verbraucht Combopunkte: hoher Sofortschaden.' },
     { id: 'rake', n: 'Krallenhieb', i: '🐾', lvl: 24, e: 35, form: 'cat', use: c => !c.mobHas('rake') && c.mobP() > 0.4, fx: c => { c.phys(2 + c.L); c.dot('rake', 5 + 3 * c.L, 9, 'phys'); c.addCp(1); }, d: 'Schaden und Blutung, erzeugt einen Combopunkt.' },

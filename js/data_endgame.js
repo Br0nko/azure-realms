@@ -277,7 +277,7 @@
   };
   G.bountyReward = (ch, b) => {
     const L = ch.level, f = b.k === 'rare' ? 1 : b.raid ? 2 : 1.2;
-    return { gold: Math.round(G.mobMoney(L) * 35 * f), xp: Math.round(G.mobXp(L, L) * 14 * f), rep: Math.round(300 * f) };
+    return { gold: Math.round(G.mobGold(L) * 35 * f), xp: Math.round(G.mobXp(L, L) * 14 * f), rep: Math.round(300 * f) };
   };
   G.bountyFill = ch => {
     ch.bounty = ch.bounty || { list: [], done: 0 };
@@ -452,7 +452,7 @@
   };
   // Belohnung für neue Rekord-Etagen
   G.towerReward = (ch, f, sum) => {
-    const money = Math.round(G.mobMoney(60) * (4 + f * 0.6));
+    const money = Math.round(G.mobGold(60) * (4 + f * 0.6));
     G.acc.money += money; G.stat('gold', money);
     G.gainXp(ch, G.mobXp(60, 60) * (8 + f), !!sum);
     G.acc.towerBest = Math.max(G.acc.towerBest || 0, f);
@@ -532,17 +532,21 @@
   };
 
   // ---------- Aufwertung in der Werkstatt: mit Rohstoffen günstiger ----------
-  // Bis +10; auf Höchststufe als Meisteraufwertung bis +15 nur mit (viel) Gold
+  // Bis +10; auf Höchststufe als Meisteraufwertung bis +15 mit viel Gold, Rohstoffen und Essenz.
+  // Sonst stapeln sich die Materialien von Leben zu Leben ungenutzt
+  G.MASTER_MAT = 50; // je Material mal Stufe: 550 für +11 bis 750 für +15
   G.UPGRADE_MAX = 10; G.UPGRADE_MASTER = 15;
   G.UP_PCT = 4;
   G.upMax = ch => (ch && ch.level >= G.MAX_LEVEL ? G.UPGRADE_MASTER : G.UPGRADE_MAX);
   G.canUpgrade = (it, ch = G.char()) => it && it.k !== 'junk' && it.k !== 'bag' && !it.heir && (it.up || 0) < G.upMax(ch);
   G.upgradeCost = (ch, it) => {
     const next = (it.up || 0) + 1, base = it.base ? it.base.ilvl : it.ilvl, master = next > G.UPGRADE_MAX, pct = G.UP_PCT;
-    const g0 = base * base * 2 * next * next * (master ? 3 : 1), raw = next * G.tier(base);
-    if (master) return { next, gold: G.workGold(g0 * 0.75), master, raw: 0, pct };
-    if (G.mat('raw') >= raw) return { next, gold: G.workGold(g0 * 0.5), master, raw, pct };
-    return { next, gold: G.workGold(g0 * 1.2), master, raw: 0, pct, noRaw: raw };
+    const g0 = base * base * 2 * next * next * (master ? 3 : 1);
+    // Ab +6 doppelt so viele Rohstoffe und dazu Essenz
+    const high = next > 5, raw = next * G.tier(base) * (high ? 2 : 1), ess = high ? next * G.tier(base) : 0;
+    if (master) return { next, gold: G.workGold(g0 * 0.75), master, raw: next * G.MASTER_MAT, ess: next * G.MASTER_MAT, pct };
+    if (G.mat('raw') >= raw && G.mat('ess') >= ess) return { next, gold: G.workGold(g0 * 0.5), master, raw, ess, pct };
+    return { next, gold: G.workGold(g0 * 1.2), master, raw: 0, pct, noMat: { raw, ess } };
   };
   G.MASTERWORK = 0.1;
   G.upgradeItem = (ch, it) => {

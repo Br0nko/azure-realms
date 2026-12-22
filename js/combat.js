@@ -204,6 +204,7 @@
 
   function deal(dmg, name, crit, school, cat) {
     const m = C.mob; if (!m) return;
+    if (cx > 1 && !procLock && cat !== 'auto') { dmg = Math.round(dmg * cx); cxHit += dmg; }
     m.hp -= dmg;
     track(name, dmg, crit);
     const ls = mod('leechPct'); if (ls > 0 && C.hp > 0) C.hp = Math.min(G.S.hp, C.hp + dmg * ls);
@@ -321,12 +322,20 @@
   G.HAND_X = 1.5;
   G.isStrong = id => { const a = G.ABIL[id]; return !!a && a.cd >= 60; };
   // Schutz: diese Fähigkeiten und jede Volksfähigkeit wehren selbst gezündet den Flächenschaden ab und bremsen den Wutanfall
-  const GUARD = new Set(['swall', 'bubble', 'shield', 'hoj', 'evas', 'pws', 'barrier', 'mshield', 'nova', 'fear', 'roots', 'fregen']);
+  const GUARD = new Set(['swall', 'bubble', 'shield', 'hoj', 'evas', 'pws', 'barrier', 'mshield', 'nova', 'fear', 'roots', 'fregen', 'deter', 'feint', 'psup', 'scream', 'stoneskin', 'iceblock', 'pact', 'bark', 'bash']);
   G.isGuard = id => GUARD.has(id) || G.ABIL[id].cls === 'race';
   G.GUARD_SEC = 6; G.GUARD_WIN = 5; G.GUARD_DR = 0.8;
   // Diese Schübe hebt die Automatik erst eine Weile auf, damit der Spieler den Moment wählen kann
-  const SHOW = new Set(['bw', 'cb', 'flurry', 'pi', 'em', 'ap', 'hoj', 'r_fury', 'r_berserk', 'r_stomp', 'r_resolve', 'r_bomb']);
+  const SHOW = new Set(['bw', 'cb', 'flurry', 'pi', 'em', 'mtide', 'ap', 'hoj', 'r_fury', 'r_berserk', 'r_stomp', 'r_resolve', 'r_bomb', 'reck', 'wings', 'rfire', 'dance', 'fiend', 'wolves', 'hero', 'mirror', 'combust', 'infernal', 'sfall']);
   G.HAND_WAIT = 20;
+  // Gegenstoß: Nach einer gelungenen Abwehr wankt der Gegner. Der nächste selbst angetippte Angriff trifft ihn viel härter
+  G.STAG_SEC = 6; G.STAG_X = 3.5;
+  // Jedes Wanken hat eine Nummer (stagN) und lässt genau einen Gegenstoß zu
+  const stagNow = m => (m && m.stag > 0 ? m.stagN : 0);
+  let cx = 1, cxHit = 0;
+  const hitCache = {};
+  // Richtet diese Fähigkeit selbst Schaden an? (für das Leuchten, solange der Gegner wankt)
+  G.isHit = (ch, id) => (id in hitCache ? hitCache[id] : hitCache[id] = G.abPreview(ch, G.ABIL[id]).lines.some(l => /^~.*schaden/i.test(l)));
   let hb = 1; // Verstärkung, während eine selbst gezündete starke Fähigkeit wirkt
 
   // Kontext für Fähigkeiten
@@ -349,7 +358,7 @@
     heal: (base, coef) => healSelf((base + G.S.sp * coef) * hb, abName(c.ab)),
     dot: (id, total, dur, school, o) => {
       if (!C.mob) return;
-      total *= dmgMult(school, c.ab) * (1 + mod('dotPct'));
+      total *= dmgMult(school, c.ab) * (1 + mod('dotPct')) * cx * hb; if (cx > 1) cxHit += Math.round(total);
       C.mob.dots[id] = { n: abName(c.ab), per: total / dur, t: dur, tick: 1, ls: (o && o.ls) || 0 };
     },
     hot: (id, total, dur) => {
@@ -448,10 +457,10 @@
   };
   // Beste Leiste je Talentbaum, gleich in Kampfreihenfolge (im Spiel nachgemessen); gilt, sobald alle fünf gelernt sind
   G.BAR_TREE = {
-    warrior: ['bshout exec ms rend hs', 'exec bt bloodrage ww bshout', 'bloodrage bshout exec slam hs'],
+    warrior: ['bshout exec ms bloodrage hs', 'exec bt hs bloodrage bshout', 'bloodrage bshout exec slam hs'],
     hunter: ['raptor bw sting multi arcane', 'aimed arcane mark multi raptor', 'raptor sting arcane multi wbite'],
     priest: ['heal pi hnova mb smite', 'heal well hnova mb smite', 'heal swp hnova mb mflay'],
-    shaman: [null, null, 'wave chain fshock eshock lb'],
+    shaman: ['wave em chain eshock lb', null, 'wave mtide fshock eshock lb'],
     mage: ['mshield aex ap fblast missiles', null, 'barrier nova aex fblast frostbolt'],
     warlock: ['sdrink coa corr immo sbolt', 'tap rof coa drain sbolt', 'tap drain immo confl sbolt']
   };
@@ -499,8 +508,8 @@
       return bar;
     }
     if (!bar) {
-      // Erstbelegung: bisherige Priorität, eingeschaltete Fähigkeiten zuerst
-      bar = legacyOrder(ch).filter(id => !G.isPassive(id) && !ch.off[id]).slice(0, G.BAR_MAX);
+      // Erstbelegung: mit der Empfehlung anfangen
+      bar = G.recBar(ch);
       ch.bars[key] = bar;
       book.forEach(id => (ch.barSeen[id] = 1));
     }
@@ -599,14 +608,16 @@
     if (a.use && !a.use(c)) return false;
     return true;
   };
-  function exec(a, hand) {
+  function exec(a, hand, stag) {
     const ch = G.char(), strong = hand && G.isStrong(a.id), S = G.S;
     const cs = mod('castShieldPct'); if (cs > 0 && (a.m || a.r || a.e)) C.buffs.t_cast = { n: '🔰 Wortschild', t: 8, mods: {}, absorb: S.hp * cs };
     c.L = G.abL(ch, a); c.ab = a.id;
     // Abklingzeit zuerst setzen, damit ein kritischer Treffer sie zurücksetzen kann
     if (a.cd) C.cds[a.id] = a.cd * (1 - Math.min(0.5, mod('cdrPct')));
     hb = strong ? G.HAND_X : 1;
-    try { a.fx(c); } finally { hb = 1; freeNow = false; }
+    const foe = C.mob, cs2 = hand && foe && (stagNow(foe) || (stag && stag === foe.stagN && !foe.stagUsed)); cx = cs2 ? G.STAG_X : 1; cxHit = 0;
+    try { a.fx(c); } finally { hb = 1; cx = 1; freeNow = false; }
+    if (cs2 && cxHit > 0) { foe.stag = 0; foe.stagUsed = 1; G.sesAdd('counter', 1); G.stat('counter', 1); G.float('Gegenstoß!', 'heal', true); G.log(`💫 <b>Gegenstoß</b> mit ${a.n}: ${G.fmt(cxHit)} Schaden`, 'lvl', 'ab'); }
     if (S.mod.ohAbility && a.r && C.mob) { const ow = G.offWeapon(ch); if (ow) weaponAttack(ow, 1, 0, false, null, 'Nebenhand', true, 'auto'); }
     if (hand) {
       C.handAt = { id: a.id, n: (C.handAt ? C.handAt.n : 0) + 1 };
@@ -619,11 +630,16 @@
   // Feste Voraussetzungen, die auch beim Antippen gelten (die übrigen Bedingungen sind nur Regeln der Automatik)
   const low20 = [() => c.mobP() < 0.2, 'Erst unter 20 % Gesundheit des Gegners.'], low20x = [() => c.mobP() < 0.2 + c.mod('execAt'), 'Der Gegner hat noch zu viel Gesundheit.'];
   const HARD = {
-    exec: low20x, how: low20,
+    exec: low20x, how: low20, kshot: low20,
+    sburn: [() => c.mobP() < 0.25, 'Erst unter 25 % Gesundheit des Gegners.'],
+    lance: [() => c.mobHas('chill') || c.mobHas('nova') || c.mobHas('cone'), 'Der Gegner muss erst unterkühlt oder eingefroren sein.'],
+    starfire: [() => c.mobHas('mf'), 'Auf dem Gegner muss erst Mondfeuer brennen.'],
     confl: [() => c.mobHas('immo'), 'Der Gegner muss erst brennen (Feuerbrand).'],
     judge: [() => c.has('seal'), 'Dein Siegel ist nicht aktiv.'],
     pws: [() => !c.has('ws'), 'Der Schild geht gleich wieder.']
   };
+  // Ginge diese Fähigkeit gerade überhaupt? (feste Voraussetzungen und Combopunkte)
+  G.tapOk = (ch, a) => reqOk(a, ch) && !(HARD[a.id] && !HARD[a.id][0]()) && !(a.cp && C.combo < a.cp);
   // Antippen: sofort einsetzen oder für den nächsten möglichen Moment vormerken. Liefert einen Hinweis, wenn es nicht geht
   G.useAb = (ch, id) => {
     const a = G.ABIL[id]; if (!C || !a || !G.learned(ch).includes(id)) return 'Nicht möglich.';
@@ -635,7 +651,13 @@
       if (HARD[id] && !HARD[id][0]()) return HARD[id][1];
       if (a.cp && C.combo < a.cp) return a.cp > 1 ? `Dafür brauchst du ${a.cp} Combopunkte.` : 'Dafür brauchst du einen Combopunkt.';
     }
-    C.want = { id, t: 8 };
+    // Beim Gegenstoß zählt der Moment des Antippens, auch wenn die Fähigkeit erst gleich zündet
+    C.want = { id, t: 8, stag: C.phase === 'fight' ? stagNow(C.mob) : 0, foe: C.mob };
+    // Für den Gegenstoß bricht ein automatischer Zauber sofort ab (Kosten zurück), damit der Tipp gleich zählt
+    if (C.want.stag && C.cast && !C.cast.hand && G.isHit(ch, id)) {
+      if (!C.cast.free) C.res = Math.min(G.maxRes(), C.res + G.abCost(C.cast.a));
+      C.cast = null; C.gcd = 0;
+    }
     if (C.phase === 'fight' && C.mob) { serveWant(ch); reap(ch); }
     return null;
   };
@@ -647,17 +669,17 @@
     if (C.cds[w.id] > 0) return false;
     if ((HARD[w.id] && !HARD[w.id][0]()) || (a.cp && C.combo < a.cp)) { C.want = null; return false; }
     if (C.res < G.abCost(a)) return true;
-    C.want = null; start(a, true);
+    C.want = null; start(a, true, w.foe === C.mob ? w.stag : 0);
     return true;
   }
   // Kosten zahlen und wirken. true = die globale Abklingzeit läuft jetzt
-  function start(a, hand) {
+  function start(a, hand, stag) {
     C.res -= G.abCost(a);
     const free = !!(C.buffs.clear && (a.m || a.r || a.e)); if (free) delete C.buffs.clear;
     const haste = 1 + G.S.haste / 100, inst = a.cast && C.buffs.inst; if (inst) delete C.buffs.inst;
     freeNow = free && (!a.cast || !!inst);
-    if (a.cast && !inst) { const t = a.cast / haste; C.cast = { a, t, total: t, hand, free }; C.gcd = 1.5 / haste; return true; }
-    exec(a, hand);
+    if (a.cast && !inst) { const t = a.cast / haste; C.cast = { a, t, total: t, hand, free, stag: hand ? stag || stagNow(C.mob) : 0 }; C.gcd = 1.5 / haste; return true; }
+    exec(a, hand, stag);
     if (a.gcd === 0) return false;
     C.gcd = (G.resType() === 'energy' ? 1.0 : 1.5) / haste; return true;
   }
@@ -700,7 +722,13 @@
   // ---------- Gegner ----------
   G.mobHp = L => 30 + L * 10 + L * L * 0.8;
   G.mobDmg = L => 3 + L * 1.1 + L * L * 0.04;
+  // Goldwert einer Stufe: Maßstab für alle Preise (Händler, Werkstatt, Edelsteine)
   G.mobMoney = L => (L * L * 0.5 + L * 4 + 2);
+  // Einnahmen (Kämpfe, Quests, Truhen, Verkauf): bis Stufe 10 voll, dann sinkend bis Stufe 30, damit Gold knapp genug bleibt,
+  // um sich zu entscheiden. Preise bleiben am vollen Goldwert
+  G.GOLD_LOW = 0.4;
+  G.goldF = L => 1 - (1 - G.GOLD_LOW) * G.clamp((L - 10) / 20, 0, 1);
+  G.mobGold = L => G.mobMoney(L) * G.goldF(L);
   const MAGIC_RE = /Magier|Hexe|Kultist|Schamane|Priester|Geist|Elementar|Rufer|Irrwisch|Gespenst|Alchemist|Prophet|Inquisitor|Mönch/;
   G.isMagic = n => MAGIC_RE.test(n);
   // Boss-Mechaniken (deterministisch je Boss)
@@ -769,6 +797,7 @@
     const q = quests[qs.i], hz = z.hard ? G.HARD : { hp: 1, dmg: 1, xp: 1, money: 1 };
     if (C.encFoe) { C.mob = G.makeMob(C.encFoe.n, L + 1, { elite: 1, hp: 2.4 * hz.hp, dmg: 1.15 * hz.dmg, xp: 4 * hz.xp, money: 5 * hz.money }); C.mob.enc = C.encFoe; C.encFoe = null; return; }
     if (C.sagaFoe) { C.mob = G.sagaFoeMob(ch, z); return; }
+    if (!C.qx && G.nemReady(ch) && G.chance(G.NEM.p)) { C.mob = G.nemMob(ch, L, hz); return; }
     if (q && q.type === 'boss' && (C.callBoss || (!(qs.w > 0) && !G.bossWaits(qs) && G.chance(0.25)))) {
       const b = G.zoneBoss(z); C.callBoss = 0;
       C.mob = G.makeMob(z.boss, G.clamp(ch.level + 1, z.lv[0], z.lv[1]), { elite: 1, hp: b.hp * hz.hp, dmg: b.dmg * hz.dmg, xp: 3 * hz.xp, money: 4 * hz.money, questBoss: 1, mech: b.mech }); return;
@@ -837,7 +866,8 @@
     G.acc.money = Math.max(0, G.acc.money - fee);
     G.log(`💀 Du sinkst zu Boden. Der Schmied verlangt ${G.money(fee)} für die Reparatur.`, 'hurt', 'imp');
     const bm = C.mob;
-    if (bm && (bm.boss || bm.questBoss)) {
+    G.nemLost(ch, bm);
+    if (bm && (bm.boss || bm.questBoss || bm.nem)) {
       const left = `${G.esc(bm.n)} hatte noch ${Math.max(1, Math.round(bm.hp / bm.max * 100))} % Gesundheit.`;
       const tip = G.talentPoints(ch) > 0 ? 'Verteile zuerst deine freien Talentpunkte.' : bm.enraged ? 'Der Wutanfall kam zu früh: Mehr Schaden hilft, oder zünde deine starken Fähigkeiten selbst.' : bm.mech && bm.mech.aoe ? 'Tippe kurz vor dem Flächenschaden eine Schutzfähigkeit an. Bessere Ausrüstung hilft auch.' : 'Bessere Ausrüstung oder andere Talente helfen.';
       G.log(`${left} ${tip}`, 'sys', 'imp');
@@ -890,7 +920,7 @@
     const haste = 1 + S.haste / 100;
     // Spielzeit und Werte je Stunde zählen echte Zeit, auch bei doppeltem Tempo
     C.ses.simT += dt / (G.speed || 1);
-    G.stat('time', dt / (G.speed || 1));
+    G.stat('time', dt / (G.speed || 1)); if (ch.lifeT >= 0) ch.lifeT += dt / (G.speed || 1);
     G.advTick(ch, dt);
     // Abklingzeiten
     for (const id in C.cds) { C.cds[id] -= dt; if (C.cds[id] <= 0) delete C.cds[id]; }
@@ -976,6 +1006,7 @@
     C.hp = Math.min(S.hp, C.hp + S.hpRegen * dt);
     if (S.mod.hpRegPct > 0) { C.regT = (C.regT || 0) + dt; if (C.regT >= 5) { C.regT = 0; if (C.hp > 0) regain(S.hp * mod('hpRegPct') * (1 + mod('healPct'))); } }
     // Boss-Mechaniken
+    if (m.stag > 0) m.stag -= dt;
     if (m.mech) {
       if (!m.enraged && m.age >= m.mech.enrage) { m.enraged = 1; G.log(`😡 ${G.esc(m.n)} bekommt einen Wutanfall!`, 'hurt', 'imp'); }
       if (m.mech.phase && !m.phase2 && m.hp < m.max * 0.5) { m.phase2 = 1; G.log(`⚠️ ${G.esc(m.n)} wird wütender: zweite Phase!`, 'hurt', 'imp'); }
@@ -986,7 +1017,7 @@
           let v = Math.round(S.hp * m.mech.aoe * Math.max(0, 1 + (S.mod.dmgTakenPct || 0) / 100) * (1 - Math.min(0.5, mod('bossDrPct'))));
           // Rechtzeitig selbst geschützt: kaum Schaden, und der Schutz ist vor der nächsten Welle wieder bereit
           const par = !!C.buffs.guard, full = v;
-          if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; G.sesAdd('parry', 1); G.stat('parry', 1); }
+          if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; G.sesAdd('parry', 1); G.stat('parry', 1); m.stag = G.STAG_SEC; m.stagN = (m.stagN || 0) + 1; m.stagUsed = 0; }
           v = Math.round(absorb(v));
           // Für den Rückblick nach einer Niederlage
           m.aoeN = (m.aoeN || 0) + 1; if (par) m.aoeOk = (m.aoeOk || 0) + 1; m.aoeIn = (m.aoeIn || 0) + v;
@@ -1020,7 +1051,7 @@
     // Zauber wirken
     if (C.cast) {
       C.cast.t -= dt;
-      if (C.cast.t <= 0) { const { a, hand, free } = C.cast; C.cast = null; freeNow = !!free; exec(a, hand); }
+      if (C.cast.t <= 0) { const { a, hand, free, stag } = C.cast; C.cast = null; freeNow = !!free; exec(a, hand, stag); }
     } else {
       // Automatischer Angriff
       const rw = G.CLASSES[ch.cls].ranged ? G.rangedWeapon(ch) : null;
@@ -1197,14 +1228,14 @@
       C.run.i++;
       if (C.run.i >= C.run.steps.length) {
         const r = C.run;
-        const bonus = Math.round(G.mobMoney(r.L) * (r.d.raid ? 60 : 15) * (1 + 0.1 * r.N));
+        const bonus = Math.round(G.mobGold(r.L) * (r.d.raid ? 60 : 15) * (1 + 0.1 * r.N));
         G.acc.money += bonus; G.stat('gold', bonus);
         G.log(`🏆 ${r.d.n}${r.N ? ` (Heroisch +${r.N})` : ''} bezwungen! Bonus: ${G.money(bonus)}`, 'lvl');
         if (r.sum) C.lastRun = Object.assign({}, r.sum, { t: Date.now(), n: r.d.n, N: r.N, raid: !!r.d.raid, bonus, deaths: r.deaths || 0, real: (Date.now() - r.sum.t0) / 1000 });
         ch.clears = ch.clears || {}; ch.clears[r.d.id] = (ch.clears[r.d.id] || 0) + 1;
         G.firstClear(ch, r);
         G.dungeonChest(ch, r);
-        C.failStreak = 0;
+        C.failStreak = 0; ch.lifeN = Math.max(ch.lifeN || 0, r.N || 0);
         if (ch.level >= G.MAX_LEVEL && r.N >= (ch.hmax[r.d.id] || 0)) {
           ch.hmax[r.d.id] = r.N + 1;
           G.log(`🔥 Heroisch +${r.N + 1} steht dir offen!`, 'lvl');

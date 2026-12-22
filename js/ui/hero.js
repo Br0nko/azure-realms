@@ -51,7 +51,7 @@ function viewGear(ch) {
     style = `<div class="panel">${h3('Gestalt')}${pick('Im Kampf', bear ? 'Wut, +180 % Rüstung, +25 % Gesundheit.' : 'Energie und viel Schaden.', [[!bear, 'feral', 'cat', '🐈 Katze'], [bear, 'feral', 'bear', '🐻 Bär']])}</div>`;
   }
   // Verbesserungen als festes Feld oben: die Seite verschiebt sich nicht, wenn eine dazukommt
-  const upRows = Object.entries(ups).map(([s, u]) => `<div class="eqrow2 one" data-act="item" data-v="${u.it.id}">${itemTile(u.it)}${itemText(ch, u.it, wgt, { r: `<span class="eqsl">${SL[s] || G.SLOT_N[s]}</span>`, up: [s, u.gain] })}</div>`).join('');
+  const upRows = Object.entries(ups).map(([s, u]) => `<div class="eqrow2 one" data-act="item" data-v="${u.it.id}">${itemTile(u.it)}${itemText(ch, u.it, wgt, { r: `<span class="eqsl">${SL[s] || G.SLOT_N[s]}</span>`, up: u.up })}</div>`).join('');
   const upPanel = `<div class="panel ${nUp ? 'teach' : ''}">${h3('Verbesserungen', nUp ? 'in den Taschen' : '')}${nUp ? `${upRows}<button class="pri wide mt8" data-act="equipUps">Alle anlegen</button>` : '<div class="small muted">Gerade liegt nichts Besseres in den Taschen. Neue Beute wird automatisch verglichen.</div>'}</div>`;
   return `${secs('gear', [
       ['Verbesserungen', upPanel, nUp ? `● ${nUp} in den Taschen` : 'nichts Besseres'],
@@ -91,7 +91,7 @@ const every = s => (s === 60 ? 'jede Minute' : 'alle ' + secTxt(s));
 const abFacts = (ch, a) => {
   const rt = G.resType(), cost = G.abCost(a), miss = a.req === 'shield' ? !(ch.eq.off && ch.eq.off.t === 'shield') : a.req === 'dagger' ? !(ch.eq.main && ch.eq.main.t === 'dagger') : false;
   return [cost ? `${G.fmt(cost)} ${RES_N[rt]}` : 'kostenlos', a.cast ? `${G.dec(a.cast, a.cast % 1 ? 1 : 0)} Sek. Zauberzeit` : '', a.cd ? every(a.cd) : '', a.cp ? `ab ${a.cp} Combopunkt${a.cp > 1 ? 'en' : ''}` : '',
-    a.req ? `<span class="${miss ? 'bad' : ''}">braucht ${a.req === 'shield' ? 'Schild' : 'Dolch'}</span>` : ''].filter(Boolean).join(' · ');
+    a.req ? `<span class="${miss ? 'bad' : ''}">braucht ${a.req === 'shield' ? 'Schild' : 'Dolch'}</span>` : '', a.need || ''].filter(Boolean).join(' · ');
 };
 const abShare = a => { const st = G.C && G.C.abStats, x = st && st[a.n]; if (!x || !x.sum) return 0; return x.sum / Object.values(st).reduce((s, y) => s + y.sum, 0) * 100; };
 const rankMax = (ch, a) => G.rankLevels(a).filter(l => l <= ch.level).length;
@@ -132,7 +132,8 @@ function viewAbil(ch) {
   const mini = (a, r) => `<div class="srow abmini" data-act="abInfo" data-v="${a.id}"><span>${a.i} ${a.n}<br><span class="small muted">${a.d || ''}</span></span><span class="small muted nw">${r}</span></div>`;
   const FORM = { caster: 'ohne Gestalt', cat: 'Katze', bear: 'Bär', feral: 'Katze/Bär' };
   const fold = (t, l, f) => (l.length ? `<div class="kvh">${t} (${l.length})</div>${l.map(f).join('')}` : '');
-  const bookHtml = book.map(id => row(id, { btn: `<button class="sm ${auto ? '' : 'pri'}" data-act="barAdd" data-v="${id}">${act.length < G.BAR_MAX ? 'Aktivieren' : 'Tauschen'}</button>` })).join('') || `<div class="small muted">${act.length ? 'Alle passenden Fähigkeiten sind bereits aktiv.' : 'Noch keine Fähigkeiten gelernt.'}</div>`;
+  const bookRow = id => row(id, { btn: `<button class="sm" data-act="barAdd" data-v="${id}">${act.length < G.BAR_MAX ? 'Aktivieren' : 'Tauschen'}</button>` });
+  const bookHtml = G.AB_ROLES.map(([r, n]) => { const l = book.filter(id => G.abRole(id) === r); return l.length ? `<div class="kvh">${n} (${l.length})</div>${l.map(bookRow).join('')}` : ''; }).join('') || `<div class="small muted">${act.length ? 'Alle passenden Fähigkeiten sind bereits aktiv.' : 'Noch keine Fähigkeiten gelernt.'}</div>`;
   const nx = soon[0];
   return secs('abil', [['Im Einsatz', `<div class="panel">${h3('Im Einsatz', `${act.length}/${G.BAR_MAX}${S.form ? ` · ${S.form === 'cat' ? 'Katzengestalt' : 'Bärengestalt'}` : ''}`)}
       ${pick('Auswahl', auto ? 'Die empfohlenen Fähigkeiten werden für dich gewählt.' : 'Du bestimmst Auswahl und Reihenfolge selbst.', [[auto, 'barMode', 'auto', 'Automatisch'], [!auto, 'barMode', 'own', 'Eigene']])}
@@ -140,7 +141,8 @@ function viewAbil(ch) {
     ['Zauberbuch', `<div class="panel">${h3('Zauberbuch', 'gelernt, nicht im Einsatz')}${bookHtml}
       ${nx ? `<div class="offnote">Als Nächstes: ${nx.i} <b>${nx.n}</b> auf Stufe ${nx.lvl} <span class="muted">(noch ${nx.lvl - ch.level})</span></div>` : ''}
       ${fold('Andere Gestalt', other, a => mini(a, FORM[a.form] || ''))}${fold('Kommende Fähigkeiten', soon, a => mini(a, 'Stufe ' + a.lvl))}${fold('Durch Talente', tal, a => mini(a, 'Talent'))}</div>`, book.length ? `${book.length} ohne Platz` : 'alles im Einsatz'], ['Lehrer', teacher, cost ? `● ${open} ${open === 1 ? 'neuer Rang' : 'neue Ränge'}` : '✓ alles gelernt']]) + `${help([
-      ['Selbst einsetzen', 'Tippst du eine Fähigkeit an, kommt sie als Nächstes. Große Fähigkeiten wirken dann um die Hälfte besser, Schutz- und Volksfähigkeiten fangen den Flächenschaden von Bossen ab.'],
+      ['Selbst einsetzen', `Tippst du eine Fähigkeit an, kommt sie als Nächstes. Große Fähigkeiten wirken dann um die Hälfte besser, Schutz- und Volksfähigkeiten fangen den Flächenschaden von Bossen ab. Ein abgewehrter Boss wankt kurz: Der nächste Angriff, den du antippst, ist ein Gegenstoß mit ${G.dec(G.STAG_X, 1)}-fachem Schaden.`],
+      ['Auswahl', `Du kennst mehr Fähigkeiten, als in die ${G.BAR_MAX} Plätze passen. „Automatisch“ wählt eine bewährte Mischung. Unter „Eigene“ stellst du sie selbst zusammen: mehr Schutz, wenn dich Bosse besiegen, Schübe für den richtigen Moment oder Fähigkeiten gegen mehrere Gegner.`],
       ['Reihenfolge', 'Dein Held nutzt stets die oberste Fähigkeit, die bereit ist. Tippe eine an, um festzulegen, wann sie kommt, etwa nur gegen Bosse.'],
       ['Ränge', 'Alle 6 Stufen lehrt dich der Lehrer einen neuen Rang.']
     ])}`;
@@ -154,14 +156,15 @@ function upAllInfo(ch) {
   return `${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} · ${G.moneyTxt(sum)}`;
 }
 function upAllPanel(ch) {
-  const l = G.upAllList(ch), sum = l.reduce((a, x) => a + x.c.gold, 0), raw = l.reduce((a, x) => a + (x.c.raw || 0), 0);
-  const ore = raw ? `${G.fmt(raw)} ⛏️ Rohstoffe` : '';
+  const l = G.upAllList(ch), sum = l.reduce((a, x) => a + x.c.gold, 0), mat = k => l.reduce((a, x) => a + (x.c[k] || 0), 0), raw = mat('raw'), ess = mat('ess');
+  const ore = [raw ? `${G.fmt(raw)} ⛏️ Rohstoffe` : '', ess ? `${G.fmt(ess)} ✨ Essenz` : ''].filter(Boolean).join(' und ');
+  const can = l.some(x => G.canPay(x.c)), all = G.canPay({ gold: sum, raw, ess });
   const max = G.upMax(ch), master = l.filter(x => x.c.master).length;
   return `<div class="panel">${h3('Aufwerten', `bis +${max}`)}
     ${l.length ? `<div class="srow"><span><b>${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} um eine Stufe</b>${ore ? `<br><span class="small muted">dazu ${ore}</span>` : ''}</span><b>${G.money(sum)}</b></div>
-      <button class="pri wide mt6 mb4" data-act="upAll" ${G.acc.money < l[0].c.gold ? 'disabled' : ''}>${G.acc.money >= sum ? 'Alle um eine Stufe aufwerten' : 'Aufwerten, soweit das Gold reicht'}</button>
-      <div class="small muted">Jede Stufe bringt +${l[0].c.pct} % Werte, mit 10 % Chance auf ein Meisterwerk (doppelt). Rohstoffe machen es günstiger. Das günstigste Teil kommt zuerst dran.${master ? ' Meisteraufwertungen kosten nur Gold.' : ch.level < G.MAX_LEVEL ? ` Ab Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}.` : ''}</div>
-      <div class="kvh">Einzeln</div>${l.map(({ it, c }) => `<div class="srow"><span><span class="q${it.q}">${G.esc(it.n)}</span><br><span class="small muted">auf +${c.next}${c.master ? ' · Meisteraufwertung' : ''}</span></span><b class="small">${G.money(c.gold)}</b></div>`).join('')}`
+      <button class="pri wide mt6 mb4" data-act="upAll" ${can ? '' : 'disabled'}>${all ? 'Alle um eine Stufe aufwerten' : ess ? 'Aufwerten, soweit Gold und Material reichen' : 'Aufwerten, soweit das Gold reicht'}</button>
+      <div class="small muted">Jede Stufe bringt +${l[0].c.pct} % Werte, mit 10 % Chance auf ein Meisterwerk (doppelt). Rohstoffe, ab +6 auch Essenz, machen es günstiger. Das günstigste Teil kommt zuerst dran.${master ? ' Meisteraufwertungen (ab +11) brauchen viel Gold, Rohstoffe und Essenz.' : ch.level < G.MAX_LEVEL ? ` Ab Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}.` : ''}</div>
+      <div class="kvh">Einzeln</div>${l.map(({ it, c }) => `<div class="srow"><span><span class="q${it.q}">${G.esc(it.n)}</span><br><span class="small muted">auf +${c.next}${c.master ? ' · Meisteraufwertung' : ''}</span></span><b class="small tar">${c.master ? G.costTxt(c) : G.money(c.gold)}</b></div>`).join('')}`
       : `<div class="small muted">Alle angelegten Teile sind auf +${max}.</div>`}</div>`;
 }
 function statsPanel(ch, S, cls, race, red) {

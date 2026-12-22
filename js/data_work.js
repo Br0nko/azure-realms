@@ -17,7 +17,7 @@
 
   // ---------- Rohstoffe als Beute ----------
   // Jeder Gegner kann sie fallen lassen; die Menge wächst mit seiner Stufe (Stufenbereich 1–5)
-  G.RAW_P = 0.25;
+  G.RAW_P = 0.13;
   G.dropRaw = (ch, m, sum) => {
     const p = G.RAW_P * (m.elite ? 1.5 : 1) * (1 + mod('rawPct')) * (G.mastHere && G.mastHere(ch) ? 1 + G.MAST_FX.gather / 100 : 1);
     if (!G.chance(Math.min(1, p))) return;
@@ -27,8 +27,8 @@
   };
 
   // ---------- Zerlegen: Ausrüstung ab Grün wird zu Essenz ----------
-  G.SALV = { 2: [1, 2], 3: [4, 4], 4: [10, 10], 5: [20, 20] };
-  G.salvageRange = it => { const r = G.SALV[Math.min(5, it.q)], t = G.tier(it.ilvl || 1); return r ? [r[0] * t, r[1] * t] : null; };
+  G.SALV = { 2: [1, 1], 3: [2, 2], 4: [4, 4], 5: [8, 8] };
+  G.salvageRange = it => { const r = G.SALV[Math.min(5, it.q)], t = Math.ceil((G.tier(it.ilvl || 1) + 1) / 2); return r ? [r[0] * t, r[1] * t] : null; };
   G.canSalvage = it => !!it && !it.lock && !it.heir && it.q >= 2 && it.k !== 'junk' && it.k !== 'bag';
   G.salvage = (ch, it, quiet) => {
     if (!G.canSalvage(it)) return 0;

@@ -59,7 +59,7 @@ window.G = window.G || {};
     settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoEquip: true, autoDE: true, autoStock: true, useCons: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, autoGem: true, sellWorseBlue: true, sound: false, volume: 50 },
     bank: [], bankSlots: 20, rep: {}, ach: {}, heir: {}, tut: 0, rares: {}, chests: [], trader: null, legacy: {}, trials: {}, qv: 3, top: 0, fresh: {}, hints: {},
     stats: { kills: 0, deaths: 0, time: 0, gold: 0, bosses: 0, loot: [0, 0, 0, 0, 0, 0], best: null },
-    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0
+    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0, xpV: 1
   });
   G.char = () => (G.acc && G.acc.active >= 0 ? G.acc.chars[G.acc.active] : null) || null;
   G.save = () => {
@@ -134,6 +134,8 @@ window.G = window.G || {};
     if (a.tut === undefined && (a.chars || []).length) a.tut = 99; // bestehende Spieler: keine Einführung
     // Höchste je erreichte Stufe: öffnet die Fenster. Wer die Einführung schon kennt, behält alle
     if (a.top === undefined) a.top = a.tut >= 7 ? 60 : Math.max(0, ...(a.chars || []).map(c => c.maxLevel || c.level || 1));
+    // v101: mehr Erfahrung je Stufe. Der Fortschritt in der laufenden Stufe bleibt anteilig erhalten
+    if (!a.xpV) { a.xpV = 1; if (G.xpNeed) (a.chars || []).forEach(c => { if (c.xp > 0 && c.level < G.MAX_LEVEL) c.xp = Math.floor(c.xp * G.xpNeed(c.level) / G.xpNeedOld(c.level)); }); }
     // Neue Questreihen (7 statt 5 Aufgaben): erledigte Quests bleiben erledigt
     if (!a.qv) (a.chars || []).forEach(ch => { for (const z in ch.q) { const s = ch.q[z]; if (s) ch.q[z] = { i: [0, 1, 3, 5, 6, 7][Math.min(5, s.i || 0)], p: s.p || 0 }; } });
     // Eigene Questfolgen je Gebiet (5 bis 8 statt immer 7): Anteil bleibt erhalten, Erledigtes bleibt erledigt, der Boss bleibt der Boss

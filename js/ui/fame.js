@@ -52,7 +52,7 @@ const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: 
 const PT_GROUP = [['Kampf', ['power', 'vigor', 'stats', 'power2', 'tower']], ['Fortschritt', ['xp', 'start', 'heir2', 'rest', 'ride', 'offline', 'offline2']], ['Beute & Besitz', ['gold', 'drop', 'gather', 'craft', 'bags', 'bags2']]];
 const HEIR_ICON = { shoulder: '🦺', chest: '👕', weapon: '⚔️', trinket: '🔮' };
 // Was bei der Wiedergeburt bleibt und was verloren geht (Ansicht und Bestätigung)
-const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span></div>
+const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank und Erbstücke</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span><span>Dein Bild in der Ahnenhalle</span></div>
     <div><b class="bad">✕ Wird zurückgesetzt</b><span>Stufe und alle Talente</span><span>Angelegte Ausrüstung</span><span>Taschen samt Inhalt</span><span>Quests und Sagen</span><span>Offene Belohnungen</span><span>Ränge beim Lehrer</span></div></div>`;
 function rebirthNext(ch) {
   const n = (ch.prestige || 0) + 1;
@@ -77,6 +77,19 @@ function endPathHtml(ch) {
   const P = G.endPath(ch);
   return `<div class="kvh">Dein Weg auf Stufe 60</div>${P.steps.map((s, i) => `<div class="srow endst ${i === P.at ? 'now' : ''}" ${s.list.length ? `data-act="goSub" data-v="${s.go}"` : ''}><span>${s.ok ? '✅' : s.i} ${i === P.at ? `<b>${s.n}</b>` : s.n}</span><span class="small tar">${s.list.length ? s.list.map(x => `<span class="${x.ok ? 'good' : 'muted'}">${x.ok ? '✓' : '○'} ${x.d.n}</span>`).join('<br>') : 'jederzeit, Rekorde bringen mehr'}</span></div>`).join('')}`;
 }
+// Ahnenhalle: ein Bild je früherem Leben, das jüngste zuerst
+function hallPanel() {
+  const H = (G.acc.hall || []).slice().reverse();
+  if (!H.length) return `<div class="panel">${h3('Ahnenhalle')}<div class="small muted">Noch hängt hier kein Bild. Mit jeder Wiedergeburt kommt eines dazu und erzählt von dem Leben, das zu Ende ging.</div></div>`;
+  return `<div class="panel">${h3('Ahnenhalle', `${H.length} Leben`)}${H.map(x => {
+    const C = G.CLASSES[x.c] || {}, R = G.RACES[x.r] || {}, S = x.s.map(G.hallSaga).filter(Boolean);
+    return `<div class="hallc"><span class="port">${CLS_ICON[x.c] || '✦'}</span><div class="eqtx"><b style="color:${C.c}">${G.esc(x.n)}</b> <span class="small muted">${x.no}. Leben · ${R.n} ${C.n}</span>
+      <div class="small gold">${G.esc(x.d)}</div>
+      ${x.it ? `<div class="small"><span class="q${x.it.q}">${G.esc(x.it.n)}</span> <span class="muted">iLvl ${x.it.il}</span></div>` : ''}
+      ${S.map(s => `<div class="small">${s.i} ${G.esc(s.n)}${s.t ? `: <span class="lore">${G.esc(s.t)}</span>` : ''}</div>`).join('')}
+      <div class="small muted">${[x.dur >= 60 ? `${G.dur(x.dur)} gespielt` : '', x.k >= 0 ? `${G.fmt(x.k)} Siege` : '', x.nem ? `${x.nem} ${x.nem === 1 ? 'Erzfeind' : 'Erzfeinde'} besiegt` : '', new Date(x.t).toLocaleDateString('de-DE')].filter(Boolean).join(' · ')}</div></div></div>`;
+  }).join('')}</div>`;
+}
 function viewPrestige(ch) {
   const can = ch.level >= G.MAX_LEVEL, rank = ch.prestige || 0, pts = G.prestigePoints(ch), tot = G.acc.ppTotal || 0, pp = G.acc.pp;
   const parts = G.prestigeParts(ch), recs = parts.rec.filter(r => r.pts).map(r => `${r.n} ${r.best}: +${r.pts}`).join(' · ');
@@ -100,7 +113,7 @@ function viewPrestige(ch) {
       <div class="unit"><span>Du bekämst jetzt</span><b class="gold rebpts">+${pts} ✦</b></div>
       <div class="small muted">${parts.base} Grundwert · ${parts.dun} Dungeons · ${parts.raid} Bosse · ${parts.recSum} Rekorde</div>${recs ? `<div class="small gold">${recs}</div>` : ''}
       ${can ? endPathHtml(ch) + '<button class="pri wide" data-act="rebirth">✦ Wiedergeburt …</button>' : `<div class="mt8">${bar('xp', ch.level, G.MAX_LEVEL, `Stufe ${ch.level} von ${G.MAX_LEVEL}`)}</div>`}
-      ${can ? '' : rebirthLists() + rebirthNext(ch)}</div>`], ['Erbstücke', heirPanel(ch), `${G.HEIRLOOMS.filter(h => G.acc.heir[h.id]).length} von ${G.HEIRLOOMS.length}`], ['Vermächtnis', legacyPanel(), `${Object.keys(G.LEGACY).filter(c => G.acc.legacy[c]).length} von 9`], ['Prüfungen', trialPanel(ch), `${Object.keys(G.TRIALS).filter(id => (G.acc.trials || {})[id]).length} von ${Object.keys(G.TRIALS).length}`], ['Ahnenbaum', `<div class="panel">${h3('Ahnenbaum', 'für alle Helden')}${groups}
+      ${can ? '' : rebirthLists() + rebirthNext(ch)}</div>`], ['Erbstücke', heirPanel(ch), `${G.HEIRLOOMS.filter(h => G.acc.heir[h.id]).length} von ${G.HEIRLOOMS.length}`], ['Vermächtnis', legacyPanel(), `${Object.keys(G.LEGACY).filter(c => G.acc.legacy[c]).length} von 9`], ['Ahnenhalle', hallPanel(), `${(G.acc.hall || []).length} Leben`], ['Prüfungen', trialPanel(ch), `${Object.keys(G.TRIALS).filter(id => (G.acc.trials || {})[id]).length} von ${Object.keys(G.TRIALS).length}`], ['Ahnenbaum', `<div class="panel">${h3('Ahnenbaum', 'für alle Helden')}${groups}
       ${nxt ? `<div class="kvh">Später</div><div class="small muted">Als Nächstes <b>${nxt.n}</b>, ${needTxt(nxt)} (jetzt ${tot} ✦, Ruhm-Stufe ${G.fameLv()})</div><div class="fill mt4 mb4"><div style="width:${pct(tot, nxt.need)}%"></div></div>` : ''}</div>`],
       locked.length && ['Weitere Ahnen', `<div class="panel">${h3('Weitere Ahnen', 'öffnen sich mit gesammelten ✦ und Ruhm')}${locked.map(p => `<div class="srow"><span>${PT_ICON[p.id] || '✦'} ${p.n}<br><span class="small muted">${G.fxDesc(p.fx)} pro Rang</span></span><b class="small muted tar">${needTxt(p)}</b></div>`).join('')}</div>`, `${locked.length} noch verschlossen`]])}${help([
       ['Wiedergeburt', `Ab Stufe ${G.MAX_LEVEL} beginnt dein Held von vorn und erhält Ahnenpunkte ✦, mehr für jede frühere Wiedergeburt, jeden besiegten Boss und jeden neuen Rekord. Was bleiben soll, gehört in die Bank.`],

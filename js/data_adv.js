@@ -6,7 +6,7 @@
   // Tauchen beim Reisen durch Gebiete auf. Der Kampf läuft weiter, ohne Antwort verschwinden sie ohne Folgen
   // Begegnungen gestärkt: häufiger, Lohn ×1,6, Rohstoffe ×1,5, Wirkungen 5 Min. länger
   G.ENC_FIRST = 120; G.ENC_WAIT = 270; G.ENC_P = 0.15; G.ENC_TIME = 60; G.ENC_X = 1.6;
-  const gold = (ch, L, x) => { const v = Math.max(1, Math.round(G.mobMoney(L) * x * G.ENC_X * G.rnd(0.85, 1.2) * (1 + mod('goldPct')))); G.acc.money += v; G.stat('gold', v); G.C.ses.money += v; return G.money(v); };
+  const gold = (ch, L, x) => { const v = Math.max(1, Math.round(G.mobGold(L) * x * G.ENC_X * G.rnd(0.85, 1.2) * (1 + mod('goldPct')))); G.acc.money += v; G.stat('gold', v); G.C.ses.money += v; return G.money(v); };
   const xp = (ch, L, x) => { const v = Math.max(1, Math.round(G.mobXp(ch.level, Math.max(L, ch.level - 2)) * x * G.ENC_X)); G.gainXp(ch, v); return `${G.fmt(v)} EP`; };
   // Rohstoffe oder Essenz, Menge nach Stufenbereich (früher je Art: Kräuter, Erz, Fisch …)
   const mat = (ch, L, pre, n) => { const id = pre === 'ess' || pre === 'shard' ? 'ess' : 'raw'; n = Math.max(1, Math.round(n * 1.5 * G.tier(L) * (id === 'ess' ? 0.6 : 1))); G.addMat(id, n); return `${n} ${id === 'ess' ? '✨ Essenz' : '⛏️ Rohstoffe'}`; };
@@ -212,12 +212,12 @@
   // Statt der üblichen Beute: Gold wandert in den Lauf
   G.delveKill = (ch, m, xp) => {
     const r = runOf(ch); if (!r) return;
-    r.xp += xp; r.loot.gold += Math.round(G.mobMoney(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')));
+    r.xp += xp; r.loot.gold += Math.round(G.mobGold(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')));
   };
   const luck = r => 1 + (r.bless.gier || 0) * G.BLESS.gier.luck;
   function roomLoot(ch, r) {
     const R = G.DELVE_ROOMS[r.rooms[r.i]], L = ch.level, boss = r.rooms[r.i] === 'boss', dM = 1 + 0.1 * (r.d - 1), got = [];
-    const g = Math.round(G.mobMoney(L) * R.gold * dM * luck(r) * G.rnd(0.85, 1.2) * (1 + mod('goldPct'))); if (g) { r.loot.gold += g; got.push(G.money(g)); }
+    const g = Math.round(G.mobGold(L) * R.gold * dM * luck(r) * G.rnd(0.85, 1.2) * (1 + mod('goldPct'))); if (g) { r.loot.gold += g; got.push(G.money(g)); }
     const rn = Math.round(R.mats * luck(r) * G.tier(L)); if (rn > 0) { r.loot.mats.raw = (r.loot.mats.raw || 0) + rn; }
     if (G.chance(R.item * (1 + mod('dropPct') * 0.5))) {
       const epic = boss && L >= 58 && G.chance(Math.min(0.6, 0.04 * (r.d - 1))), q = epic ? 4 : G.chance(R.blue + 0.02 * (r.d - 1)) ? 3 : 2;
@@ -277,7 +277,7 @@
     const half = l => (keep >= 1 ? l : l.slice().sort(() => Math.random() - 0.5).slice(0, Math.ceil(l.length * keep)));
     G.acc.money += o.gold; G.stat('gold', o.gold); G.C.ses.money += o.gold;
     for (const id in r.loot.mats) { const n = Math.floor(r.loot.mats[id] * keep); if (n) { G.addMat(id, n); o.mats[id] = n; } }
-    half(r.loot.chests).forEach(t => { if (G.addChest(t, ch.level, {})) o.chests.push(t); else o.gold += Math.round(G.mobMoney(ch.level) * G.CHESTS[t].gold * 0.5); });
+    half(r.loot.chests).forEach(t => { if (G.addChest(t, ch.level, {})) o.chests.push(t); else o.gold += Math.round(G.mobGold(ch.level) * G.CHESTS[t].gold * 0.5); });
     half(r.loot.items).forEach(it => { G.gainItem(ch, it); o.items.push({ it, s: G.SLOTS.some(s => ch.eq[s] === it) ? 'angelegt' : ch.inv.includes(it) ? 'in den Taschen' : 'verkauft oder zerlegt' }); });
     return o;
   }

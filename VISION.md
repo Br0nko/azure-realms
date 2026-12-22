@@ -13,11 +13,11 @@ Freigegeben am 21.12.2026 (Variante A „Abenteuer zum Mitspielen“), ergänzt 
 **Zielgruppe:** Erwachsene mit Erinnerung an klassische Online-Rollenspiele; Handy, Runden von 5–30 Min. oder nebenbei; Motivation über Wochen.
 
 ### Design-Grundsätze
-1. **Dabei sein zählt.** Fortschritt nur in aktiver Spielzeit; Eingreifen wird belohnt. Bosse ab Stufe 60 verlangen Abwehr oder bessere Ausrüstung.
+1. **Dabei sein zählt.** Fortschritt nur in aktiver Spielzeit; Eingreifen wird belohnt. Bosse ab Stufe 60 verlangen Abwehr oder bessere Ausrüstung. Auf eine Abwehr folgt der Gegenstoß.
 2. **Ein Blick, ein nächster Schritt.** Jeder Bildschirm beantwortet „Was mache ich jetzt?“.
 3. **Belohnungen, die man spürt.** Lieber selten und deutlich als oft und kaum merklich.
 4. **Alles zahlt auf den Helden ein.** Kein System steht allein.
-5. **Eine Welt, keine Tabelle.** Orte, Namen und kurze Erzähltexte vorn, Zahlen dienen der Entscheidung.
+5. **Eine Welt, keine Tabelle.** Orte, Namen und kurze Erzähltexte vorn, Zahlen dienen der Entscheidung. Niederlagen und vergangene Leben werden zu Geschichten (Erzfeind, Ahnenhalle).
 
 ### Bewusst nicht
 Kein Idle zum Wegsehen, kein Mehrspieler (Handel, Auktionshaus, Gilde, Gruppen), keine Tages-/Wochenpflichten, kein Action-Reaktionsspiel, kein Zahlen-Simulator, kein Echtgeld. Keine Berufe mit Fertigkeit und Rezepten (seit v100): Handwerk gibt es als Werkstatt beim Händler, für jeden Helden gleich.
@@ -53,12 +53,12 @@ Kein Idle zum Wegsehen, kein Mehrspieler (Handel, Auktionshaus, Gilde, Gruppen),
 - Rahmen 1 px `--line`; Gold-Rahmen nur für „empfohlen/aktiv/hier“.
 
 ### Symbole
-- Ein Symbol = ein Begriff: 🌟 Ruhm, ✦ Wiedergeburt, ⭐ Seltener Gegner, 🔷 Paragon, 💠 alle Attribute, ★ Empfohlen, 🏅 Erfolg, 🏺 Sammlung, 🔮 Relikt, 🎯 Kopfgeld/Ziel, 📖 Wissen/Sagen, 👁️ Meister-Edelstein, 🍲 Proviant, ⚗️ Fläschchen, ⛏️ Rohstoffe, ✨ Essenz, 🔥 Glutkern.
+- Ein Symbol = ein Begriff: 🌟 Ruhm, ✦ Wiedergeburt, ⭐ Seltener Gegner, 🔷 Paragon, 💠 alle Attribute, ★ Empfohlen, 🏅 Erfolg, 🏺 Sammlung, 🔮 Relikt, 🎯 Kopfgeld/Ziel, 👿 Erzfeind, 💫 Gegner wankt, 📖 Wissen/Sagen, 👁️ Meister-Edelstein, 🍲 Proviant, ⚗️ Fläschchen, ⛏️ Rohstoffe, ✨ Essenz, 🔥 Glutkern.
 - Symbol immer mit Wort, außer in festen Leisten mit Erklärung bei langem Druck.
 
 ### Effekte
 - Bewegung nur bei Ereignissen: Schadenszahlen, Stufenaufstieg, Toast. Keine Dauer-Animationen; Ausnahme bei Gefahr: Rand bei wenig Gesundheit und Leuchten am Boss.
-- Leuchten nur für „jetzt antippen“ (Boss-Abwehr).
+- Leuchten nur für „jetzt antippen“: Blau heißt abwehren, Gold heißt zuschlagen (Gegenstoß, starke Fähigkeit bereit).
 
 ### Wiederkehrende Bausteine (js/ui/base.js)
 - Hauptfenster: höchstens 3 Reiter, Kästen `secs`, Nebensächliches als Feld mit Kurzinfo.

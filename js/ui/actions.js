@@ -16,7 +16,7 @@ const INTRO = {
 };
 // Nur in der vollständigen Einführung aus den Einstellungen
 const TUT_MORE = [
-  ['🛡️ Bosse abwehren', 'Am Ende jedes Gebiets wartet ein Boss. Unter den Kämpfern läuft die Zeit bis zu seinem Flächenschaden. Leuchtet eine Schutz- oder Volksfähigkeit blau, tippe sie an und fang den Schlag ab. Fällst du, stellst du ihn später erneut.'],
+  ['🛡️ Bosse abwehren', 'Am Ende jedes Gebiets wartet ein Boss. Unter den Kämpfern läuft die Zeit bis zu seinem Flächenschaden. Leuchtet eine Schutz- oder Volksfähigkeit blau, tippe sie an und fang den Schlag ab. Danach wankt der Boss: Tippe gleich einen Angriff an, er trifft viel härter. Fällst du, stellst du ihn später erneut.'],
   ['🔗 Aufbauende Talente', 'Manche Talente hängen an einem oberen und öffnen sich, wenn es voll ist. Punkte zurücknehmen ist einmal am Tag gratis.'],
   ['🔀 Spezialisierungen', 'Vier Plätze mit eigenen Talenten und Fähigkeiten. Wechseln kostet nichts: Tippe im Kampf deinen Helden an.'],
   ['💤 Erholung', 'Ohne dich ruht dein Held und sammelt Erholung. Kehrst du zurück, läuft das Spiel doppelt so schnell, bis sie verbraucht ist.'],
@@ -209,7 +209,7 @@ const ACT = {
     if (m.magic) mech.push('✨ <b>Zauberwirker</b>: Schaden ignoriert deine Rüstung (dafür 15 % schwächer), du kannst nicht ausweichen.');
     if (m.mech) {
       mech.push(`😡 <b>Wutanfall</b> nach ${m.mech.enrage} Sek. Kampf: +150 % Schaden.${m.enraged ? ' <span class="bad">Aktiv!</span> Eine angetippte Schutzfähigkeit bremst ihn kurz.' : ` Noch ${Math.ceil(m.mech.enrage - m.age)} Sek.`}`);
-      if (m.mech.aoe) mech.push(`💥 <b>Flächenschaden</b> alle 15 Sek.: ${Math.round(m.mech.aoe * 100)} % deiner Gesundheit (≈ ${G.fmt(S.hp * m.mech.aoe)}), ignoriert Rüstung. Tippe kurz vorher eine Schutz- oder deine Volksfähigkeit an: Sie wehrt 80 % ab.`);
+      if (m.mech.aoe) mech.push(`💥 <b>Flächenschaden</b> alle 15 Sek.: ${Math.round(m.mech.aoe * 100)} % deiner Gesundheit (≈ ${G.fmt(S.hp * m.mech.aoe)}), ignoriert Rüstung. Tippe kurz vorher eine Schutz- oder deine Volksfähigkeit an: Sie wehrt 80 % ab. Danach wankt er ${G.STAG_SEC} Sek., und dein nächster angetippter Angriff trifft mit ${G.dec(G.STAG_X, 1)}-fachem Schaden.`);
       if (m.mech.phase) mech.push(`⚠️ <b>Zweite Phase</b> unter 50 % Gesundheit: +30 % Schaden.${m.phase2 ? ' <span class="bad">Aktiv!</span>' : ''}`);
     }
     const others = C.pack.filter(x => x !== m && x.hp > 0);
@@ -219,8 +219,9 @@ const ACT = {
       const dd = C.run.d, named = (dd.loot || []).map(e => e[0]);
       loot = `${dd.raid ? '2 epische Gegenstände' : G.bossBlueP(dd, m.bossIdx, C.run.L) >= 1 ? '1 blauer Gegenstand' : `1 grüner oder blauer Gegenstand (${Math.round(G.bossBlueP(dd, m.bossIdx, C.run.L) * 100)} % Blau)`}${G.SET_SRC[dd.id] !== undefined ? ', mit Chance auf dein Klassen-Set' : ''}${G.isetDrop(dd.id) ? `, dazu ${dd.raid ? 25 : 20} % Chance auf ein Teil von ${G.esc(G.isetDrop(dd.id).n)}` : ''}${named.length ? `<br><span class="muted">Mögliche Beute: ${named.map(G.esc).join(', ')}</span>` : ''}${dd.raid && m.bossIdx === dd.bosses.length - 1 ? '<br><span class="q5">3 % Chance auf einen legendären Gegenstand</span>' : ''}`;
     } else if (m.rare) loot = 'Garantiert ein blauer Gegenstand (5 % episch) mit höherem Itemlevel.';
+    else if (m.nem) loot = `Bei einer geglückten Revanche ein ${ch.level < 10 ? 'grünes' : 'blaues'} Teil${ch.level >= G.MAX_LEVEL ? ', mit Glück ein episches' : ''}, das beste aus drei Funden.`;
     else loot = `Plunder, Gold, gelegentlich grüne${m.elite ? ' und blaue' : ''} Gegenstände${m.elite ? ' (Elite: 2,5× höhere Chance)' : ''}.`;
-    UI.modal(`${mHead(mobIcon(m), G.esc(m.n), `<span class="${lvClass(d, ch.level)}">Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.elite ? ' · Elite' : ''}</span>`)}
+    UI.modal(`${mHead(mobIcon(m), G.esc(m.n), `<span class="${lvClass(d, ch.level)}">Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.nem ? ' · Erzfeind' : m.elite ? ' · Elite' : ''}</span>`)}
       <div class="kv">
         <span>Gesundheit</span><span>${G.fmt(Math.max(0, m.hp))} / ${G.fmt(m.max)}</span>
         <span>Schaden pro Treffer</span><span>≈ ${G.fmt(hit)} <span class="muted">(${G.dec(hit / S.hp * 100, 1)} % von dir)</span></span>
@@ -401,7 +402,7 @@ const ACT = {
   matInfo: k => {
     const m = G.MATS[k]; if (!m) return;
     const W = { raw: ['Fällt von Gegnern (öfter von Elite-Gegnern), aus Truhen, Tiefen Stollen und Begegnungen.', 'Aufwerten, Sockel bohren, Rüstungsbesatz, Bestellungen, Edelsteine, Sagen'],
-      ess: ['Entsteht beim Zerlegen von Ausrüstung ab Grün, dazu aus Silber- und Goldtruhen.', 'Verzaubern, blaue und epische Bestellungen, Edelsteine'],
+      ess: ['Entsteht beim Zerlegen von Ausrüstung ab Grün, dazu aus Silber- und Goldtruhen.', 'Aufwerten ab +6, Verzaubern, blaue und epische Bestellungen, Edelsteine'],
       core: ['Von Raid-Bossen und Dungeon-Bossen ab Stufe 58.', 'Glut-Verzauberungen, epische Bestellungen, Meister-Edelsteine, Fläschchen'] }[k];
     UI.modal(`${mHead(MAT_ICON[m.cat] || '📦', G.esc(m.n), `Vorrat ${G.fmt(G.acc.mats[k] || 0)}`)}
       ${W ? `<div class="kvh">Herkunft</div><div class="small">${W[0]}</div><div class="kvh">Gebraucht für</div><div class="small">${W[1]}</div>` : `<div class="small">${/^gem_|^meta_/.test(k) || m.cat === 'Edelstein' ? 'Für einen Sockel. Einsetzen am Gegenstand unter „Verbessern“.' : 'Wird von selbst genutzt. Nachschub gibt es beim Händler unter Vorräte.'}</div>`}
