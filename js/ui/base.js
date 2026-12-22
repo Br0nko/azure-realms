@@ -46,7 +46,7 @@ const itemKind = it => {
 const fillBar = (n, cap) => { const p = Math.min(100, n / Math.max(1, cap) * 100); return `<div class="fill cap ${p >= 90 ? 'hi' : p >= 75 ? 'mid' : ''}"><div style="width:${p}%"></div></div>`; };
 const RES_N = { mana: 'Mana', rage: 'Wut', energy: 'Energie' };
 // Unterreiter je Hauptreiter (gemerkt pro Sitzung)
-UI.sub = { hero: 'gear', bags: 'inv', map: null, shop: 'buy', fame: 'prestige', combat: 'log', settings: 'play' };
+UI.sub = { hero: 'gear', bags: 'inv', map: null, shop: 'buy', fame: 'glory', combat: 'log', settings: 'play' };
 // ab 5 Einträgen: Symbol über dem Text, damit alles ohne Scrollen passt
 const subTabs = (tab, list) => { const many = true; /* einheitlich: Symbol über Text, gleiche Höhe in jedem Reiter */ return `<div class="subtabs${many ? ' many' : ''}">${list.map(([k, n]) => { const s = String(n), i = s.indexOf(' '), lab = many && i > 0 && !s.startsWith('<') ? `<i>${s.slice(0, i)}</i><span>${s.slice(i + 1)}</span>` : s; return `<button class="${UI.sub[tab] === k ? 'on' : ''}" data-act="sub" data-v="${tab}|${k}">${lab}</button>`; }).join('')}</div>`; };
 // Einklappbare Erklärung statt dauerhaft sichtbarer Fließtexte
@@ -85,7 +85,8 @@ UI.layout = v => {
   const P = document.createElement('div'), cols = Array.from({ length: n }, () => document.createElement('div')), N = document.createElement('div');
   P.className = 'pgrid'; P.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`; P.append(...cols);
   main.forEach((s, i) => cols[i % n].append(s));
-  subs.forEach(s => { UI.subEl[s.dataset.t] = s.firstElementChild; });
+  // Besteht ein Abschnitt aus mehreren Kästen (Ruf, Erfolge, Erzfeind mit Kopfgeldern), gehören alle ins Fenster
+  subs.forEach(s => { let e = s.firstElementChild; if (s.children.length > 1) { e = document.createElement('div'); e.append(...s.children); } UI.subEl[s.dataset.t] = e; });
   if (subs.length) {
     N.className = `more n${subs.length}`;
     N.innerHTML = subs.map(s => `<button data-act="sheet" data-v="${s.dataset.t}"><span><b>${s.dataset.t}</b><small${s.dataset.f.startsWith('●') ? ' class="new"' : ''}>${s.dataset.f}</small></span><i>›</i></button>`).join('');
@@ -122,7 +123,7 @@ UI.sheetDraw = () => {
   UI.mOwn = 'sheet'; UI.sheetSt = 0; M.classList.remove('hidden'); B.scrollTop = st;
 };
 // Frühere Unterfenster, die jetzt Abschnitte sind: [Reiter, Abschnitt]
-const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Raids'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Automatik'], 'settings|loot': ['play'] };
+const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Raids'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Erledigen'], 'settings|loot': ['play'] };
 UI.go = v => { const [t, k] = v.split('|'), a = GO[v] || [k]; UI.sheetOff(); UI.tab = t; if (k) UI.sub[t] = a[0]; UI.jump = a[1] || null; UI.sel = null; };
 
 UI.init = () => {

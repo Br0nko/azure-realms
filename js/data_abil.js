@@ -14,7 +14,7 @@
   add('warrior', 'exec', [
     { id: 'charge', n: 'Sturmangriff', i: '🐂', lvl: 8, cd: 20, gcd: 0, use: c => c.mobP() > 0.85, fx: c => { c.gain(15); c.debuff('charge', 2, { stun: 1 }); }, d: 'Eröffnung: betäubt den Gegner 2 Sek. und erzeugt 15 Wut.' },
     { id: 'reck', n: 'Tollkühnheit', i: '👹', lvl: 46, cd: 120, gcd: 0, use: early, fx: c => c.buff('reck', 12, { critAdd: 30, dmgTakenPct: 15 }), d: '12 Sek. lang triffst du viel öfter kritisch, steckst aber auch mehr ein.' },
-    { id: 'sunder', n: 'Rüstung zerreißen', i: '🪓', lvl: 16, r: 10, use: c => !c.mobHas('sunder') && c.mobP() > 0.4, fx: c => { c.phys(5 + 2 * c.L); c.debuff('sunder', 25, { dmgTakenPct: 10 }); }, d: 'Der Gegner erleidet 25 Sek. lang 10 % mehr Schaden.' },
+    { id: 'sunder', n: 'Rüstung zerreißen', i: '🪓', lvl: 16, r: 10, use: c => !c.mobHas('sunder') && c.mobP() > 0.4, fx: c => { c.phys(5 + 2 * c.L); c.debuff('sunder', 25, { dmgTakenPct: 12 }); }, d: 'Der Gegner erleidet 25 Sek. lang 12 % mehr Schaden.' },
     { id: 'victory', n: 'Siegesrausch', i: '🏅', lvl: 14, r: 10, cd: 12, fx: c => { c.phys(c.ap() * 0.25 + 8 + 3 * c.L); c.heal(c.maxHp() * 0.06, 0); }, d: 'Schlag, der dich um 6 % deiner Gesundheit heilt.' },
     { id: 'over', n: 'Überwältigen', i: '🤺', lvl: 12, r: 5, cd: 8, fx: c => c.weap(1, 2 + 2 * c.L), d: 'Billiger, schneller Waffenschlag.' },
     { id: 'bstorm', n: 'Klingensturm', i: '🌪️', lvl: 40, r: 25, cd: 30, use: c => c.mobP() > 0.3, fx: c => c.all(() => c.weap(2.4, 5 * c.L)), d: 'Gewaltiger Rundumschlag mit 240 % Waffenschaden gegen alle Gegner.' }
@@ -68,8 +68,8 @@
   add('mage', 'aex', [
     { id: 'iceblock', n: 'Eisblock', i: '🏔️', lvl: 30, cd: 90, gcd: 0, use: c => c.hpP() < 0.4, fx: c => c.buff('iceblock', 7, { dmgTakenPct: -90 }), d: '7 Sek. lang 90 % weniger erlittener Schaden.' },
     { id: 'mirror', n: 'Spiegelbilder', i: '🪞', lvl: 40, cd: 120, gcd: 0, use: early, fx: c => { c.dot('mirror', 30 + 15 * c.L + c.sp() * 1.2, 20, 'arcane'); c.debuff('mirror', 20, { mobDmgPct: -10 }); }, d: 'Abbilder von dir greifen 20 Sek. lang an und lenken den Gegner ab.' },
-    { id: 'combust', n: 'Einäscherung', i: '♨️', lvl: 46, cd: 120, gcd: 0, use: early, fx: c => c.buff('combust', 12, { spellCritAdd: 40 }), d: '+40 % kritische Trefferchance mit Zaubern für 12 Sek.' },
-    { id: 'lbomb', n: 'Lebende Bombe', i: '🧨', lvl: 28, m: 0.12, use: c => !c.mobHas('lbomb') && c.mobP() > 0.3, fx: c => c.dot('lbomb', 12 + 9 * c.L + c.sp() * 1.1, 12, 'fire'), d: 'Der Gegner brennt 12 Sek. lang.' },
+    { id: 'combust', n: 'Einäscherung', i: '♨️', lvl: 46, cd: 120, gcd: 0, use: early, fx: c => c.buff('combust', 12, { spellCritAdd: 30 }), d: '+30 % kritische Trefferchance mit Zaubern für 12 Sek.' },
+    { id: 'lbomb', n: 'Lebende Bombe', i: '🧨', lvl: 28, m: 0.12, use: c => !c.mobHas('lbomb') && c.mobP() > 0.3, fx: c => c.dot('lbomb', 12 + 11 * c.L + c.sp() * 1.5, 12, 'fire'), d: 'Der Gegner brennt 12 Sek. lang.' },
     { id: 'cone', n: 'Kältekegel', i: '🌬️', lvl: 24, m: 0.1, cd: 10, fx: c => c.all(() => { c.spell(9 + 5.5 * c.L, 0.42, 'frost'); c.debuff('cone', 8, { mobDmgPct: -15 }); }), d: 'Frostschaden an allen Gegnern, die 8 Sek. lang 15 % schwächer zuschlagen.' },
     { id: 'lance', n: 'Eislanze', i: '🔹', lvl: 22, m: 0.06, cd: 4, use: c => c.mobHas('chill') || c.mobHas('nova') || c.mobHas('cone'), fx: c => { const x = c.mobHas('nova') ? 2 : 1; c.spell((8 + 4.5 * c.L) * x, 0.4 * x, 'frost'); }, d: 'Sofortiger Frostschaden gegen unterkühlte Gegner, doppelt gegen eingefrorene.' }
   ]);
@@ -86,10 +86,10 @@
   add('druid', 'mangle', [
     { id: 'bark', n: 'Baumrinde', i: '🌳', lvl: 26, cd: 45, gcd: 0, form: 'caster', use: c => c.hpP() < 0.75, fx: c => c.buff('bark', 10, { dmgTakenPct: -45 }), d: '10 Sek. lang 45 % weniger erlittener Schaden.' },
     { id: 'sfall', n: 'Sternenregen', i: '🌠', lvl: 38, m: 0.12, cd: 60, form: 'caster', use: c => c.mobP() > 0.4, fx: c => c.all(() => c.dot('sfall', 25 + 11 * c.L + c.sp() * 0.9, 10, 'arcane')), d: 'Sterne regnen 10 Sek. lang auf alle Gegner.' },
-    { id: 'swarm', n: 'Insektenschwarm', i: '🐝', lvl: 14, m: 0.08, form: 'caster', use: c => !c.mobHas('swarm') && c.mobP() > 0.3, fx: c => { c.dot('swarm', 8 + 7.5 * c.L + c.sp() * 0.9, 14, 'nature'); c.debuff('swarm', 14, { mobDmgPct: -5 }); }, d: 'Naturschaden über 14 Sek., der Gegner schlägt etwas schwächer zu.' },
+    { id: 'swarm', n: 'Insektenschwarm', i: '🐝', lvl: 14, m: 0.08, form: 'caster', use: c => !c.mobHas('swarm') && c.mobP() > 0.3, fx: c => { c.dot('swarm', 8 + 9 * c.L + c.sp() * 1.2, 14, 'nature'); c.debuff('swarm', 14, { mobDmgPct: -5 }); }, d: 'Naturschaden über 14 Sek., der Gegner schlägt etwas schwächer zu.' },
     { id: 'tfury', n: 'Tigerfuror', i: '🐅', lvl: 24, cd: 30, gcd: 0, form: 'cat', use: c => c.res() < 45, fx: c => { c.gain(40); c.buff('tfury', 6, { physPct: 10 }); }, d: 'Katze: sofort 40 Energie und +10 % Schaden für 6 Sek.' },
     { id: 'maim', n: 'Verstümmeln', i: '🦴', lvl: 36, e: 30, cp: 3, cd: 20, form: 'cat', use: c => c.mobP() > 0.35, fx: c => { const n = c.useCp(); c.phys((8 + 4 * c.L) * n); c.debuff('maim', 1 + n * 0.8, { stun: 1 }); }, d: 'Katze: verbraucht Combopunkte für Schaden und Betäubung.' },
-    { id: 'shred', n: 'Schreddern', i: '🐾', lvl: 28, e: 45, form: 'cat', fx: c => { c.weap(1.8, 8 + 3.2 * c.L); c.addCp(1); }, d: 'Katze: kräftiger Hieb mit 180 % Waffenschaden, erzeugt einen Combopunkt.' },
+    { id: 'shred', n: 'Schreddern', i: '🐾', lvl: 28, e: 45, form: 'cat', use: c => c.res() >= 70, fx: c => { c.weap(1.8, 8 + 3.2 * c.L); c.addCp(1); }, d: 'Katze: kräftiger Hieb mit 180 % Waffenschaden, erzeugt einen Combopunkt.' },
     { id: 'bash', n: 'Tatzenhieb', i: '🥊', lvl: 24, r: 10, cd: 45, form: 'bear', use: c => c.mobP() > 0.4, fx: c => c.debuff('bash', 4, { stun: 1 }), d: 'Bär: betäubt den Gegner 4 Sek. lang.' },
     { id: 'lacer', n: 'Aufschlitzen', i: '🩸', lvl: 26, r: 15, form: 'bear', use: c => !c.mobHas('lacer') && c.mobP() > 0.3, fx: c => c.dot('lacer', 10 + 5.5 * c.L + c.ap() * 0.15, 15, 'phys'), d: 'Bär: tiefe Wunde, die 15 Sek. lang blutet.' },
     { id: 'thrash', n: 'Hauen', i: '🌀', lvl: 34, r: 20, cd: 8, form: 'bear', fx: c => c.all(() => { c.phys(12 + 4 * c.L + c.ap() * 0.15); c.debuff('thrash', 10, { mobDmgPct: -8 }); }), d: 'Bär: trifft alle Gegner, die 10 Sek. lang 8 % schwächer zuschlagen.' }

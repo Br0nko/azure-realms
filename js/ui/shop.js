@@ -38,8 +38,12 @@ function shopStock(ch) {
 
 // Bestellung: Platz wählen, dann Qualität
 function shopOrder(ch) {
-  const cat = G.ORDER_CATS.includes(UI.orderCat) ? UI.orderCat : 'weapon';
-  const chips = `<div class="seg setseg wrap mb6">${G.ORDER_CATS.map(k => `<button class="${k === cat ? 'on' : ''}" data-act="orderCat" data-v="${k}">${G.CAT_N[k]}</button>`).join('')}</div>`;
+  // Ohne eigene Wahl steht der Platz mit dem schwächsten Teil vorn
+  const worn = k => Object.values(ch.eq).filter(it => it && (k === 'weapon' ? it.k === 'weapon' && it.slot !== 'ranged' : it.slot === k)).sort((a, b) => (a.ilvl || 0) - (b.ilvl || 0))[0];
+  const low = G.ORDER_CATS.map(k => [k, (worn(k) || {}).ilvl || 0]).sort((a, b) => a[1] - b[1])[0][0];
+  const cat = G.ORDER_CATS.includes(UI.orderCat) ? UI.orderCat : low, cur = worn(cat);
+  const chips = `<div class="ordg">${G.ORDER_CATS.map(k => `<button class="${k === cat ? 'on' : ''}" data-act="orderCat" data-v="${k}" aria-label="${G.CAT_N[k]}"><span>${CAT_I[k]}</span><b>${(worn(k) || {}).ilvl || '–'}</b></button>`).join('')}</div>
+    <div class="srow"><span class="small muted">${G.CAT_N[cat]} · du trägst</span><span class="small tar">${cur ? `<span class="q${cur.q}">${G.esc(cur.n)}</span> <span class="muted">Itemlevel ${cur.ilvl}</span>` : '<span class="bad">nichts</span>'}</span></div>`;
   const full = ch.inv.length >= G.capacity(ch), rp = G.repOff(cat);
   const rows = G.ORDER_Q.map((o, i) => {
     const no = G.orderOk(ch, o), c = G.orderCost(ch, o, cat);
@@ -74,7 +78,7 @@ function viewShop(ch) {
   const wgt = G.weights(ch), full = ch.inv.length >= G.capacity(ch);
   if (UI.sub.shop === 'work') {
     return head + shopStore(ch) + secs('shopwork', [ch.level < 20 && ['Edelsteine', shopGems(ch), '🔒 ab Stufe 20'], ['Bestellung', shopOrder(ch)], ch.level >= 20 && ['Edelsteine', shopGems(ch)]].filter(Boolean), { scroll: 1, cols: 2 }) + help([
-      ['Bestellung', 'Wähle einen Platz. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
+      ['Bestellung', 'Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
       ['Rohstoffe', 'Fallen von Gegnern, öfter von Elite-Gegnern, dazu aus Truhen, Tiefen Stollen und Begegnungen. Je höher die Gegner, desto mehr.'],
       ['Essenz', 'Entsteht beim Zerlegen von Ausrüstung ab Grün. Das passiert mit überflüssiger Beute von selbst (Einstellungen → Beute).'],
       ['Verbessern', 'Aufwerten, Verzaubern, Sockel bohren und Rüstungsbesatz machst du am Gegenstand: antippen, dann „Verbessern“.']

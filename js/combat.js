@@ -458,11 +458,13 @@
   // Beste Leiste je Talentbaum, gleich in Kampfreihenfolge (im Spiel nachgemessen); gilt, sobald alle fünf gelernt sind
   G.BAR_TREE = {
     warrior: ['bshout exec ms bloodrage hs', 'exec bt hs bloodrage bshout', 'bloodrage bshout exec slam hs'],
-    hunter: ['raptor bw sting multi arcane', 'aimed arcane mark multi raptor', 'raptor sting arcane multi wbite'],
+    paladin: ['hl raura hshock exor judge', 'hl shield raura judge cons', 'hl raura crus dstorm judge'],
+    hunter: ['bw kcmd conc multi arcane', 'aimed arcane conc multi kcmd', 'conc sting arcane multi wbite'],
     priest: ['heal pi hnova mb smite', 'heal well hnova mb smite', 'heal swp hnova mb mflay'],
-    shaman: ['wave em chain eshock lb', null, 'wave mtide fshock eshock lb'],
-    mage: ['mshield aex ap fblast missiles', null, 'barrier nova aex fblast frostbolt'],
-    warlock: ['sdrink coa corr immo sbolt', 'tap rof coa drain sbolt', 'tap drain immo confl sbolt']
+    shaman: ['wave em chain eshock lb', 'wave storm llash stoneskin eshock', 'wave mtide fshock eshock lb'],
+    mage: ['mshield aex ap fblast missiles', 'combust mshield pyro fblast fireball', 'barrier nova aex fblast frostbolt'],
+    warlock: ['sdrink coa corr immo sbolt', 'tap rof haunt drain sbolt', 'drain coil immo confl sbolt'],
+    druid: ['hb sfall hurri mf starfire', null, null]
   };
   // Die 5 empfohlenen Fähigkeiten, in der Kampfpriorität der Klasse sortiert
   G.recBar = ch => {
@@ -705,8 +707,9 @@
     if (C.want && serveWant(ch)) return;
     if (C.cast) return;
     for (const id of G.rotationOrder(ch)) {
-      if (ch.off[id] || !G.condOk(ch, id) || saved(id)) continue;
       const a = G.ABIL[id];
+      if (C.cds[id] > 0 || (C.gcd > 0 && a.gcd !== 0)) continue; // häufigster Fall zuerst
+      if (ch.off[id] || !G.condOk(ch, id) || saved(id)) continue;
       if (G.canCast(a, ch) && start(a, false)) return;
     }
   }
@@ -999,7 +1002,9 @@
     const m = C.mob;
     if (!m) { C.phase = 'travel'; C.t = 1; return; }
     m.age += dt;
-    for (const id of SHOW) C.rdy[id] = C.cds[id] > 0 ? 0 : (C.rdy[id] || 0) + dt;
+    // Nur was dieser Held wirklich einsetzt, die Liste gilt für den ganzen Kampf
+    if (C.showM !== m) { C.showM = m; C.showL = G.rotationOrder(ch).filter(id => SHOW.has(id)); }
+    for (const id of C.showL) C.rdy[id] = C.cds[id] > 0 ? 0 : (C.rdy[id] || 0) + dt;
     if (C.want && (C.want.t -= dt) <= 0) C.want = null;
     if (!G.quiet) { C.ses.fightT = (C.ses.fightT || 0) + dt; G.fightAdd('dur', dt); }
     if (rt === 'mana') C.res = Math.min(S.mana, C.res + S.regen * dt);
@@ -1017,7 +1022,7 @@
           let v = Math.round(S.hp * m.mech.aoe * Math.max(0, 1 + (S.mod.dmgTakenPct || 0) / 100) * (1 - Math.min(0.5, mod('bossDrPct'))));
           // Rechtzeitig selbst geschützt: kaum Schaden, und der Schutz ist vor der nächsten Welle wieder bereit
           const par = !!C.buffs.guard, full = v;
-          if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; G.sesAdd('parry', 1); G.stat('parry', 1); m.stag = G.STAG_SEC; m.stagN = (m.stagN || 0) + 1; m.stagUsed = 0; }
+          if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; guardEnd(); G.sesAdd('parry', 1); G.stat('parry', 1); m.stag = G.STAG_SEC; m.stagN = (m.stagN || 0) + 1; m.stagUsed = 0; }
           v = Math.round(absorb(v));
           // Für den Rückblick nach einer Niederlage
           m.aoeN = (m.aoeN || 0) + 1; if (par) m.aoeOk = (m.aoeOk || 0) + 1; m.aoeIn = (m.aoeIn || 0) + v;
@@ -1110,7 +1115,8 @@
 
     // Gegner greifen an
     for (const x of C.pack) {
-      if (x.hp <= 0 || Object.values(x.deb).some(d => d.mods.stun)) continue;
+      let stun = x.hp <= 0; if (!stun) for (const id in x.deb) if (x.deb[id].mods.stun) { stun = true; break; }
+      if (stun) continue;
       x.swing -= dt;
       if (x.swing <= 0) { x.swing += x.spd; mobAttack(ch, x); }
     }
@@ -1123,6 +1129,9 @@
     }
     if (C.hp <= 0 && !cheat()) die(ch);
   };
+  // Starker Schutz (Gottesschild, Schildwall, Eisblock) ist nach der Abwehr bald wieder bereit und klingt deshalb gleich ab.
+  // Sonst wäre der Held in jedem Bosskampf die halbe Zeit unverwundbar
+  function guardEnd() { const b = C.buffs[C.guardAb]; if (b && b.mods.dmgTakenPct <= -60) b.t = Math.min(b.t, 2); }
   // Talente: statt zu sterben, einmal alle 3 Min. mit etwas Leben stehen bleiben
   function cheat() {
     const v = mod('cheatPct'); if (!(v > 0) || C.cds.cheat > 0) return false;
@@ -1192,8 +1201,9 @@
   // Entfernt besiegte Gegner. true = mindestens einer ist gestorben (Tick endet)
   function reap(ch) {
     if (!C.pack.length && C.mob) C.pack = [C.mob];
+    let any = false; for (const x of C.pack) if (x.hp <= 0) { any = true; break; }
+    if (!any) return false;
     const dead = C.pack.filter(x => x.hp <= 0);
-    if (!dead.length) return false;
     C.pack = C.pack.filter(x => x.hp > 0);
     const loc = ch.loc.id;
     for (const m of dead) {

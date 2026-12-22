@@ -8,27 +8,27 @@
   const T = {
     warrior: [
       [ // Waffen: Zweihänder, lange Vorbereitung, ein vernichtender Schlag
-        [['Klingenkunde', 5, { critAdd: 0.8 }], ['Tiefe Wunden', 3, { ignitePct: 5, ab_rend: 20 }], 0, ['Zweihandmeister', 5, { twoHPct: 2.6 }]],
+        [['Klingenkunde', 5, { critAdd: 0.8 }], ['Tiefe Wunden', 3, { ignitePct: 5, ab_rend: 20 }], 0, ['Zweihandmeister', 5, { twoHPct: 1.6 }]],
         [0, ['Nicht zu stillen', 3, { woundPct: 1.5 }, 1], ['Durchbohren', 3, { critDmg: 7 }], ['Schwerer Schwung', 3, { twoHPct: 3.4 }, 1]],
         [['Geduldiger Hieb', 3, { critBuild: 1 }], 0, ['Rüstungsbrecher', 3, { armorPen: 7 }], ['Narbengewebe', 3, { hpPct: 2.5 }]],
         [0, ['Erster Streich', 1, { freshPct: 22 }, 'x'], ['Kurzer Prozess', 1, { execPct: 18 }, 'x'], 0],
         [['Offene Wunden', 3, { ignitePct: 10 }], ['Tödlicher Stoß', 1, { grant: 'ms' }], 0, ['Kriegshandwerk', 5, { strPct: 1.4 }]],
         [0, ['Vernichtender Stoß', 3, { ab_ms: 10 }, 1], ['Scharfrichter', 3, { ab_exec: 10 }], 0],
         [['Hünentöter', 3, { bossPct: 5 }], 0, ['Wucht', 5, { critDmg: 4 }], ['Alter Haudegen', 3, { staPct: 4 }]],
-        [0, ['Mit aller Kraft', 1, { twoHPct: 21, hastePct: -6 }, 'x'], ['Ruhige Klinge', 1, { critBuild: 6, hpPct: 5 }, 'x'], 0],
-        [['Aderschnitt', 3, { woundPct: 2.5 }], 0, ['Waffenmeister', 5, { twoHPct: 2.6 }], 0],
+        [0, ['Mit aller Kraft', 1, { twoHPct: 16, hastePct: -6 }, 'x'], ['Ruhige Klinge', 1, { critBuild: 6, hpPct: 5 }, 'x'], 0],
+        [['Aderschnitt', 3, { woundPct: 2.5 }], 0, ['Waffenmeister', 5, { twoHPct: 1.6 }], 0],
         [0, ['Kriegsherr', 1, { execAt: 10, dmgPct: 6 }], 0, 0]
       ],
       [ // Furor: zwei Waffen, Tempo, gefährlich nah am Abgrund
-        [['Beidhändigkeit', 5, { dualPct: 1.4 }], 0, ['Entfesselte Wut', 5, { hastePct: 1.2 }], ['Blutgier', 3, { killHealPct: 3, apPct: 1.5 }]],
-        [['Schwere Nebenhand', 3, { ohPct: 10 }, 1], ['Grausamkeit', 5, { critAdd: 1 }], 0, 0],
-        [0, ['Heißes Blut', 3, { critResPct: 1.5, critDmg: 5 }, 1], ['Nicht zu bremsen', 3, { hastePct: 1.6 }], ['Zähes Leder', 3, { hpPct: 2 }]],
-        [['Zornesglut', 3, { ab_hs: 8, ab_bt: 8 }], ['Schlachtenrausch', 3, { rampPct: 0.8 }], 0, ['Rundumschlag', 3, { splashPct: 6 }]],
+        [['Beidhändigkeit', 5, { dualPct: 1 }], 0, ['Entfesselte Wut', 5, { hastePct: 0.8 }], ['Blutgier', 3, { killHealPct: 3, apPct: 1.5 }]],
+        [['Schwere Nebenhand', 3, { ohPct: 6 }, 1], ['Grausamkeit', 5, { critAdd: 1 }], 0, 0],
+        [0, ['Heißes Blut', 3, { critResPct: 1.5, critDmg: 5 }, 1], ['Nicht zu bremsen', 3, { hastePct: 1.2 }], ['Zähes Leder', 3, { hpPct: 2 }]],
+        [['Zornesglut', 3, { ab_hs: 5, ab_bt: 5 }], ['Schlachtenrausch', 3, { rampPct: 0.8 }], 0, ['Rundumschlag', 3, { splashPct: 6 }]],
         [0, ['Blutdurst', 1, { grant: 'bt' }], ['Roter Nebel', 3, { critHastePct: 3 }], 0],
         [['Am Abgrund', 1, { lowHpDmgPct: 45, dmgTakenPct: 5 }, 'x'], 0, ['Nicht kleinzukriegen', 1, { leechPct: 3, hpPct: 4 }, 'x'], ['Verbesserter Wirbelwind', 3, { ab_ww: 20 }]],
-        [0, ['Unstillbarer Durst', 3, { ab_bt: 14 }], ['Klingen im Takt', 5, { dualPct: 2 }], 0],
-        [['Kriegsmaschine', 5, { apPct: 3 }], 0, ['Endlose Raserei', 3, { rampPct: 1.2 }], ['Blut für Blut', 2, { killHealPct: 5, physPct: 1.5 }]],
-        [0, ['Wutschrei', 3, { critHastePct: 4 }], ['Blindwütig', 3, { hastePct: 3 }], 0],
+        [0, ['Unstillbarer Durst', 3, { ab_bt: 10 }], ['Klingen im Takt', 5, { dualPct: 1.2 }], 0],
+        [['Kriegsmaschine', 5, { apPct: 2 }], 0, ['Endlose Raserei', 3, { rampPct: 1.2 }], ['Blut für Blut', 2, { killHealPct: 5, physPct: 1.5 }]],
+        [0, ['Wutschrei', 3, { critHastePct: 3 }], ['Blindwütig', 3, { hastePct: 2 }], 0],
         [0, 0, ['Berserkerkönig', 1, { ohAbility: 1, hastePct: 6 }], 0]
       ],
       [ // Schutz: Schild und Rüstung werden zur Waffe
@@ -86,12 +86,12 @@
       [ // Tierherrschaft: das Rudel kämpft, du führst
         [['Wildes Herz', 5, { petPct: 6 }], 0, ['Band der Wildnis', 5, { hpPct: 1.5 }], 0],
         [['Wildes Gebiss', 3, { petPct: 9 }, 1], ['Flinke Pfoten', 3, { petHastePct: 8 }], 0, ['Verbesserter Aspekt', 3, { apPct: 2.5 }]],
-        [0, ['Schutz des Rudels', 3, { petShare: 5 }], ['Beute teilen', 3, { killHealPct: 3 }], 0],
+        [0, ['Schutz des Rudels', 3, { petShare: 8 }], ['Beute teilen', 3, { killHealPct: 3 }], 0],
         [['Anführer', 1, { petPct: 30 }, 'x'], ['Einzelgänger', 1, { physPct: 9 }, 'x'], 0, ['Rudeljagd', 3, { rampPct: 0.8 }]],
         [0, ['Zorn des Wildtiers', 1, { grant: 'bw' }], ['Tierdisziplin', 5, { petPct: 8 }], 0],
         [['Blutleine', 3, { leechPct: 1, petPct: 3 }], 0, ['Wilde Hetze', 3, { petHastePct: 9 }, 1], 0],
         [0, ['Ungestüme Bestie', 3, { petPct: 12 }], 0, ['In die Enge getrieben', 3, { lowHpDmgPct: 10 }]],
-        [['Dickes Fell', 3, { petShare: 6, hpPct: 1 }], ['Eingespieltes Team', 5, { petPct: 9, physPct: 1 }], 0, 0],
+        [['Dickes Fell', 3, { petShare: 8, hpPct: 2 }], ['Eingespieltes Team', 5, { petPct: 9, physPct: 1 }], 0, 0],
         [0, ['Gemeinsame Jagd', 3, { rampPct: 1.2 }], ['Herr der Wildnis', 3, { petPct: 14 }], 0],
         [0, ['Leitwolf', 1, { petTwin: 60, hpPct: 5 }], 0, 0]
       ],
@@ -213,7 +213,7 @@
         [['Verbesserte Waffe', 5, { apPct: 1.8 }], 0, ['Wolfsblut', 5, { staPct: 2 }], 0],
         [0, ['Donnernde Stöße', 5, { critAdd: 1 }], 0, ['Geisterwolf', 3, { dodgeAdd: 2 }]],
         [['Kraft der Erde', 3, { strPct: 3 }], ['Windzorn', 3, { extraAtkCh: 3 }, 1], 0, 0],
-        [0, 0, ['Siegesruf', 3, { killHastePct: 6 }], ['Blutdurst der Ahnen', 3, { leechPct: 1 }]],
+        [0, 0, ['Siegesruf', 3, { killHastePct: 6 }], ['Blutdurst der Ahnen', 3, { leechPct: 1.5 }]],
         [['Schwerer Hammer', 1, { twoHPct: 10 }, 'x'], ['Flinker Wolf', 1, { hastePct: 9 }, 'x'], ['Sturmschlag', 1, { grant: 'storm' }], 0],
         [0, ['Reißender Wind', 3, { critHastePct: 4 }], ['Grollender Donner', 3, { ab_storm: 16 }, 1], 0],
         [['Orkan', 3, { extraAtkCh: 3.5 }], 0, 0, ['Durch Mark und Bein', 3, { armorPen: 9 }]],
@@ -299,7 +299,7 @@
       ],
       [ // Zerstörung: unberechenbar, jeder Treffer kann alles sein
         [0, ['Verbesserter Schattenblitz', 5, { ab_sbolt: 3 }], ['Verbesserter Feuerbrand', 3, { ab_immo: 20 }], 0],
-        [['Wilde Magie', 3, { chaosPct: 5 }], ['Dunkle Salve', 3, { ab_sbolt: 5 }, 1], 0, ['Feuerfest', 5, { hpPct: 1.5 }]],
+        [['Wilde Magie', 3, { chaosPct: 5 }], ['Dunkle Salve', 3, { ab_sbolt: 5 }, 1], 0, ['Feuerfest', 5, { hpPct: 2.5 }]],
         [0, 0, ['Verwüstung', 5, { spellCritAdd: 1.3 }], ['Flächenbrand', 3, { splashPct: 7 }]],
         [['Ruin', 3, { critDmg: 16 }], ['Feuerhunger', 3, { firePct: 4, critResPct: 1 }], 0, 0],
         [0, ['Glücksspiel', 1, { chaosPct: 24 }, 'x'], ['Kalkül', 1, { fifthPct: 55 }, 'x'], ['Feuersbrunst', 1, { grant: 'confl' }]],

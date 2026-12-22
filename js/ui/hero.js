@@ -141,7 +141,7 @@ function viewAbil(ch) {
     ['Zauberbuch', `<div class="panel">${h3('Zauberbuch', 'gelernt, nicht im Einsatz')}${bookHtml}
       ${nx ? `<div class="offnote">Als Nächstes: ${nx.i} <b>${nx.n}</b> auf Stufe ${nx.lvl} <span class="muted">(noch ${nx.lvl - ch.level})</span></div>` : ''}
       ${fold('Andere Gestalt', other, a => mini(a, FORM[a.form] || ''))}${fold('Kommende Fähigkeiten', soon, a => mini(a, 'Stufe ' + a.lvl))}${fold('Durch Talente', tal, a => mini(a, 'Talent'))}</div>`, book.length ? `${book.length} ohne Platz` : 'alles im Einsatz'], ['Lehrer', teacher, cost ? `● ${open} ${open === 1 ? 'neuer Rang' : 'neue Ränge'}` : '✓ alles gelernt']]) + `${help([
-      ['Selbst einsetzen', `Tippst du eine Fähigkeit an, kommt sie als Nächstes. Große Fähigkeiten wirken dann um die Hälfte besser, Schutz- und Volksfähigkeiten fangen den Flächenschaden von Bossen ab. Ein abgewehrter Boss wankt kurz: Der nächste Angriff, den du antippst, ist ein Gegenstoß mit ${G.dec(G.STAG_X, 1)}-fachem Schaden.`],
+      ['Selbst einsetzen', `Tippst du eine Fähigkeit an, kommt sie als Nächstes. Große Fähigkeiten wirken dann um die Hälfte besser, Schutz- und Volksfähigkeiten fangen den Flächenschaden von Bossen ab. Ein abgewehrter Boss wankt kurz: Der nächste Angriff, den du antippst, ist ein Gegenstoß mit ${G.dec(G.STAG_X, 1)}-fachem Schaden. Sehr starker Schutz wie Gottesschild oder Schildwall endet kurz nach der Abwehr, ist dafür aber bald wieder bereit.`],
       ['Auswahl', `Du kennst mehr Fähigkeiten, als in die ${G.BAR_MAX} Plätze passen. „Automatisch“ wählt eine bewährte Mischung. Unter „Eigene“ stellst du sie selbst zusammen: mehr Schutz, wenn dich Bosse besiegen, Schübe für den richtigen Moment oder Fähigkeiten gegen mehrere Gegner.`],
       ['Reihenfolge', 'Dein Held nutzt stets die oberste Fähigkeit, die bereit ist. Tippe eine an, um festzulegen, wann sie kommt, etwa nur gegen Bosse.'],
       ['Ränge', 'Alle 6 Stufen lehrt dich der Lehrer einen neuen Rang.']
@@ -210,7 +210,7 @@ function statsPanel(ch, S, cls, race, red) {
     row('Tempo', (S.haste < 0 ? '−' : '+') + P(Math.abs(S.haste), 0), [
       'Schnellere Angriffe, kürzere Zauberzeiten und globale Abklingzeit.',
       ch.eq.main && ch.eq.main.spd ? (S.haste ? `Waffe: alle ${G.dec(ch.eq.main.spd / (1 + S.haste / 100), 2)} Sek. (ohne Tempo ${G.dec(ch.eq.main.spd, 1)}).` : `Waffe: alle ${G.dec(ch.eq.main.spd, 1)} Sek.`) : '',
-      S.haste ? [S.hasteGear ? `Ausrüstung +${G.dec(S.hasteGear, S.hasteGear % 1 ? 1 : 0)} %` : '', S.haste - (S.hasteGear || 0) ? `Talente & Wirkungen +${G.dec(S.haste - (S.hasteGear || 0), (S.haste - (S.hasteGear || 0)) % 1 ? 1 : 0)} %` : ''].filter(Boolean).join(' · ') + '.' : 'Kommt von Ausrüstung, Talenten, Set-Boni und Wirkungen im Kampf.'
+      S.haste ? [S.hasteGear ? `Ausrüstung +${G.dec(S.hasteGear, S.hasteGear % 1 ? 1 : 0)} %` : '', S.haste - (S.hasteGear || 0) ? `Talente & Wirkungen ${S.haste < (S.hasteGear || 0) ? '−' : '+'}${G.dec(Math.abs(S.haste - (S.hasteGear || 0)), (S.haste - (S.hasteGear || 0)) % 1 ? 1 : 0)} %` : ''].filter(Boolean).join(' · ') + '.' : 'Kommt von Ausrüstung, Talenten, Set-Boni und Wirkungen im Kampf.'
     ].filter(Boolean).join('<br>')),
     md('dmgPct') || schools.length ? row('Schadensbonus', md('dmgPct') ? '+' + P(md('dmgPct'), 0) : schools.length === 1 ? schools[0].replace(/^\S+ /, '') : 'mehrere', [md('dmgPct') ? `Allgemein +${G.dec(md('dmgPct'), 1)} %` : '', ...schools].filter(Boolean).join(' · ')) : ''
   ].join('');

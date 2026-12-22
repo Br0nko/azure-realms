@@ -125,9 +125,12 @@ function viewBags(ch) {
   // Kopf: Füllstand, Gesamtwert, Hinweis bei fast vollen Taschen
   // Leiste am unteren Rand: bleibt beim Scrollen stehen
   const dis = sel && sel.size ? '' : 'disabled';
+  // Überflüssiges mit einem Tipp los: zerlegen oder verkaufen, wie in den Einstellungen gewählt
+  const sur = surplus(ch, ups), salv = set.autoDE ? sur.filter(G.canSalvage) : [], surN = (salv.length ? salv : sur).length;
+  const surB = !surN ? '' : `<button class="wide mt6" data-act="${salv.length ? 'salvAll' : 'sellSur'}">${salv.length ? '♻️' : '🧥'} ${surN} ${surN === 1 ? 'überflüssiges Teil' : 'überflüssige Teile'} ${salv.length ? 'zerlegen' : `verkaufen <span class="small nw">${G.money(sur.reduce((s, x) => s + x.sell, 0))}</span>`}</button>`;
   const tools = !used ? '' : sel
     ? `<div class="bagbar"><div class="unit"><span class="small">${sel.size ? `<b>${sel.size}</b> ausgewählt · ${G.money(selVal)}` : 'Tippe Gegenstände an'}</span><button class="sm" data-act="selAll">Alle auswählen</button></div><div class="bb"><button class="pri" data-act="selSell" ${dis}>Verkaufen</button><button data-act="selDe" ${dis}>Zerlegen</button><button data-act="selLock" ${dis}>Schützen</button><button data-act="selEnd">Fertig</button></div></div>`
-    : `<div class="bagbar"><div class="bb">${junk.length ? `<button class="pri" data-act="sellJunk">Plunder verkaufen <span class="small nw">${G.money(junkVal)}</span></button>` : ''}<button data-act="selStart">Mehrere auswählen</button></div></div>`;
+    : `<div class="bagbar"><div class="bb">${junk.length ? `<button class="pri" data-act="sellJunk">Plunder verkaufen <span class="small nw">${G.money(junkVal)}</span></button>` : ''}<button data-act="selStart">Mehrere auswählen</button></div>${surB}</div>`;
   return head + `${rewardTodo(ch)}${chestPanel(ch)}` + secs('inv', [['Inventar', `<div class="panel">${h3('Inventar', `${used} von ${cap} Plätzen`)}${fillBar(used, cap)}
       ${full ? '<div class="offnote">Taschen voll. Neue Beute wird sofort verkauft. Verkaufe Plunder oder kaufe größere Taschen beim Händler.</div>' : ''}
       ${used ? find('bagQ') + filter('bagF', [['all', 'Alle'], ['gear', 'Ausrüstung'], ['up', `▲ Besser${nUp ? ' ' + nUp : ''}`], ['junk', `Plunder${junk.length ? ' ' + junk.length : ''}`]]) : '<div style="height:8px"></div>'}

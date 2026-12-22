@@ -90,7 +90,7 @@
     else if (cls.apf === 'agi') ap = prim.str + prim.agi + L * 2;
     else ap = prim.str;
     const apM = 1 + (mod.apPct || 0) / 100;
-    const armor = Math.round((flat.armor + prim.agi * 2) * (1 + (mod.armorPct || 0) / 100 + (form === 'bear' ? 1.8 : form === 'cat' ? 0.6 : 0)));
+    const armor = Math.round((flat.armor + prim.agi * 2) * (1 + (mod.armorPct || 0) / 100 + (form === 'bear' ? 1.8 : form === 'cat' ? 1.1 : 0)));
     ap = Math.round((ap + flat.ap + armor * (mod.armorAp || 0) / 100) * apM);
     const rap = Math.round((prim.agi * 2 + L * 2 + flat.ap + flat.rap) * apM);
     const sta = prim.sta, int = prim.int;

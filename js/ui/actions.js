@@ -165,6 +165,7 @@ const ACT = {
   trBuy: v => { const ch = G.char(), o = G.trader(ch).off[+v], e = G.traderBuy(ch, +v); UI.toast(e || (o.s === 'angelegt' ? 'Gekauft und angelegt!' : 'Gekauft!')); UI.close(); },
   trRoll: () => { const e = G.traderRoll(G.char()); UI.toast(e || 'Der Händler zeigt dir andere Waren.'); },
   bbAll: () => { UI.bbAll = !UI.bbAll; },
+  ancLater: () => UI.modal(`<div class="inmod">${UI.ancLater}</div><div class="btns"><button data-act="close">Schließen</button></div>`),
   sellSur: () => {
     const ch = G.char(), ups = {}; ch.inv.forEach(it => { ups[it.id] = it.k !== 'junk' && it.k !== 'bag' && G.upgradeSlot(ch, it); });
     const r = G.sellMany(ch, surplus(ch, ups).map(x => x.id)); UI.toast(r.n ? `${r.n} ${r.n === 1 ? 'Teil' : 'Teile'} für ${G.moneyTxt(r.total)} verkauft.` : 'Nichts übrig.');
@@ -443,10 +444,10 @@ const ACT = {
   item: v => {
     const [id, sl] = v.split('|'), ch = G.char(), it = ch.inv.find(x => x.id === id); if (!it) return;
     const btns = [], gear = it.k !== 'junk' && it.k !== 'bag', use = gear && G.canUseType(ch, it), slots = use ? G.slotsFor(ch, it) : [], s = slots.includes(sl) ? sl : use ? G.cmpSlot(ch, it) : null;
-    if (G.canEquip(ch, it)) btns.push(`<button class="pri" data-act="equip" data-v="${it.id}|${s}">Anlegen</button>`);
+    if (G.canEquip(ch, it)) btns.push(`<button class="${G.upgradeSlot(ch, it) ? 'pri' : ''}" data-act="equip" data-v="${it.id}|${s}">Anlegen</button>`);
     if (it.k === 'bag') btns.push(`<button class="pri" data-act="useBag" data-v="${it.id}">Tasche anlegen</button>`);
     if (!it.lock) btns.push(`<button data-act="sell" data-v="${it.id}">Verkaufen <span class="small nw">${G.money(it.sell)}</span></button>`);
-    if (gear) btns.push(`<button data-act="itMore" data-v="${it.id}">Verbessern …</button>`);
+    if (gear) btns.push(`<button data-act="itMore" data-v="${it.id}">Verbessern, Bank …</button>`);
     else if (it.k === 'bag') btns.push(`<button data-act="toBank" data-v="${it.id}">In die Bank</button>`);
     btns.push(`<button data-act="close">Schließen</button>`);
     UI.modal((use ? G.itemCompare(ch, it, s) : G.itemTooltip(ch, it)) + `<div class="btns ibtns">${btns.join('')}</div>`);

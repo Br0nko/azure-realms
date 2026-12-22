@@ -18,10 +18,10 @@ function viewMap(ch) {
       const st = ch.q[d.id] || { i: 0 }, n = G.zoneQuests(d).length, done = Math.min(st.i, n), wanted = bl.some(b => b.k === 'rare' && b.id === d.id);
       lines.push(`<div class="qprog"><span class="small ${done >= n ? 'good' : 'muted'}">${done >= n ? '✓ Alle Quests erledigt' : `Quests ${done}/${n}`}</span><div class="fill"><div style="width:${done / Math.max(1, n) * 100}%"></div></div></div>`);
       const cz = G.curiosAt(d.base || d.id), ck = cz.filter(c => G.curioHas(c.id)).length;
-      if (cz.length) lines.push(`<span class="small muted"><span class="${ck >= cz.length ? 'good' : ''}" title="Sammelstücke aus Truhen dieses Gebiets">🏺 ${ck}/${cz.length}</span></span>`);
+      if (cz.length && !G.MAST_Z.some(z => z.id === (d.base || d.id))) lines.push(`<span class="small muted"><span class="${ck >= cz.length ? 'good' : ''}" title="Sammelstücke aus Truhen dieses Gebiets">🏺 ${ck}/${cz.length}</span></span>`);
       // Gebietsmeisterschaft: vier Ziele, gilt auch im schweren Gebiet
       const mz = G.MAST_Z.find(z => z.id === (d.base || d.id));
-      if (mz) { const mp = G.mastParts(mz), miss = mp.filter(x => !x.ok); lines.push(G.mastDone(mz.id) ? `<span class="small good">🗺️ Gemeistert: ${G.mastDesc()}</span>` : `<span class="small muted">🗺️ Meisterschaft ${mp.length - miss.length}/${mp.length} · fehlt: ${miss.map(x => `${x.i} ${x.s}`).join(', ')}</span>`); }
+      if (mz) { const mp = G.mastParts(mz), miss = mp.filter(x => !x.ok); lines.push(G.mastDone(mz.id) ? `<span class="small good">🗺️ Gemeistert: ${G.mastDesc()}</span>` : `<span class="small muted">🗺️ Meisterschaft ${mp.length - miss.length}/${mp.length} · fehlt: ${miss.map(x => `<span class="nw">${x.i} ${x.s}${x.i === '🏺' ? ` ${ck}/${cz.length}` : ''}</span>`).join(', ')}</span>`); }
       if (d.rare) lines.push(`<span class="small ${wanted ? 'gold' : 'muted'}">${wanted ? `🎯 Gesucht: ${G.esc(d.rare)}` : `⭐ Selten: ${G.esc(d.rare)}`}</span>`);
     } else {
       // Bosse: im laufenden Durchgang mit ✓ für die besiegten, gesuchte mit 🎯
@@ -43,7 +43,9 @@ function viewMap(ch) {
       if (locked) badges.push(`<span class="pill">🔒 ab Stufe ${d.lv[0] - 2}</span>`);
       if (L >= G.MAX_LEVEL) {
         const N = ch.htier[d.id] || 0, mx = ch.hmax[d.id] || 0;
-        lines.push(`<span class="hero"><button class="sm" data-act="hero" data-v="${d.id}|-1" ${N <= 0 ? 'disabled' : ''} aria-label="Stufe senken">−</button><b class="${N ? 'gold' : ''}">${N ? 'Heroisch +' + N : 'Normal'}</b><button class="sm" data-act="hero" data-v="${d.id}|1" ${N >= mx ? 'disabled' : ''} aria-label="Stufe erhöhen">+</button><span class="small muted">${mx ? `bis +${mx} frei` : 'Heroisch nach 1. Abschluss'}</span></span>`);
+        // Ohne ersten Abschluss gibt es nichts einzustellen
+        if (!mx) lines.push('<span class="small muted">🔒 Heroisch nach 1. Sieg</span>');
+        else lines.push(`<span class="hero"><button class="sm" data-act="hero" data-v="${d.id}|-1" ${N <= 0 ? 'disabled' : ''} aria-label="Stufe senken">−</button><b class="${N ? 'gold' : ''}">${N ? 'Heroisch +' + N : 'Normal'}</b><button class="sm" data-act="hero" data-v="${d.id}|1" ${N >= mx ? 'disabled' : ''} aria-label="Stufe erhöhen">+</button><span class="small muted">bis +${mx} frei</span></span>`);
       }
     }
     if (d.f) badges.push(`<span class="pill" style="color:${G.FACTIONS[d.f].c}">${G.esc(G.FACTIONS[d.f].n)}</span>`);
@@ -56,7 +58,7 @@ function viewMap(ch) {
   // Standard-Unterreiter: dort, wo der Charakter gerade ist
   if (!UI.sub.map) UI.sub.map = ch.loc.type === 'zone' ? 'zone' : 'dungeon';
   G.bountyFill(ch);
-  const head = subTabs('map', [['zone', '📜 Gebiete'], ['dungeon', '🏰 Dungeons'], ['saga', '📖 Sagen' + (UI.sub.map !== 'saga' && G.sagaReady(ch) ? '<span class="dot"></span>' : '')]]);
+  const head = subTabs('map', [['zone', '📜 Gebiete' + (UI.sub.map !== 'zone' && G.zoneAdvice(ch) ? '<span class="dot"></span>' : '')], ['dungeon', '🏰 Dungeons'], ['saga', '📖 Sagen' + (UI.sub.map !== 'saga' && G.sagaReady(ch) ? '<span class="dot"></span>' : '')]]);
   if (UI.sub.map === 'saga') return head + viewSaga(ch);
   const bounty = () => {
     const B = ch.bounty, cost = G.bountySwapCost(ch);
@@ -87,18 +89,24 @@ function viewMap(ch) {
     }).join('')}</div><div class="small muted mt6">Antippen reist sofort dorthin. Die Zahl zeigt erledigte Quests.</div></div>` : '';
     // Höhere und niedrigere Gebiete stehen in einem eigenen Fenster, nichts klappt in der Seite auf
     const otherZ = other.length && ['Andere Gebiete', `<div class="panel">${h3('Andere Gebiete', `${other.length} weitere`)}${high.length ? `<div class="kvh">Höher</div>${high.map(z => row('zone', z)).join('')}` : ''}${low.length ? `<div class="kvh">Niedriger</div>${low.map(z => row('zone', z)).join('')}` : ''}</div>`, [high.length && `${high.length} höher`, low.length && `${low.length} niedriger`].filter(Boolean).join(' · ')];
-    return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen · ${3 - ((ch.bounty.done || 0) % 3)} bis Bonus${ch.nem ? ' · 👿' : ''}`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${swZone()}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], ['Meisterschaft', `Ein Gebiet ist gemeistert, wenn alle Helden zusammen seine Quests erledigt, den seltenen Gegner besiegt, ein Kopfgeld auf ihn erfüllt und alle Sammelstücke von dort gefunden haben. Dann gilt dort für immer: ${G.mastDesc()}, auch im schweren Gebiet. Jedes gemeisterte Gebiet gibt +${G.FAME.mast} Ruhm.`], bountyHelp, nemHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Itemlevel, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
+    return head + secs('zone', [['Kopfgelder', bounty(), `${ch.bounty.list.length} offen${ch.nem ? ' · 👿' : ''}`], hard && ['Schwere Gebiete', hard, 'bevorzugte Beute'], otherZ, ['Gebiete', `<div class="panel">${h3('Gebiete', `passend für Stufe ${L}`)}${L < G.MAX_LEVEL ? swZone() : ''}<div class="zgrid">${main.map(z => row('zone', z)).join('')}</div></div>`]]) + `${help([['Gebiete', 'Jedes Gebiet hat eigene Quests, einen seltenen Gegner und am Ende einen Boss, der dich eine von drei Belohnungen wählen lässt. Die Farbe der Stufe zeigt, wie gefährlich es für dich ist, zu leichte Gebiete lehren kaum noch etwas.'], ['Meisterschaft', `Ein Gebiet ist gemeistert, wenn alle Helden zusammen seine Quests erledigt, den seltenen Gegner besiegt, ein Kopfgeld auf ihn erfüllt und alle Sammelstücke von dort gefunden haben. Dann gilt dort für immer: ${G.mastDesc()}, auch im schweren Gebiet. Jedes gemeisterte Gebiet gibt +${G.FAME.mast} Ruhm.`], bountyHelp, nemHelp, L >= G.MAX_LEVEL && ['Schwere Gebiete', `Alte Gebiete, nun voller starker Gegner (+${Math.round((G.HARD.hp - 1) * 100)} % Gesundheit, +${Math.round((G.HARD.dmg - 1) * 100)} % Schaden). Dafür mehr Erfahrung und Gold, Beute mit +${G.HARD.ilvl} Itemlevel, und jedes Gebiet hat seine bevorzugte Ausrüstung.`]])}`;
   }
   // Stollen, Turm und Raids öffnen sich über die Felder oben
-  const raidP = L >= G.MAX_LEVEL - 10 && ['Raids', `<div class="panel">${h3('🐉 Raids', L < G.MAX_LEVEL ? `🔒 ab Stufe ${G.MAX_LEVEL - 2}` : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`)}${G.RAIDS.map(d => row('raid', d)).join('')}</div>`, ch.loc.type === 'raid' ? '📍 du bist hier' : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`];
+  // Ab Stufe 58 sind die Raids das Hauptziel und stehen als eigener Kasten offen vor den Dungeons
+  const raidN = `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`, raidMain = L >= G.MAX_LEVEL - 2;
+  const raidP = L >= G.MAX_LEVEL - 10 && ['Raids', `<div class="panel">${h3('🐉 Raids', L < G.MAX_LEVEL ? `🔒 ab Stufe ${G.MAX_LEVEL - 2}` : `${G.RAIDS.filter(d => (ch.clears || {})[d.id]).length} von ${G.RAIDS.length} geschafft`)}${G.RAIDS.map(d => row('raid', d)).join('')}</div>`, raidMain ? undefined : ch.loc.type === 'raid' ? '📍 du bist hier' : raidN];
   const raidHelp = ['Raids', 'Allein gegen die Mächtigsten der Welt, um epische Beute und Set-Teile. Fürs Flammenherz genügt blaue Ausrüstung, der Sturmthron verlangt epische. Wer scheitert, findet den Boss beim nächsten Mal geschwächt.'];
-  const dLow = d => d.lv[1] < L - 8 && ch.loc.id !== d.id;
+  // Zu leichte Dungeons wandern nach „Andere“, sobald ihr erster Sieg geholt ist, auf Stufe 60 immer
+  const grey = d => lvClass((d.lv[0] + d.lv[1]) / 2 - L, L) === 'lv-grey';
+  const dLow = d => (d.lv[1] < L - 8 || (grey(d) && (L >= G.MAX_LEVEL || (ch.dfirst || {})[d.id]))) && ch.loc.id !== d.id;
   const dHigh = d => d.lv[0] > L + 5 && ch.loc.id !== d.id, dMain = G.DUNGEONS.filter(d => !dLow(d) && !dHigh(d)), dOld = G.DUNGEONS.filter(dLow), dNew = G.DUNGEONS.filter(dHigh);
   dMain.sort((a, b) => a.lv[0] - b.lv[0]); // feste Reihenfolge nach Stufe, das Ziel trägt „★ Empfohlen“
   const dv = delveSecs(ch), at = { delve: 'Stollen', tower: 'Turm', raid: 'Raids' }[ch.loc.type];
   const extra = [...dv.list, raidP].filter(Boolean).map(s => (s[0] === at && s[0] !== 'Raids' ? [s[0], s[1], '📍 du bist hier'] : s));
   const otherD = (dNew.length || dOld.length) && ['Andere Dungeons', `<div class="panel">${h3('Andere Dungeons', `${dNew.length + dOld.length} weitere`)}${dNew.length ? `<div class="kvh">Höher</div>${dNew.map(d => row('dungeon', d)).join('')}` : ''}${dOld.length ? `<div class="kvh">Niedriger</div>${dOld.map(d => row('dungeon', d)).join('')}` : ''}</div>`, [dNew.length && `${dNew.length} höher`, dOld.length && `${dOld.length} niedriger`].filter(Boolean).join(' · ')];
-  return head + secs('dungeon', [...extra, otherD, ['Dungeons', `<div class="panel">${h3('Dungeons', `passend für Stufe ${L}`)}<div class="zgrid">${dMain.map(d => row('dungeon', d)).join('') || '<div class="small muted">Auf deiner Stufe gibt es noch keinen.</div>'}</div></div>`]]) + `${help([
+  // Offen steht zuerst, was gerade das Ziel ist: Dungeons, später Raids
+  const dunP = ['Dungeons', `<div class="panel">${h3('Dungeons', `passend für Stufe ${L}`)}<div class="zgrid">${dMain.map(d => row('dungeon', d)).join('') || '<div class="small muted">Auf deiner Stufe gibt es noch keinen.</div>'}</div></div>`], rp = extra.filter(s => s[0] === 'Raids'), rest = extra.filter(s => s[0] !== 'Raids');
+  return head + secs('dungeon', [...rest, ...(raidMain && goalD && !goalD.raid ? [otherD, dunP, ...rp] : [...rp, otherD, dunP])]) + `${help([
       ['Dungeons', 'Der erste Sieg in jedem Dungeon bringt viel Erfahrung und ein blaues Teil deiner Wahl. Drinnen warten Elite-Gruppen und Bosse mit Wutanfall und Flächenschaden, fang ihn mit einer Schutz- oder Volksfähigkeit ab. Fällst du, geht es hinter dem letzten Boss weiter. Jeder Dungeon hütet sein eigenes Dungeon-Set.'],
       L >= G.MAX_LEVEL && ['Heroisch', `Jede Stufe: härtere Gegner, +${G.HERO_ILVL} Itemlevel, mehr Gold und öfter epische Beute. Ein Sieg öffnet die nächste Stufe, neue Rekorde bringen Ahnenpunkte.`],
       ...dv.help, raidP && raidHelp

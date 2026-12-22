@@ -39,10 +39,12 @@ function setAuto(ch) {
   const used = [done.d60 && a.d60 ? 'Dungeon ab Stufe ' + M : '', (done.set0 || done.set1) && a.setRaid ? 'Raid mit vollem Set' : ''].filter(Boolean);
   const m60 = ['heroUp', 'setRaid'].filter(k => a[k]).length + (a.d60 ? 1 : 0);
   // Erledigen (Hauptkasten), Reisen und Stufe 60 als Felder oben
-  return [['Erledigen', `<div class="panel">${h3('Automatisch erledigen', `nur ${G.esc(ch.name)}`)}
+  return [['Erledigen', `<div class="panel">${h3('Automatisch erledigen')}
+      <div class="kvh">Für alle Helden</div>
       ${swTrain()}
+      ${setSw('autoStock', '🍲', 'Proviant nachkaufen', 'Hält immer ein paar Rationen bereit.')}
+      <div class="kvh">Nur ${G.esc(ch.name)}</div>
       ${cb('chest', '🧰', 'Truhen öffnen', 'Öffnet gefundene Truhen nach dem Kampf, solange Platz ist.')}
-      ${setSw('autoStock', '🍲', 'Proviant nachkaufen', 'Hält immer ein paar Rationen bereit. Gilt für alle Helden.')}
       ${cb('rew', '🎁', 'Questbelohnung wählen', 'Nimmt nach einer Minute Bedenkzeit das beste Teil.')}
       <div class="small muted mt6">Was hier aus ist, erledigt der Knopf „🧹 Dinge erledigen“ im Kampffenster mit einem Tipp.</div></div>`],
     ['Reisen', `<div class="panel">${h3('Reisen', 'Weiterziehen gilt für alle Helden')}
