@@ -15,7 +15,6 @@
   // Vom Spieler gewähltes Teil: anlegen, wenn besser, sonst in die Taschen (nie verkaufen)
   G.takeItem = (ch, it) => {
     const up = G.acc.settings.autoEquip && G.upgradeSlot(ch, it);
-    G.statLoot(it);
     if (up) { ch.inv.push(it); G.equipUp(ch, it, up, true, true); return 'angelegt'; }
     ch.inv.push(it); G.dirty(); return 'in den Taschen';
   };
@@ -81,7 +80,7 @@
     const r = (ch.qrew || [])[0]; if (!r || !r.items[i]) return 'Nicht mehr verfügbar.';
     if (ch.inv.length >= G.capacity(ch)) return 'Schaffe erst Platz in den Taschen.';
     const it = r.items[i]; ch.qrew.shift();
-    const w = G.takeItem(ch, it); G.log(`🎁 Belohnung gewählt: <span class="q${it.q}">${G.esc(it.n)}</span> (${w})`, 'loot');
+    G.statLoot(it); const w = G.takeItem(ch, it); G.log(`🎁 Belohnung gewählt: <span class="q${it.q}">${G.esc(it.n)}</span> (${w})`, 'loot');
     G.save(); return null;
   };
 

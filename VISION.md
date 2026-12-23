@@ -61,10 +61,11 @@ Kein Idle zum Wegsehen, kein Mehrspieler (Handel, Auktionshaus, Gilde, Gruppen),
 - Leuchten nur für „jetzt antippen“: Blau heißt abwehren, Gold heißt zuschlagen (Gegenstoß, starke Fähigkeit bereit).
 
 ### Wiederkehrende Bausteine (js/ui/base.js)
-- Offen auf der Seite steht, was der Spieler gerade verfolgt; Nachschlagen und Seltenes liegt in Feldern. Höchstens 4 Felder je Seite.
+- Offen auf der Seite steht, was der Spieler gerade verfolgt; Nachschlagen und Seltenes liegt in Feldern. Höchstens 4 Felder je Seite, im Held-Fenster mit Begleiter oder Gestalt 5.
 - Jeder Hinweispunkt an einem Hauptreiter steht auch am Unterreiter, der gemeint ist.
 - Hauptfenster: höchstens 3 Reiter, Kästen `secs`, Nebensächliches als Feld mit Kurzinfo.
 - Fenster (`.mbox`): Kopf `mHead`, Inhalt, Knopfleiste unten (sticky), höchstens 4 gleich große Knöpfe.
 - Knöpfe: `pri` (Gold) für die eine Hauptaktion, höchstens einer je Kasten, in Listen keiner, `danger` nur für Unumkehrbares, sonst normal; Preis auf dem Knopf.
 - Meldungen: Log für Verlauf, Toast für „gerade passiert“, Punkt am Reiter: Gold heißt „wartet auf dich“, Rot nur „Problem“.
+- Kosten in Listen: eine graue Zeile in Worten (`costLine`), nur Fehlendes rot. Auswahl mit vielen Symbolen: grau, nur das Gewählte farbig.
 - Gesperrtes: immer 🔒 mit Bedingung. Leere Bereiche: ein Satz, der sagt, wie man sie füllt.

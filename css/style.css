@@ -670,7 +670,7 @@ input.sw:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .more small.new{color:var(--gold)}
 .ptseg{margin:2px 0 6px}.ptseg button{flex:1}
 .more b{font-size:12px}.more small{font-size:11px;color:var(--muted)}.more i{font-style:normal;color:var(--muted);flex:none}
-@media(max-width:699px){.more.n4,.more.n5,.more.n6{grid-auto-flow:row;grid-template-columns:1fr 1fr}.more.n3 b{font-size:12px;letter-spacing:-.1px}.more.n3 small{font-size:11px}.more.n3 button{padding:4px 6px}.more.n3 i{display:none}}
+@media(max-width:699px){.more.n4,.more.n5,.more.n6{grid-auto-flow:row;grid-template-columns:1fr 1fr}.more.n3 b{font-size:12px;letter-spacing:-.1px}.more.n3 small{font-size:11px}.more.n3 button{padding:4px 6px}.more.n3 i{display:none}.more.n5 button:first-child{grid-column:1/-1}}
 @media(min-width:1000px){.zgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}}
 .sheet>.panel>h3{font-size:14px;margin-bottom:8px}
 .perk{margin-top:4px;color:var(--text)}.perk b{color:var(--gold);font-weight:600}
@@ -903,6 +903,9 @@ input.sw:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* Ahnenhalle */
 .hallc{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.hallc .port{flex:none;width:44px;height:44px;font-size:22px;border-color:var(--gold-lo)}
 .ordg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0}
+/* Ruhige Auswahl: nur der gewählte Platz ist farbig und umrandet */
+.ordg button{background:none;border-color:transparent}.ordg button:not(.on) span{filter:grayscale(1);opacity:.65}
+.srow.act{align-items:center}.nb{white-space:nowrap}
 .ordg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;min-height:44px}
 .ordg button.on{border-color:var(--gold);background:var(--on)}
 .ordg span{font-size:18px;line-height:1.1}.ordg b{font-size:11px;color:var(--muted)}.ordg .on b{color:var(--gold)}

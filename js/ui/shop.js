@@ -1,4 +1,4 @@
-// Fenster Händler: Ware und Vorräte, Werkstatt (Bestellung, Edelsteine), Verkauf und Rückkauf
+// Fenster Händler: Ware und Vorräte, Werkstatt (Aufwerten, Bestellung, Edelsteine), Verkauf und Rückkauf
 const bagUps = ch => { const ups = {}; ch.inv.forEach(it => { ups[it.id] = it.k !== 'junk' && it.k !== 'bag' && G.upgradeSlot(ch, it); }); return ups; };
 
 // Reittier und Taschen
@@ -36,22 +36,40 @@ function shopStock(ch) {
     ${setSw('autoStock', '🔄', 'Proviant nachkaufen', 'Hält immer ein paar Rationen bereit, solange das Gold reicht.')}</div>`;
 }
 
+// Kosten in der Werkstatt: eine ruhige Zeile in Worten, nur Fehlendes ist rot. Ab 1 Gold ohne Kupfer (aufgerundet)
+const costLine = c => {
+  const g = c.gold || 0, P = (n, have, t) => (n ? `<span class="nb${have < n ? ' bad' : ''}">${t}</span>` : '');
+  return `<span class="small muted">${[P(g, G.acc.money, G.moneyTxt(g >= 10000 ? Math.ceil(g / 100) * 100 : g)), P(c.raw, G.mat('raw'), G.fmt(c.raw || 0) + ' Rohstoffe'), P(c.ess, G.mat('ess'), G.fmt(c.ess || 0) + ' Essenz'), P(c.core, G.mat('core'), `${c.core} ${c.core === 1 ? 'Glutkern' : 'Glutkerne'}`)].filter(Boolean).join(' · ')}</span>`;
+};
+
 // Bestellung: Platz wählen, dann Qualität
 function shopOrder(ch) {
   // Ohne eigene Wahl steht der Platz mit dem schwächsten Teil vorn
   const worn = k => Object.values(ch.eq).filter(it => it && (k === 'weapon' ? it.k === 'weapon' && it.slot !== 'ranged' : it.slot === k)).sort((a, b) => (a.ilvl || 0) - (b.ilvl || 0))[0];
   const low = G.ORDER_CATS.map(k => [k, (worn(k) || {}).ilvl || 0]).sort((a, b) => a[1] - b[1])[0][0];
   const cat = G.ORDER_CATS.includes(UI.orderCat) ? UI.orderCat : low, cur = worn(cat);
-  const chips = `<div class="ordg">${G.ORDER_CATS.map(k => `<button class="${k === cat ? 'on' : ''}" data-act="orderCat" data-v="${k}" aria-label="${G.CAT_N[k]}"><span>${CAT_I[k]}</span><b>${(worn(k) || {}).ilvl || '–'}</b></button>`).join('')}</div>
-    <div class="srow"><span class="small muted">${G.CAT_N[cat]} · du trägst</span><span class="small tar">${cur ? `<span class="q${cur.q}">${G.esc(cur.n)}</span> <span class="muted">Itemlevel ${cur.ilvl}</span>` : '<span class="bad">nichts</span>'}</span></div>`;
+  const chips = `<div class="ordg">${G.ORDER_CATS.map(k => `<button class="${k === cat ? 'on' : ''}" data-act="orderCat" data-v="${k}" aria-label="${G.CAT_N[k]}"><span>${CAT_I[k]}</span><b>${(worn(k) || {}).ilvl || '–'}</b></button>`).join('')}</div>`;
   const full = ch.inv.length >= G.capacity(ch), rp = G.repOff(cat);
   const rows = G.ORDER_Q.map((o, i) => {
-    const no = G.orderOk(ch, o), c = G.orderCost(ch, o, cat);
-    return `<div class="srow"><span><b class="q${o.q}">${o.n}</b> <span class="small muted">Itemlevel ${G.orderIlvl(ch, o)}</span><br><span class="small ${no ? 'muted' : ''}">${no ? '🔒 ' + no : G.costTxt(c)}</span></span><button class="sm" data-act="order" data-v="${cat}|${i}" ${!no && !full && G.canPay(c) ? '' : 'disabled'}>Bestellen</button></div>`;
+    const no = G.orderOk(ch, o), c = G.orderCost(ch, o, cat), t = `<b class="q${o.q}">${o.n}</b> <span class="small muted">Itemlevel ${G.orderIlvl(ch, o)}</span>`;
+    return no ? `<div class="srow"><span>${t}</span><span class="small muted tar">🔒 ${no.replace(/\.$/, '')}</span></div>`
+      : `<div class="srow act"><span>${t}<br>${costLine(c)}</span><button class="sm" data-act="order" data-v="${cat}|${i}" ${!full && G.canPay(c) ? '' : 'disabled'}>Bestellen</button></div>`;
   }).join('');
-  return `<div class="panel">${h3('Bestellung', G.CAT_N[cat])}${sayBy(WORK_SAY, ch)}${chips}${rows}
-    ${rp ? `<div class="small mt4 ${rp.off ? 'good' : 'muted'}">${rp.r.i} ${rp.r.n}: ${rp.off ? `${rp.off} % weniger Gold` : `20 % weniger Gold ab ${G.REP_RANKS[3][1]}`}</div>` : ''}
-    <div class="small muted mt4">${full ? '<span class="bad">Taschen voll.</span> ' : ''}Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Ist es besser als deins, wird es gleich angelegt.</div></div>`;
+  return `<div class="panel">${h3('Bestellung', G.CAT_N[cat])}${chips}
+    <div class="srow"><span class="small muted">Du trägst</span><span class="small tar">${cur ? `${G.esc(cur.n)} <span class="muted">Itemlevel ${cur.ilvl}</span>` : '<span class="muted">nichts</span>'}</span></div>${rows}
+    ${full ? '<div class="small bad mt4">Taschen voll. Schaffe zum Bestellen erst Platz.</div>' : rp && rp.off ? `<div class="small muted mt4">${rp.r.n}: ${rp.off} % weniger Gold</div>` : ''}</div>`;
+}
+
+// Aufwerten: alle angelegten Teile je eine Stufe, Gesamtpreis vorher sichtbar
+function upAllPanel(ch) {
+  const l = G.upAllList(ch), mat = k => l.reduce((a, x) => a + (x.c[k] || 0), 0), sum = { gold: mat('gold'), raw: mat('raw'), ess: mat('ess'), core: mat('core') };
+  const can = l.some(x => G.canPay(x.c)), all = G.canPay(sum), max = G.upMax(ch);
+  if (!l.length) return `<div class="panel">${h3('Aufwerten', `bis +${max}`)}<div class="small muted">${G.SLOTS.some(s => ch.eq[s]) ? `Alle angelegten Teile sind auf +${max}.` : 'Du trägst noch nichts, das sich aufwerten lässt.'}</div></div>`;
+  const open = UI.upOpen || l.length <= 5;
+  return `<div class="panel">${h3('Aufwerten', `bis +${max}`)}
+      <div class="srow"><span><b>${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} um eine Stufe</b><br>${costLine(sum)}</span></div>
+      <button class="pri wide mt6 mb8" data-act="upAll" ${can ? '' : 'disabled'}>${all || !can ? 'Alle aufwerten' : 'Aufwerten, soweit es reicht'}</button>
+      <div class="kvh">Einzeln</div>${(open ? l : l.slice(0, 4)).map(({ it, c }) => `<div class="srow tap" data-act="eqitem" data-v="${G.SLOTS.find(s => ch.eq[s] === it)}"><span><span class="q${it.q}">${G.esc(it.base ? it.base.n : it.n)}</span><br>${costLine(c)}</span><span class="small muted nb">+${it.up || 0} → +${c.next}</span></div>`).join('')}${l.length > 5 ? `<button class="sm wide mt6" data-act="upOpen">${UI.upOpen ? 'Weniger zeigen' : `Alle ${l.length} zeigen`}</button>` : ''}</div>`;
 }
 
 // Edelsteine schleifen (ab Stufe 20)
@@ -59,16 +77,15 @@ function shopGems(ch) {
   const l = G.gemOffer(ch);
   if (!l.length) return `<div class="panel">${h3('Edelsteine', '🔒 ab Stufe 20')}<div class="small muted">Ab Stufe 20 schleift die Werkstatt Edelsteine für deine Sockel.</div></div>`;
   return `<div class="panel">${h3('Edelsteine', 'für deine Sockel')}${l.map(id => {
-    const c = G.gemCost(ch, id), meta = G.isMeta(id), d = meta ? G.fxDesc(G.META[id].fx) + ' · nur im Kopf' : Object.entries(G.gemSt(id)).map(([s, n]) => `+${n} ${G.STAT_N[s]}`).join(', ');
-    return `<div class="srow"><span><b>${meta ? '👁️' : '💎'} ${G.esc(G.MATS[id].n)}</b> <span class="small muted">Vorrat ${G.fmt(G.mat(id))}</span><br><span class="small good">${d}</span><br><span class="small muted">${G.costTxt(c)}</span></span><button class="sm" data-act="gemCut" data-v="${id}" ${G.canPay(c) ? '' : 'disabled'}>Schleifen</button></div>`;
-  }).join('')}<div class="small muted mt4">Einsetzen am Gegenstand unter „Verbessern“ oder von selbst mit „Edelsteine einsetzen“.</div></div>`;
+    const c = G.gemCost(ch, id), meta = G.isMeta(id), d = meta ? G.fxDesc(G.META[id].fx) + ' · nur im Kopf' : Object.entries(G.gemSt(id)).map(([s, n]) => `+${String(n).replace('.', ',')} ${G.STAT_N[s]}`).join(', ');
+    return `<div class="srow act"><span><b>${G.esc(G.MATS[id].n)}</b>${G.mat(id) ? ` <span class="small muted">Vorrat ${G.fmt(G.mat(id))}</span>` : ''}<br><span class="small">${d}</span><br>${costLine(c)}</span><button class="sm" data-act="gemCut" data-v="${id}" ${G.canPay(c) ? '' : 'disabled'}>Schleifen</button></div>`;
+  }).join('')}</div>`;
 }
 
-// Mengen für die Werkstatt in einer Zeile, dazu Überflüssiges zerlegen (das Lager selbst steht in den Taschen)
+// Mengen für die Werkstatt in einer Zeile (Zerlegen und Lager stehen in den Taschen)
 function shopStore(ch) {
-  const salv = surplus(ch, bagUps(ch)).filter(G.canSalvage);
   const r = (k, i, n) => `<span class="tap" data-act="matInfo" data-v="${k}">${i} <b>${G.fmt(G.mat(k))}</b> <span class="small muted">${n}</span></span>`;
-  return `<div class="panel wstore">${r('raw', '⛏️', 'Rohstoffe')}${r('ess', '✨', 'Essenz')}${G.mat('core') || ch.level >= 58 ? r('core', '🔥', 'Glutkerne') : ''}${salv.length ? `<button class="sm" data-act="salvAll">♻️ ${salv.length} ${salv.length === 1 ? 'Teil' : 'Teile'} zerlegen</button>` : ''}</div>`;
+  return `<div class="panel wstore">${r('raw', '⛏️', 'Rohstoffe')}${r('ess', '✨', 'Essenz')}${G.mat('core') || ch.level >= 58 ? r('core', '🔥', 'Glutkerne') : ''}</div>`;
 }
 
 function viewShop(ch) {
@@ -77,11 +94,16 @@ function viewShop(ch) {
   const head = subTabs('shop', [['buy', '🧳 Händler' + (UI.sub.shop !== 'buy' && news ? '<span class="dot"></span>' : '')], ['work', '⚒️ Werkstatt'], ['sell', '💰 Verkauf']]);
   const wgt = G.weights(ch), full = ch.inv.length >= G.capacity(ch);
   if (UI.sub.shop === 'work') {
-    return head + shopStore(ch) + secs('shopwork', [ch.level < 20 && ['Edelsteine', shopGems(ch), '🔒 ab Stufe 20'], ['Bestellung', shopOrder(ch)], ch.level >= 20 && ['Edelsteine', shopGems(ch)]].filter(Boolean), { scroll: 1, cols: 2 }) + help([
-      ['Bestellung', 'Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
+    // Auf dem Handy steht immer nur eine Arbeit auf der Seite, ab 700 px Breite alle nebeneinander
+    const W = [['up', 'Aufwerten', upAllPanel], ['order', 'Bestellung', shopOrder], ['gems', 'Edelsteine', shopGems]], wide = innerWidth >= 700, on = W.find(w => w[0] === UI.workTab) || W[0];
+    const pick = wide ? '' : `<div class="seg setseg mb8">${W.map(w => `<button class="${w === on ? 'on' : ''}" data-act="workTab" data-v="${w[0]}">${w[1]}</button>`).join('')}</div>`;
+    return head + shopStore(ch) + pick + secs('shopwork', (wide ? W : [on]).map(w => [w[1], w[2](ch)]), { scroll: 1, cols: 3 }) + help([
+      ['Bestellung', 'Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Ist es besser als deins, wird es gleich angelegt. Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
       ['Rohstoffe', 'Fallen von Gegnern, öfter von Elite-Gegnern, dazu aus Truhen, Tiefen Stollen und Begegnungen. Je höher die Gegner, desto mehr.'],
-      ['Essenz', 'Entsteht beim Zerlegen von Ausrüstung ab Grün. Das passiert mit überflüssiger Beute von selbst (Einstellungen → Beute).'],
-      ['Verbessern', 'Aufwerten, Verzaubern, Sockel bohren und Rüstungsbesatz machst du am Gegenstand: antippen, dann „Verbessern“.']
+      ['Essenz', 'Entsteht beim Zerlegen von Ausrüstung ab Grün. Das passiert mit überflüssiger Beute von selbst (Einstellungen → Beute) oder mit einem Tipp im Inventar.'],
+      ['Aufwerten', `Hebt alle angelegten Teile um eine Stufe, das günstigste zuerst. Mit 10 % Chance gelingt ein Meisterwerk und die Stufe zählt doppelt. Rohstoffe, ab +6 auch Essenz, machen es günstiger. Auf Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}; ab +11 braucht es viel Gold, Rohstoffe und Essenz.`],
+      ['Einzeln', 'Tippe ein Teil an und wähle „Verbessern“. Dort gibt es auch Verzauberung, Sockel und Rüstungsbesatz.'],
+      ['Edelsteine', 'Ab Stufe 20. Du setzt sie am Gegenstand unter „Verbessern“ ein, oder sie werden mit „Edelsteine einsetzen“ von selbst eingesetzt.']
     ]);
   }
   if (UI.sub.shop === 'sell') {
@@ -94,7 +116,7 @@ function viewShop(ch) {
     return head + secs('shopsell', [['Verkaufen', `<div class="panel">${h3('Verkaufen')}${sells || '<div class="small muted">Gerade nichts übrig. Einzelne Gegenstände verkaufst du im Inventar.</div>'}</div>`],
       ['Rückkauf', `<div class="panel">${h3('Rückkauf', bb.length ? `${bb.length} von ${G.BUYBACK_MAX}` : '')}
         ${!bb.length ? `<div class="small muted">Verkaufte Teile ab Grün landen hier. Die letzten ${G.BUYBACK_MAX} kannst du zum Verkaufspreis zurückkaufen.</div>` : full ? '<div class="offnote">Taschen voll. Schaffe zum Zurückkaufen erst Platz.</div>' : ''}${buyRows}${bb.length > 4 ? `<button class="sm wide" data-act="bbAll">${bbAll ? 'Weniger zeigen' : `Alle ${bb.length} zeigen`}</button>` : ''}</div>`]], { scroll: 1, cols: 2 }) + help([
-      ['Verkaufen', 'Verkauft wird nur Ausrüstung bis Grün, die du nicht tragen kannst oder die nichts verbessert. Geschütztes, Set-Teile, Erbstücke und Gespeichertes bleiben.'],
+      ['Verkaufen', 'Verkauft wird nur Ausrüstung bis Grün, die du nicht tragen kannst oder die nichts verbessert. Geschütztes, Set-Teile und Gespeichertes bleiben.'],
       ['Rückkauf', `Die letzten ${G.BUYBACK_MAX} verkauften Teile dieses Helden ohne Plunder, zum Verkaufspreis.`]
     ]);
   }

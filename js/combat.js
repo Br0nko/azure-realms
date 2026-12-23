@@ -195,7 +195,7 @@
   function trackSide(name, v) { track(name, v, false); if (!G.quiet && C.fight) C.fight.side[name] = (C.fight.side[name] || 0) + v; }
   function track(name, dmg, crit, miss) {
     if (G.quiet) return;
-    if (dmg > 0) G.fightAdd('out', dmg);
+    if (dmg > 0) { G.fightAdd('out', dmg); G.statHit(name, dmg); }
     const s = C.abStats[name] || (C.abStats[name] = { n: 0, sum: 0, crit: 0, miss: 0, max: 0 });
     if (miss) { s.miss = (s.miss || 0) + 1; return; }
     s.n++; s.sum += dmg; if (crit) s.crit++;
@@ -1021,7 +1021,7 @@
           m.aoeT = 15;
           let v = Math.round(S.hp * m.mech.aoe * Math.max(0, 1 + (S.mod.dmgTakenPct || 0) / 100) * (1 - Math.min(0.5, mod('bossDrPct'))));
           // Rechtzeitig selbst geschützt: kaum Schaden, und der Schutz ist vor der nächsten Welle wieder bereit
-          const par = !!C.buffs.guard, full = v;
+          const par = !!C.buffs.guard, full = v; G.stat('waves', 1); if (par) G.stat('wavesOk', 1);
           if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; guardEnd(); G.sesAdd('parry', 1); G.stat('parry', 1); m.stag = G.STAG_SEC; m.stagN = (m.stagN || 0) + 1; m.stagUsed = 0; }
           v = Math.round(absorb(v));
           // Für den Rückblick nach einer Niederlage

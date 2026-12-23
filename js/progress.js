@@ -60,8 +60,6 @@
     ch.maxLevel = Math.max(ch.maxLevel || 1, ch.level);
     if (up) {
       G.unlockCheck(ch, quiet);
-      G.refreshHeirlooms(ch);
-
       if (G.acc.settings.autoTrain) G.trainAll(ch, quiet);
       G.trialCheck(ch);
       G.recalc(); G.autoEquipInv(ch); if (G.C) { G.C.hp = G.S.hp; if (G.resType() === 'mana') G.C.res = G.S.mana; } G.dirty(); }
@@ -118,6 +116,7 @@
     if (!hit) return;
     st.p++;
     if (st.p >= q.n) {
+      G.stat('quests', 1);
       st.i++; st.p = 0; delete st.f; delete st.l; delete st.w; G.C.qx = null;
       if (!G.acc.stats.chests && !G.acc.chests.length) G.addChest('wood', ch.level); // erste Truhe nach der ersten Quest
       G.log(`📜 Quest abgeschlossen: ${q.d}`, 'lvl');
@@ -195,7 +194,7 @@
   };
   // Gegner besiegt
   G.onKill = (ch, m) => {
-    ch.kills = (ch.kills || 0) + 1;
+    ch.kills = (ch.kills || 0) + 1; if (m.elite && !m.boss) G.stat('elite', 1);
     const xp = G.mobXp(ch.level, m.L) * m.xpm;
     if (xp > 0) { G.fightAdd('xp', xp); G.gainXp(ch, xp); }
     if (m.delve) { // Stollen: Beute wandert in den Beutel des Laufs
@@ -212,7 +211,7 @@
     if (m.enc) G.encWin(ch, m);
     if (m.nem) G.nemWin(ch);
     if (m.rare && ch.loc.type === 'zone') {
-      G.sesAdd('rares', 1);
+      G.sesAdd('rares', 1); G.stat('rares', 1);
       const bz = G.ZONE_MAP[ch.loc.id].base || ch.loc.id; G.acc.rares = G.acc.rares || {}; G.acc.rares[bz] = (G.acc.rares[bz] || 0) + 1;
       G.log(`⭐ Seltener Gegner besiegt: <b>${G.esc(m.n)}</b>!`, 'lvl', 'imp');
       G.bountyHit && G.bountyHit(ch, 'rare', ch.loc.id);
@@ -571,7 +570,6 @@
     ch.gsets = [null, null, null, null]; ch.buyback = []; delete ch.stay;
     ch.loc = { type: 'zone', id: G.RACES[ch.race].start };
     G.starterGear(ch);
-    G.giveHeirlooms(ch);
     G.resetCombat();
     G.log(`✦ Wiedergeburt Nr. ${ch.prestige}! +${pts} Ahnenpunkte.`, 'lvl');
     G.save(); G.dirty();
@@ -592,11 +590,10 @@
     const ch = {
       id: G.uid(), name, race, cls, level: 1 + (G.acc.ptree.start ? 0 : 0), xp: 0, eq: {}, inv: [], bags: [null, null, null, null],
       tal: {}, q: {}, loc: { type: 'zone', id: G.RACES[race].start }, rot: null, off: {}, prestige: 0,
-      runBosses: {}, dfirst: {}, bk: {}, kills: 0, lifeT: 0, lifeK: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null]
+      runBosses: {}, dfirst: {}, bk: {}, kills: 0, lifeT: 0, lifeK: 0, created: Date.now(), train: {}, mount: 0, htier: {}, hmax: {}, feralForm: 'cat', petType: null, gsets: [null, null, null, null], st: G.hsNew()
     };
     G.starterGear(ch);
     G.acc.chars.push(ch);
-    G.giveHeirlooms(ch);
     return G.acc.chars.length - 1;
   };
   // ---------- Erholung ----------
@@ -634,7 +631,7 @@
     G.save(); G.dirty();
   };
   G.deleteChar = i => {
-    const was = G.acc.active === i; G.acc.chars.splice(i, 1);
+    const was = G.acc.active === i; if (!G.acc.chars[i]) return; G.statGone(G.acc.chars[i]); G.acc.chars.splice(i, 1);
     if (!was) { if (G.acc.active > i) G.acc.active--; G.save(); G.dirty(); return; }
     // Gespielter Held gelöscht: den ersten übrigen nehmen
     G.acc.active = G.acc.chars.length ? 0 : -1;

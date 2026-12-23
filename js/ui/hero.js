@@ -9,11 +9,9 @@ function viewHero(ch) {
 }
 // Die vier wichtigsten Werte; Antippen öffnet alle
 const avgIlvl = ch => { const f = G.SLOTS.filter(s => ch.eq[s]); return Math.round(f.reduce((a, s) => a + ch.eq[s].ilvl, 0) / Math.max(1, f.length)); };
-const heroTiles = (ch, S) => tiles([[G.fmt(G.estDps(ch, S)), 'DPS'], [G.fmt(S.hp), 'Gesundheit'], [G.fmt(S.armor), 'Rüstung'], [avgIlvl(ch), 'Itemlevel']]);
+const heroTiles = (ch, S) => tiles([[G.fmt(G.estDps(ch, S)), 'DPS'], [G.fmt(S.hp), 'Gesundheit'], [G.fmt(G.gearVals(ch).def), 'Verteidigung'], [avgIlvl(ch), 'Itemlevel']]);
 function viewGear(ch) {
   const cls = G.CLASSES[ch.cls], S = G.S;
-  const sets = G.setCounts(ch);
-  const setTxt = Object.keys(sets).map(id => { const s = G.SET_MAP[id]; const act = s.bonus.filter(b => sets[id] >= b.n).length; return `<div class="srow"><span class="gold">${s.n}</span><span>${sets[id]}/${s.size || 8} · ${G.setOn(ch, s) ? `${act} ${act === 1 ? 'Bonus' : 'Boni'} aktiv` : `<span class="bad">nur bis Stufe ${s.maxL}</span>`}</span></div>`; }).join('');
   const two = ch.eq.main && G.WEAP[ch.eq.main.t] && G.WEAP[ch.eq.main.t].hand === 2;
   const noRanged = !cls.wpn.some(t => G.WEAP[t] && G.WEAP[t].ranged);
   const blocked = s => s === 'off' && two ? 'durch Zweihandwaffe belegt' : s === 'ranged' && noRanged ? 'nicht nutzbar' : '';
@@ -55,16 +53,17 @@ function viewGear(ch) {
   const upPanel = `<div class="panel ${nUp ? 'teach' : ''}">${h3('Verbesserungen', nUp ? 'in den Taschen' : '')}${nUp ? `${upRows}<button class="pri wide mt8" data-act="equipUps">Alle anlegen</button>` : '<div class="small muted">Gerade liegt nichts Besseres in den Taschen. Neue Beute wird automatisch verglichen.</div>'}</div>`;
   return `${secs('gear', [
       ['Verbesserungen', upPanel, nUp ? `● ${nUp} in den Taschen` : 'nichts Besseres'],
-      ['Aufwerten', upAllPanel(ch), upAllInfo(ch)],
       ['Werte', statsPanel(ch, S, cls, G.RACES[ch.race], G.dec(S.armor / (S.armor + 400 + 85 * ch.level) * 100, 1)), 'im Einzelnen'],
       ['Waffen', `<div class="panel">${h3('Waffen und Schmuck', `${filled}/${total} Plätze belegt`)}${rowsEq(['main', 'off', 'ranged', 'neck', 'ring1', 'ring2', 'trinket1', 'trinket2'])}</div>`],
       ['Rüstung', `<div class="panel">${h3('Rüstung')}${rowsEq(['head', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'])}</div>`],
-      setTxt && ['Sets', `<div class="panel">${h3('Sets')}${setTxt}</div>`, `${Object.values(sets).reduce((a, b) => a + b, 0)} Teile`],
       G.relicList().length && ['Relikte', relicPanel(ch), `${G.relicsOn(ch).length} von ${G.relicSlots()} getragen`],
-      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `🔒 ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze'])
+      style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `🔒 ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze']),
+      ['Statistik', statPanel(ch), 'Zahlen und Rekorde']
     ])}${help([
-      ['Zeichen', 'Zahl = Itemlevel · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ✧ Erbstück · ⚡ Effekt · 🔒 geschützt'],
-      ['Werte', 'Tippe einen Wert an, um zu sehen, woher er kommt. ★ zählt für deine Spielweise besonders.'],
+      ['Zeichen', 'Zahl = Itemlevel · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ⚡ Effekt · 🔒 geschützt'],
+      ['Werte', 'Unter „Werte“ steht, woher jeder Wert kommt, dazu deine Sets mit ihren Boni. ★ zählt für deine Spielweise besonders.'],
+      ['Verteidigung', 'Fasst zusammen, wie viel Schaden dein Held in einem längeren Kampf aushält: Gesundheit, Rüstung, Ausweichen, weniger erlittener Schaden und Heilung.'],
+      ['Aufwerten', 'Alle Teile auf einmal wertest du beim Händler in der Werkstatt auf, ein einzelnes direkt am Gegenstand unter „Verbessern“.'],
       ['Eigene Ausrüstung', 'Jede Spezialisierung kann sich ihre Ausrüstung merken (Held → Talente → Spezialisierungen). Gemerkte Teile werden nie verkauft.'],
       pets && ['Begleiter', 'Er wächst mit jedem Sieg, solange er lebt. Ab Stufe 10 lenkt er mehr Angriffe auf sich, ab 20 trifft er öfter kritisch. Seine Stufe gilt für alle Arten und bleibt über die Wiedergeburt.']
     ])}`;
@@ -149,23 +148,56 @@ function viewAbil(ch) {
 }
 
 // ---------- Alle Werte, ein Kasten im Reiter Ausrüstung ----------
-// Aufwerten: alle angelegten Teile je eine Stufe, Gesamtpreis vorher sichtbar
-function upAllInfo(ch) {
-  const l = G.upAllList(ch); if (!l.length) return 'alles am Ende';
-  const sum = l.reduce((a, x) => a + x.c.gold, 0);
-  return `${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} · ${G.moneyTxt(sum)}`;
+// Zahlen und Rekorde in zwei Reitern: dieser Held oder gesamt über alle Helden. Beide laufen über Wiedergeburten hinweg.
+// Helden von vor v103 (part 2) haben unvollständige Zahlen: keine Verhältnisse daraus bilden
+function statPanel(ch) {
+  const all = !!UI.statAll, cs = G.acc.chars, gone = G.acc.gone, s = all ? G.acc.stats : G.hs(ch), who = !all ? [ch] : gone ? [...cs, gone] : cs, rate = all || s.part !== 2;
+  const sum = f => who.reduce((a, c) => a + (f(c) || 0), 0), top = f => Math.max(0, ...who.map(c => f(c) || 0)), N = k => s[k] || 0;
+  const R = (t, v, d) => `<div class="srow"><span>${t}${d ? `<br><span class="small muted">${d}</span>` : ''}</span><b>${v}</b></div>`;
+  const num = (t, k) => (N(k) ? R(t, G.fmt(N(k))) : '');
+  const part = (t, h) => (h ? `<div class="kvh">${t}</div>${h}` : '');
+  const hrs = N('time') / 3600, dur = h => (h >= 10 ? G.fmt(Math.floor(h)) + ' Std.' : h >= 1 ? G.dec(h, 1) + ' Std.' : Math.floor(h * 60) + ' Min.');
+  const kills = all ? N('kills') : ch.kills || 0;
+  // Kampf: Rekorde gibt es je Held, für alle zusammen zählt der beste
+  const run = top(c => G.hs(c).runMax), hit = who.map(c => G.hs(c).hit).filter(Boolean).sort((a, b) => b.v - a.v)[0];
+  const abs = {}; who.forEach(c => { const A = G.hs(c).ab || {}; for (const k in A) abs[k] = (abs[k] || 0) + A[k]; });
+  const ab = Object.entries(abs).sort((a, b) => b[1] - a[1]), abSum = ab.reduce((a, x) => a + x[1], 0);
+  const fight = [
+    rate && N('deaths') ? R('Siege je Niederlage', G.fmt(N('kills') / N('deaths'))) : '',
+    rate && hrs >= 1 ? R('Siege pro Stunde', G.fmt(N('kills') / hrs)) : '',
+    run ? R('Längste Siegesserie', G.fmt(run), !all && s.run ? `gerade ${G.fmt(s.run)} ohne Niederlage` : '') : '',
+    hit ? R('Größter Treffer', G.fmt(hit.v), hit.n) : '',
+    N('waves') ? R('Flächenschaden abgewehrt', `${G.fmt(N('wavesOk'))} von ${G.fmt(N('waves'))}`, `${Math.round(N('wavesOk') / N('waves') * 100)} %`) : '',
+    num('Gegenstöße', 'counter'), num('Elite-Gegner', 'elite'), num('Seltene Gegner', 'rares'), num('Erzfeinde bezwungen', 'nem')
+  ].join('');
+  const dmg = ab.slice(0, 5).map(([n, v]) => R(n, `${Math.round(v / abSum * 100)} %`)).join('');
+  // Beute: jedes gefundene Ausrüstungsteil nach Qualität, egal was danach damit geschah
+  const QN = ['Grau', 'Weiß', 'Grün', 'Blau', 'Episch', 'Legendär'], lt = QN.map((_, q) => (s.loot || [])[q] || 0), n = lt.reduce((a, b) => a + b, 0);
+  const share = x => { const p = x / n * 100; return p > 0 && p < 1 ? 'unter 1 %' : Math.round(p) + ' %'; };
+  const loot = n ? `<div class="lootbar">${lt.map((x, q) => (x ? `<div style="flex:${x};background:var(--q${q})"></div>` : '')).join('')}</div>${QN.map((t, q) => (lt[q] || q > 1 ? `<div class="srow"><span class="q${q}">${t}</span><span><span class="small muted">${lt[q] ? share(lt[q]) : ''}</span> <b>${G.fmt(lt[q])}</b></span></div>` : '')).join('')}
+      ${s.best ? R('Bester Fund', `Itemlevel ${s.best.ilvl}`, `<span class="q${s.best.q}">${G.esc(s.best.n)}</span>`) : ''}${num('Verbesserungen angelegt', 'ups')}${num('Zerlegt', 'salv')}` : '<div class="small muted">Noch keine Ausrüstung gefunden.</div>';
+  const gold = [R('Aus Kämpfen, Quests und Truhen', G.money(N('gold'))), N('sold') > 0 ? R('Aus Verkäufen', G.money(N('sold'))) : '', rate && hrs >= 1 ? R('Pro Stunde', G.money(Math.round((N('gold') + Math.max(0, N('sold'))) / hrs / 100) * 100)) : '', num('In der Werkstatt gefertigt', 'crafted'), num('Aufwertungen', 'upg')].join('');
+  const bty = sum(c => c.bounty && c.bounty.done), tw = top(c => c.tower && c.tower.best), dv = top(c => c.delve && c.delve.best), pr = sum(c => c.prestige), pa = top(c => c.para && c.para.lvl);
+  const adv = [num('Quests', 'quests'), bty ? R('Kopfgelder', G.fmt(bty)) : '', num('Begegnungen', 'enc'), num('Schatztruhen', 'chests'), num('Tiefe Stollen', 'delves'), dv ? R('Tiefster Stollen', 'Tiefe ' + dv) : '', tw ? R('Turm-Rekord', 'Etage ' + tw) : '', pa ? R('Paragon-Stufe', pa) : '', pr ? R('Wiedergeburten', G.fmt(pr)) : '',
+    !all && ch.prestige && ch.lifeT > 0 && ch.lifeK >= 0 ? R('Dieses Leben', dur(ch.lifeT / 3600), `${G.fmt((ch.kills || 0) - ch.lifeK)} Siege`) : ''].join('');
+  const D = G.DUNGEONS.concat(G.RAIDS), done = D.filter(d => sum(c => (c.clears || {})[d.id]) > 0);
+  const runs = done.map(d => { const h = top(c => (c.hmax || {})[d.id]) - 1; return R(`${d.n}${h > 0 ? ` <span class="pill gold">Heroisch +${h}</span>` : ''}`, G.fmt(sum(c => (c.clears || {})[d.id])) + '×'); }).join('');
+  // Alle Helden mit ihrem Anteil, gelöschte zählen weiter mit
+  const list = !all ? '' : cs.slice().sort((a, b) => (b.kills || 0) - (a.kills || 0)).map(c => R(`${G.esc(c.name)} · ${G.CLASSES[c.cls].n}`, G.fmt(c.kills || 0) + ' Siege', `Stufe ${c.level}${c.prestige ? ` · ${c.prestige} ${c.prestige === 1 ? 'Wiedergeburt' : 'Wiedergeburten'}` : ''}${G.hs(c).time >= 60 ? ` · ${dur(G.hs(c).time / 3600)}` : ''}`)).join('')
+    + (gone ? R(gone.n === 1 ? '1 gelöschter Held' : `${gone.n} gelöschte Helden`, G.fmt(gone.kills || 0) + ' Siege') : '');
+  return `<div class="panel">${h3('Statistik', all ? `${cs.length} ${cs.length === 1 ? 'Held' : 'Helden'} · ${sum(c => c.prestige) + cs.length + (gone ? gone.n : 0)} Leben` : `${G.esc(ch.name)} · Stufe ${ch.level}`)}
+    <div class="seg setseg mb4"><button class="${all ? '' : 'on'}" data-act="statAll" data-v="">Dieser Held</button><button class="${all ? 'on' : ''}" data-act="statAll" data-v="1">Gesamt</button></div>
+    ${tiles([[dur(hrs), 'Spielzeit'], [G.fmt(kills), 'Siege'], [G.fmt(N('bosses')), 'Bosse'], [G.fmt(N('deaths')), 'Niederlagen']], 'off')}
+    ${part('Helden', list)}${part('Kampf', fight)}${part(all ? 'Schaden aller Helden' : 'Dein Schaden kommt von', dmg)}${part(`Gefundene Ausrüstung · ${G.fmt(n)} ${n === 1 ? 'Teil' : 'Teile'}`, loot)}${part('Gold und Werkstatt', gold)}${part('Abenteuer', adv)}${part(`Dungeons und Raids · ${done.length} von ${D.length}`, runs || '<div class="small muted">Noch keinen abgeschlossen.</div>')}
+    </div>`;
 }
-function upAllPanel(ch) {
-  const l = G.upAllList(ch), sum = l.reduce((a, x) => a + x.c.gold, 0), mat = k => l.reduce((a, x) => a + (x.c[k] || 0), 0), raw = mat('raw'), ess = mat('ess');
-  const ore = [raw ? `${G.fmt(raw)} ⛏️ Rohstoffe` : '', ess ? `${G.fmt(ess)} ✨ Essenz` : ''].filter(Boolean).join(' und ');
-  const can = l.some(x => G.canPay(x.c)), all = G.canPay({ gold: sum, raw, ess });
-  const max = G.upMax(ch), master = l.filter(x => x.c.master).length;
-  return `<div class="panel">${h3('Aufwerten', `bis +${max}`)}
-    ${l.length ? `<div class="srow"><span><b>${l.length} ${l.length === 1 ? 'Teil' : 'Teile'} um eine Stufe</b>${ore ? `<br><span class="small muted">dazu ${ore}</span>` : ''}</span><b>${G.money(sum)}</b></div>
-      <button class="pri wide mt6 mb4" data-act="upAll" ${can ? '' : 'disabled'}>${all ? 'Alle um eine Stufe aufwerten' : ess ? 'Aufwerten, soweit Gold und Material reichen' : 'Aufwerten, soweit das Gold reicht'}</button>
-      <div class="small muted">Jede Stufe bringt +${l[0].c.pct} % Werte, mit 10 % Chance auf ein Meisterwerk (doppelt). Rohstoffe, ab +6 auch Essenz, machen es günstiger. Das günstigste Teil kommt zuerst dran.${master ? ' Meisteraufwertungen (ab +11) brauchen viel Gold, Rohstoffe und Essenz.' : ch.level < G.MAX_LEVEL ? ` Ab Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}.` : ''}</div>
-      <div class="kvh">Einzeln</div>${l.map(({ it, c }) => `<div class="srow"><span><span class="q${it.q}">${G.esc(it.n)}</span><br><span class="small muted">auf +${c.next}${c.master ? ' · Meisteraufwertung' : ''}</span></span><b class="small tar">${c.master ? G.costTxt(c) : G.money(c.gold)}</b></div>`).join('')}`
-      : `<div class="small muted">Alle angelegten Teile sind auf +${max}.</div>`}</div>`;
+// Angelegte Sets mit allen Boni; aktive sind hervorgehoben
+function setRows(ch) {
+  const c = G.setCounts(ch);
+  return Object.keys(c).filter(id => G.SET_MAP[id]).map(id => {
+    const s = G.SET_MAP[id];
+    return `<div class="srow sx"><span><span class="gold">${s.n}</span>${s.bonus.map(b => `<span class="small ${c[id] >= b.n ? 'good' : 'muted'}">${c[id] >= b.n ? '✓' : '○'} ${b.n} Teile: ${G.fxDesc(b.fx)}</span>`).join('')}</span><b>${c[id]}/${s.size || 8}</b></div>`;
+  }).join('');
 }
 function statsPanel(ch, S, cls, race, red) {
   const P = (v, d = 1) => G.dec(v, d) + ' %', L = ch.level, w = G.weights(ch);
@@ -217,6 +249,7 @@ function statsPanel(ch, S, cls, race, red) {
   // Verteidigung
   const regen = mana ? `${G.dec(S.regen * 5, 0)} Mana / 5 Sek.` : '';
   const def = [
+    row('Verteidigung gesamt', G.fmt(G.gearVals(ch).def), 'So viel Schaden hältst du in einem längeren Kampf etwa aus. Zählt alles Folgende zusammen, dazu Heilung, Lebensentzug und Schutz aus Talenten. Kurze Wirkungen im Kampf zählen hier nicht.'),
     row('Gesundheit', G.fmt(S.hp), `Ausdauer liefert ${G.fmt(Math.min(S.prim.sta, 20) + Math.max(0, S.prim.sta - 20) * 10)}${md('hpPct') ? ` · Bonus +${G.dec(md('hpPct'), 0)} %` : ''}.`, star('sta')),
     mana ? row('Mana', G.fmt(S.mana), `Regeneration: ${regen}${md('costPct') ? ` · Fähigkeiten kosten ${G.dec(md('costPct'), 0)} % weniger.` : ''}`) : '',
     row('Rüstung', G.fmt(S.armor), `Senkt körperlichen Schaden gleichstufiger Gegner um <b>${red} %</b>. Zauberschaden wird nicht verringert.<div class="mbar"><div style="width:${Math.min(100, parseFloat(String(red).replace(',', '.')) / 75 * 100)}%"></div></div>`),
@@ -239,5 +272,5 @@ function statsPanel(ch, S, cls, race, red) {
   const buffs = [['⚗️', ch.elix], ['🍲', ch.food]].filter(([, b]) => b && b.until > now)
     .map(([i, b]) => `<div class="srow"><span>${i} ${G.esc(b.n)}<br><span class="small muted">${Object.entries(b.st).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(", ")}</span></span><b class="small">${G.dur((b.until - now) / 1000)}</b></div>`).join('');
   const part = (t, h) => (h ? `<div class="kvh">${t}</div>${h}` : '');
-  return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;
+  return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Sets', setRows(ch))}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;
 }

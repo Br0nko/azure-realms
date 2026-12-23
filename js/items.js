@@ -186,7 +186,6 @@
     if (it.uniq) s *= 1.25; // einzigartige Wirkung aus einer Saga
     const pr = [it.proc, it.ench && it.ench.proc].filter(Boolean);
     if (pr.length && it.k === 'weapon') s += pr.length * it.ilvl * 0.35;
-    if (it.heir && ch.level < G.MAX_LEVEL) s *= 1.4; // EP-Bonus beim Leveln höher bewerten
     return s + it.ilvl * 0.01;
   };
 
@@ -223,13 +222,12 @@
     const st = L >= G.TAL_LVL && sp >= 0 && (G.STYLE[ch.cls] || [])[sp], mw = c2.eq.main, ow = c2.eq.off;
     const wrong = st === '2h' ? !(mw && mw.slot === '2h') : st === 'shield' ? !(ow && ow.t === 'shield') : false;
     const def = G.estDef(c2, S, off);
-    // Was nur im Gesamtwert zählt: freie Sockel, angefangene eigene Sets, Erfahrung, Gold und Ähnliches
+    // Was nur im Gesamtwert zählt: freie Sockel, angefangene eigene Sets, Gold und Ähnliches
     let more = wrong ? (st === '2h' ? 0.95 : 0.85) : 1;
     for (const s of G.SLOTS) {
       const it = c2.eq[s]; if (!it) continue;
       if (it.sock) more *= 1 + 0.004 * it.sock.filter(g => !g).length;
       if (it.set && it.set.startsWith(ch.cls + '_')) more *= 1.015;
-      if (it.fx && it.fx.xpPct && L < G.MAX_LEVEL) more *= 1 + it.fx.xpPct / 100;
       if (it.fx) more *= 1 + G.fxWorth(it.fx);
     }
     return { off, def, more, wrong: wrong ? st : '', S, all: off * Math.pow(def, G.DEF_W[G.defRole(ch, S.form)] || 0.2) * more };
@@ -282,7 +280,7 @@
   };
   // Teil anlegen, bei einem Paar (Einhand + Nebenhand statt Zweihänder) den Partner gleich mit
   G.equipUp = (ch, it, up, quiet, auto) => {
-    const p = up[2];
+    const p = up[2]; G.stat('ups', 1);
     G.equip(ch, it, up[0], quiet, auto);
     if (p && ch.inv.includes(p)) G.equip(ch, p, up[0] === 'main' ? 'off' : 'main', quiet, auto);
   };
@@ -332,13 +330,13 @@
     const it = ch.buyback[i];
     if (G.acc.money < it.sell) return 'Nicht genug Gold.';
     if (ch.inv.length >= G.capacity(ch)) return 'Taschen sind voll.';
-    G.acc.money -= it.sell; ch.buyback.splice(i, 1); ch.inv.push(it); G.dirty(); return null;
+    G.acc.money -= it.sell; G.stat('sold', -it.sell); ch.buyback.splice(i, 1); ch.inv.push(it); G.dirty(); return null;
   };
   G.sellItem = (ch, it, quiet) => {
     if (it.lock) return;
     G.removeInv(ch, it.id);
     G.toBuyback(ch, it);
-    G.acc.money += it.sell;
+    G.acc.money += it.sell; G.stat('sold', it.sell);
     if (!quiet) G.log(`Verkauft: <span class="q${it.q}">${G.esc(it.n)}</span> für ${G.money(it.sell)}`, 'loot', 'min');
     G.dirty();
   };
@@ -350,7 +348,7 @@
     if (it.k === 'bag') return false;
     if (it.set && it.set.startsWith(ch.cls + '_')) return false; // eigene Set-Teile behalten
     if (it.set && it.set.startsWith('i_') && G.instKeep(ch, it)) return false; // Instanz-Set: neue oder bessere Teile behalten
-    if (it.heir || G.inGearSet(ch, it.id)) return false;          // Erbstücke & gespeicherte Ausrüstung behalten
+    if (G.inGearSet(ch, it.id)) return false; // gespeicherte Ausrüstung behalten
     if (it.q <= set.sellQ) return true;
     // Blaue Teile ohne höhere Gegenstandsstufe als das Angelegte verkaufen
     if (set.sellWorseBlue && it.q === 3 && it.req <= ch.level && G.canUseType(ch, it) && !G.upgradeSlot(ch, it)) {
@@ -395,6 +393,7 @@
   // Zentrale Beuteaufnahme. sum: optionale Zusammenfassung (offline)
   G.gainItem = (ch, it, sum) => {
     const set = G.acc.settings;
+    G.statLoot(it); // zählt jedes gefundene Teil, auch wenn es gleich verkauft oder zerlegt wird
     const qs = `${G.itemIcon(it)} <span class="q${it.q}">${G.esc(it.n)}</span>`;
     // Grüne und bessere Funde sind wichtig, alles andere steht nur unter „Treffer“
     const got = (how, k) => { const big = k === 'imp0' || (!k && it.q >= 2); if (big) G.fightAdd('items', qs + how); G.log(qs + how, 'loot', big ? '' : 'min', { item: !!(big && G.C && G.C.fight) }); };
@@ -406,7 +405,7 @@
       const worst = ch.bags.reduce((m, b, i) => (b && (m < 0 || b.slots < ch.bags[m].slots) ? i : m), -1);
       if (idx >= 0) { ch.bags[idx] = it; G.log(`Neue Tasche: ${qs} (${it.slots} Plätze)`, 'loot'); G.dirty(); return; }
       if (worst >= 0 && ch.bags[worst].slots < it.slots) { G.acc.money += ch.bags[worst].sell; ch.bags[worst] = it; G.log(`Tasche ersetzt: ${qs}`, 'loot'); G.dirty(); return; }
-      G.acc.money += it.sell; if (sum) sum.sold++; return;
+      G.acc.money += it.sell; G.stat('sold', it.sell); if (sum) sum.sold++; return;
     }
     if (set.autoEquip && it.k !== 'junk') {
       const up = G.upgradeSlot(ch, it);
@@ -415,7 +414,7 @@
     if (G.shouldAutoSell(ch, it)) {
       if (set.autoDE && G.canSalvage(it) && it.q <= 4) { G.salvage(ch, it, !!sum); if (sum) sum.de++; return; }
       if (it.q >= 2) G.toBuyback(ch, it);
-      G.acc.money += it.sell; if (sum) sum.sold++;
+      G.acc.money += it.sell; G.stat('sold', it.sell); if (sum) sum.sold++;
       else if (it.k !== 'junk') got(` <small>verkauft für</small> ${G.money(it.sell)}`, 'min');
       G.dirty(); return;
     }
@@ -424,7 +423,7 @@
     const cheapest = ch.inv.filter(x => !x.lock && (x.k === 'junk' || x.q <= 1)).sort((a, b) => a.sell - b.sell)[0];
     if (cheapest && cheapest.sell < it.sell) { G.sellItem(ch, cheapest, true); ch.inv.push(it); if (sum) sum.kept++; else got(' <small>Taschen voll, Plunder verkauft</small>'); G.dirty(); return; }
     if (it.q >= 2) G.toBuyback(ch, it);
-    G.acc.money += it.sell; if (sum) sum.sold++; else G.log(`Taschen voll! ${qs} verkauft.`, 'sys');
+    G.acc.money += it.sell; G.stat('sold', it.sell); if (sum) sum.sold++; else G.log(`Taschen voll! ${qs} verkauft.`, 'sys');
     if (!ch._fullWarn || Date.now() - ch._fullWarn > 600000) { ch._fullWarn = Date.now(); G.notify('Taschen voll', 'Neue Beute wird verkauft.'); }
   };
 
@@ -432,7 +431,7 @@
   G.sellMany = (ch, ids) => {
     let total = 0, n = 0;
     ids.forEach(id => { const it = ch.inv.find(x => x.id === id); if (it && !it.lock) { G.removeInv(ch, id); G.toBuyback(ch, it); total += it.sell; n++; } });
-    G.acc.money += total; G.dirty();
+    G.acc.money += total; G.stat('sold', total); G.dirty();
     return { n, total };
   };
   G.deMany = (ch, ids) => {
@@ -475,7 +474,7 @@
   G.sellJunk = ch => {
     let total = 0;
     ch.inv.filter(x => !x.lock && (x.k === 'junk' || x.q === 0)).forEach(x => { total += x.sell; G.removeInv(ch, x.id); });
-    G.acc.money += total; G.dirty();
+    G.acc.money += total; G.stat('sold', total); G.dirty();
     return total;
   };
   G.buyBag = (ch, i) => {
@@ -538,7 +537,6 @@
     if (it.uniq && G.SAGA_MAP && G.SAGA_MAP[it.uniq]) L.push(`<span class="gold">📖 Einzigartig${ch ? `: Lohn der Saga „${G.esc(G.SAGA_MAP[it.uniq].n)}“` : ''}</span>`);
     if (it.fx) L.push(G.fxDesc(it.fx));
     if (it.up) L.push(`<span class="gold">Aufgewertet +${it.up}</span>`);
-    if (it.heir) L.push(`<span class="gold">✧ Erbstück${ch ? ', wächst mit deiner Stufe' : ''}</span>`);
     if (it.lock) L.push(`<span class="gold">🔒 Geschützt${ch ? ' vor Verkaufen und Zerlegen' : ''}</span>`);
     return L;
   };

@@ -163,7 +163,6 @@
     { id: 'craft', n: 'Meisterhände', max: 5, cost: 4, need: 40, fame: 3, fx: { workPct: 6 } },
     { id: 'ride', n: 'Schnelle Hufe', max: 3, cost: 5, need: 50, fame: 5, fx: { travelPct: 10 } },
     { id: 'tower', n: 'Turmkletterer', max: 5, cost: 5, need: 60, fame: 8, fx: { towerStart: 5 } },
-    { id: 'heir2', n: 'Reiches Erbe', max: 5, cost: 5, need: 80, fame: 10, fx: { heirXp: 5 } },
     { id: 'offline2', n: 'Tiefer Schlaf', max: 4, cost: 6, need: 100, fame: 14, fx: { restFill: 15 } },
     { id: 'bags2', n: 'Bodenlose Taschen', max: 4, cost: 8, need: 120, fame: 18, fx: { bagSlots: 4 } },
     { id: 'power2', n: 'Zorn der Ahnen', max: 10, cost: 10, need: 160, fame: 22, fx: { dmgPct: 1, hpPct: 1 } }

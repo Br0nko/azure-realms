@@ -29,12 +29,12 @@
   // ---------- Zerlegen: Ausrüstung ab Grün wird zu Essenz ----------
   G.SALV = { 2: [1, 1], 3: [2, 2], 4: [4, 4], 5: [8, 8] };
   G.salvageRange = it => { const r = G.SALV[Math.min(5, it.q)], t = Math.ceil((G.tier(it.ilvl || 1) + 1) / 2); return r ? [r[0] * t, r[1] * t] : null; };
-  G.canSalvage = it => !!it && !it.lock && !it.heir && it.q >= 2 && it.k !== 'junk' && it.k !== 'bag';
+  G.canSalvage = it => !!it && !it.lock && it.q >= 2 && it.k !== 'junk' && it.k !== 'bag';
   G.salvage = (ch, it, quiet) => {
     if (!G.canSalvage(it)) return 0;
     if (ch.inv.includes(it)) G.removeInv(ch, it.id);
     const [a, b] = G.salvageRange(it), n = G.ri(a, b);
-    G.addMat('ess', n);
+    G.addMat('ess', n); G.stat('salv', 1);
     if (!quiet) G.log(`Zerlegt: <span class="q${it.q}">${G.esc(it.n)}</span> → ${n} ✨ Essenz`, 'loot');
     G.dirty(); return n;
   };

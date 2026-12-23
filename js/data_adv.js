@@ -316,7 +316,7 @@
   G.TRIAL_DEATHS = 10;
   G.TRIALS = {
     dry: { n: 'Leere Flaschen', i: '🧪', d: 'Kein Proviant und kein Fläschchen.' },
-    plain: { n: 'Schlichtes Gewand', i: '🧥', d: 'Nur Ausrüstung bis grüne Qualität, auch keine Erbstücke.' },
+    plain: { n: 'Schlichtes Gewand', i: '🧥', d: 'Nur Ausrüstung bis grüne Qualität.' },
     foes: { n: 'Raue Welt', i: '👹', d: 'Alle Gegner haben 35 % mehr Gesundheit und 20 % mehr Schaden.' },
     life: { n: 'Zähes Leben', i: '🕯️', d: `Höchstens ${G.TRIAL_DEATHS} Niederlagen bis Stufe 60.` }
   };

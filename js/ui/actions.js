@@ -10,7 +10,7 @@ const TUT = [
 // Erklärung beim ersten Öffnen eines neuen Fensters
 const INTRO = {
   map: ['🗺️ Karte', 'Wähle, wohin dein Held zieht: Gebiete voller Quests, Dungeons und später Raids. Der erste Sieg in einem Dungeon lohnt sich am meisten. Ab Stufe 15 locken die Tiefen Stollen.'],
-  shop: ['🧳 Händler', 'Hier kaufst du Vorräte, Reittiere und Taschen und verkaufst Beute. In der Werkstatt bestellst du Ausrüstung für einen bestimmten Platz und schleifst Edelsteine. Verbessern (Aufwerten, Verzaubern, Sockel) geht direkt am Gegenstand.'],
+  shop: ['🧳 Händler', 'Hier kaufst du Vorräte, Reittiere und Taschen und verkaufst Beute. In der Werkstatt wertest du deine Ausrüstung auf, bestellst Teile für einen bestimmten Platz und schleifst Edelsteine. Verzauberung und Sockel findest du direkt am Gegenstand.'],
   fame: ['🌟 Ruhm', 'Erfolge, Sammlung und Sagen geben Ruhm, Ruf stärkt dich bei einer Fraktion. Beides gilt für alle Helden, für immer. Auf Stufe 60 warten Wiedergeburt, Prüfungen und das Vermächtnis deiner Klasse.'],
   hero: ['🌳 Talente', 'Ab jetzt bringt jede Stufe einen Talentpunkt (Held → Talente). Mit + und − planst du in Ruhe, erst „Übernehmen“ macht es gültig. Jeder Baum zeigt dir einen empfohlenen Weg.']
 };
@@ -164,6 +164,9 @@ const ACT = {
   },
   trBuy: v => { const ch = G.char(), o = G.trader(ch).off[+v], e = G.traderBuy(ch, +v); UI.toast(e || (o.s === 'angelegt' ? 'Gekauft und angelegt!' : 'Gekauft!')); UI.close(); },
   trRoll: () => { const e = G.traderRoll(G.char()); UI.toast(e || 'Der Händler zeigt dir andere Waren.'); },
+  statAll: v => { UI.statAll = !!v; },
+  workTab: v => { UI.workTab = v; },
+  upOpen: () => { UI.upOpen = !UI.upOpen; },
   bbAll: () => { UI.bbAll = !UI.bbAll; },
   ancLater: () => UI.modal(`<div class="inmod">${UI.ancLater}</div><div class="btns"><button data-act="close">Schließen</button></div>`),
   sellSur: () => {
@@ -356,8 +359,6 @@ const ACT = {
     if (!err) ACT.itMore(v);
   },
   petType: v => { const ch = G.char(); ch.petType = v; G.recalc(); },
-  heirBuy: v => { const err = G.buyHeirloom(v); UI.toast(err || 'Erbstück freigeschaltet!'); },
-  heirGet: v => { const ch = G.char(); if (ch.inv.length >= G.capacity(ch)) return UI.toast('Taschen sind voll.'); G.giveHeirlooms(ch); UI.toast('Erbstück erhalten.'); },
   // Fähigkeit im Kampf selbst einsetzen; Dauereffekte zeigen ihre Erklärung
   abUse: v => {
     if (G.ABIL[v].pre) return ACT.abInfo(v);

@@ -25,7 +25,7 @@ function setLoot(ch) {
       ${s.autoEquip ? '<div class="srow"><span>Verbesserungen</span><b class="good">werden angelegt</b></div>' : ''}
       ${[['Grau', 0], ['Weiß', 1], ['Grün', 2], ['Blau', 3], ['Episch und besser', 4]].map(([n, q]) => `<div class="srow fate"><span class="q${q}">${n}</span><span>${fate(q)}</span></div>`).join('')}
       ${warn}
-      <div class="small muted mt8">Eigene Set-Teile, Erbstücke und gespeicherte Ausrüstung bleiben immer erhalten. Verkauftes ab Grün kannst du beim Händler zurückkaufen (die letzten ${G.BUYBACK_MAX}).</div></div>`, resTxt], ['Anlegen', `<div class="panel">${h3('Anlegen und benutzen', 'für alle Helden')}
+      <div class="small muted mt8">Eigene Set-Teile und gespeicherte Ausrüstung bleiben immer erhalten. Verkauftes ab Grün kannst du beim Händler zurückkaufen (die letzten ${G.BUYBACK_MAX}).</div></div>`, resTxt], ['Anlegen', `<div class="panel">${h3('Anlegen und benutzen', 'für alle Helden')}
       ${setSw('autoEquip', '⬆️', 'Bessere Ausrüstung anlegen', '')}
       ${setSw('autoGem', '💎', 'Edelsteine einsetzen', 'Füllt leere Sockel mit deinem besten Stein.')}
       ${setSw('useCons', '🍲', 'Proviant nutzen', 'Auch das Fläschchen der Titanen.')}

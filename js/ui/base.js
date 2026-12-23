@@ -21,9 +21,9 @@ const itemStatLine = (it, wgt, all) => {
 // Symbol mit Qualitätsfarbe, Gegenstandsstufe und ▲ für Verbesserungen
 const itemLv = it => (it.ilvl && it.k !== 'junk' && it.k !== 'bag' ? `<i class="il">${it.ilvl}</i>` : '');
 const itemTile = (it, up) => `<span class="eqic itile qb${it.q}">${G.itemIcon(it)}${itemLv(it)}${up ? '<i class="iu">▲</i>' : ''}</span>`;
-// Kurzzeichen: Set, Erbstück, Effekt, Verzauberung, Sockel, Aufwertung, Schutz
+// Kurzzeichen: Set, Effekt, Verzauberung, Sockel, Aufwertung, Schutz
 const itemMarks = it => {
-  const m = [it.set ? '<i class="gold" title="Set-Teil">◆</i>' : '', it.heir ? '<i class="gold" title="Erbstück">✧</i>' : '', it.up ? `<i class="gold" title="Aufgewertet">+${it.up}</i>` : '',
+  const m = [it.set ? '<i class="gold" title="Set-Teil">◆</i>' : '', it.up ? `<i class="gold" title="Aufgewertet">+${it.up}</i>` : '',
     it.proc || (it.ench && it.ench.proc) ? '<i title="Besonderer Effekt">⚡</i>' : '', it.ench ? '<i class="good" title="Verzaubert">✦</i>' : '',
     it.sock ? `<i title="Sockel">${it.sock.map(g => (g ? '●' : '○')).join('')}</i>` : '', it.lock ? '<i title="Geschützt">🔒</i>' : ''].join('');
   return m ? `<span class="imk">${m}</span>` : '';
@@ -123,7 +123,7 @@ UI.sheetDraw = () => {
   UI.mOwn = 'sheet'; UI.sheetSt = 0; M.classList.remove('hidden'); B.scrollTop = st;
 };
 // Frühere Unterfenster, die jetzt Abschnitte sind: [Reiter, Abschnitt]
-const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Raids'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|stats': ['glory', 'Statistik'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Erledigen'], 'settings|loot': ['play'] };
+const GO = { 'hero|stats': ['gear', 'Werte'], 'bags|bank': ['store', 'Bank'], 'bags|mat': ['store', 'Material'], 'map|raid': ['dungeon', 'Raids'], 'map|delve': ['dungeon', 'Stollen'], 'map|tower': ['dungeon', 'Turm'], 'map|bounty': ['zone', 'Kopfgelder'], 'fame|rep': ['glory', 'Ruf'], 'fame|ach': ['glory', 'Erfolge'], 'fame|ms': ['glory', 'Meilensteine'], 'settings|auto': ['play', 'Erledigen'], 'settings|loot': ['play'] };
 UI.go = v => { const [t, k] = v.split('|'), a = GO[v] || [k]; UI.sheetOff(); UI.tab = t; if (k) UI.sub[t] = a[0]; UI.jump = a[1] || null; UI.sel = null; };
 
 UI.init = () => {

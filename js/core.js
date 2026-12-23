@@ -57,9 +57,9 @@ window.G = window.G || {};
     version: G.VERSION, money: 0, mats: {}, pp: 0, ppTotal: 0, ptree: {},
     chars: [], active: -1,
     settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoEquip: true, autoDE: true, autoStock: true, useCons: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, autoGem: true, sellWorseBlue: true, sound: false, volume: 50 },
-    bank: [], bankSlots: 20, rep: {}, ach: {}, heir: {}, tut: 0, rares: {}, chests: [], trader: null, legacy: {}, trials: {}, qv: 3, top: 0, fresh: {}, hints: {},
+    bank: [], bankSlots: 20, rep: {}, ach: {}, tut: 0, rares: {}, chests: [], trader: null, legacy: {}, trials: {}, qv: 3, top: 0, fresh: {}, hints: {},
     stats: { kills: 0, deaths: 0, time: 0, gold: 0, bosses: 0, loot: [0, 0, 0, 0, 0, 0], best: null },
-    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0, xpV: 1
+    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0, xpV: 1, lootV: 1
   });
   G.char = () => (G.acc && G.acc.active >= 0 ? G.acc.chars[G.acc.active] : null) || null;
   G.save = () => {
@@ -98,7 +98,7 @@ window.G = window.G || {};
     const num = (o, k, dflt, min) => { if (typeof o[k] !== 'number' || !isFinite(o[k]) || (min !== undefined && o[k] < min)) { o[k] = dflt; fix(k); } };
     const obj = (o, k, dflt) => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k]) !== Array.isArray(dflt)) { o[k] = dflt; fix(k); } };
     num(a, 'money', 0, 0); num(a, 'pp', 0, 0); num(a, 'ppTotal', 0, 0); num(a, 'bankSlots', 20, 0);
-    ['mats', 'ptree', 'rep', 'ach', 'heir', 'rares', 'settings', 'stats'].forEach(k => obj(a, k, {}));
+    ['mats', 'ptree', 'rep', 'ach', 'rares', 'settings', 'stats'].forEach(k => obj(a, k, {}));
     if (a.chests !== undefined) { obj(a, 'chests', []); a.chests = a.chests.filter(c => c && (!G.CHESTS || G.CHESTS[c.t]) && c.L > 0); }
     if (a.legacy !== undefined) obj(a, 'legacy', {});
     if (a.trader && !Array.isArray(a.trader.off)) a.trader = null;
@@ -149,6 +149,8 @@ window.G = window.G || {};
     a.qv = 3;
     // Wer schon spielt, kennt die Grundlagen: nur den Ton noch einmal anbieten
     if (a.hints === undefined) a.hints = (a.chars || []).length ? { taps: 1, gear: 1, guard: 1 } : {};
+    if (!a.stats || typeof a.stats !== 'object') a.stats = {};
+    if (G.migrateStats && a.lootV === undefined) a.lootV = 0;
     for (const k in d) if (a[k] === undefined) a[k] = d[k];
     for (const k in d.settings) if (a.settings[k] === undefined) a.settings[k] = d.settings[k];
     for (const k in d.stats) if (a.stats[k] === undefined) a.stats[k] = d.stats[k];
@@ -179,6 +181,7 @@ window.G = window.G || {};
         if (G.CLASSES) G.CLASSES[ch.cls].abil.forEach(id => { const a = G.ABIL[id]; if (a.lvl <= ch.level) ch.train[id] = ch.level; });
       }
     });
+    if (G.migrateStats) G.migrateStats(a);
     // Neue Talentbäume: vergebene Punkte kostenlos zurückgeben
     if (G.TAL_VERSION && a.talV !== G.TAL_VERSION) {
       if (a.talV >= 2) a.chars.forEach(ch => { ch.tal = ch.tal || {}; if (G.talFresh(ch) > 0) ch.talReset = 1; });
@@ -198,6 +201,7 @@ window.G = window.G || {};
       if (a.ach && a.ach.prof300) { a.ach.work10 = a.ach.prof300; delete a.ach.prof300; }
       if (r.raw || r.ess || r.gold) (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `⚒️ Die Berufe sind dem Händler gewichen. Deine Materialien wurden zu ${r.raw} Rohstoffen und ${r.ess} Essenz${r.gold ? `, für gelernte Berufsränge gab es ${Math.floor(r.gold / 1e4)} Gold zurück` : ''}.` }); a.evUnread = (a.evUnread || 0) + 1;
     }
+    if (G.migrateHeir) G.migrateHeir(a);
     // v101: Vorräte werden zu Proviant, jeder Held hat eigene Händlerware, „Zerlegen“ ist von Anfang an eingeschaltet
     if (!a.v101 && G.migrateStock) {
       const n = G.migrateStock(a), old = a.settings.autoDE === false && (a.chars || []).length; a.v101 = 1; delete a.trader; a.settings.autoDE = true;

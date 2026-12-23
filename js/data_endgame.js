@@ -145,12 +145,60 @@
   G.stat = (k, v) => {
     if (!G.acc || !G.acc.stats) return;
     G.acc.stats[k] = (G.acc.stats[k] || 0) + v;
+    const ch = G.char(); if (!ch) return;
+    const h = G.hs(ch); h[k] = (h[k] || 0) + v;
+    if (k === 'kills') { h.run = (h.run || 0) + 1; if (h.run > (h.runMax || 0)) h.runMax = h.run; } else if (k === 'deaths') h.run = 0;
+  };
+  // Zahlen eines Helden: gleiche Schlüssel wie im Konto, dazu Serie, größter Treffer und Schaden je Angriff. Bleiben über die Wiedergeburt
+  G.hsNew = () => ({ loot: [0, 0, 0, 0, 0, 0] });
+  G.hs = ch => ch.st || (ch.st = G.hsNew());
+  G.statHit = (n, v) => {
+    const ch = G.char(); if (!ch || !(v > 0)) return;
+    const h = G.hs(ch), A = h.ab || (h.ab = {}); h.dmg = (h.dmg || 0) + v; A[n] = (A[n] || 0) + v;
+    if (v > ((h.hit || {}).v || 0)) h.hit = { v, n };
+  };
+  // Alte Spielstände: Beute aus Kämpfen wurde bis v102 nicht gezählt. Untergrenze ist, was noch da ist.
+  // Gehören alle Siege zum einzigen Helden, übernimmt er die Zahlen des Kontos, sonst beginnt seine Zählung neu (part)
+  G.migrateStats = a => {
+    const cs = a.chars || [], old = !a.lootV && cs.length > 0, S = a.stats, gear = l => l.filter(it => it && it.k !== 'junk' && it.k !== 'bag' && !it.heir && it.q >= 2);
+    if (!Array.isArray(S.loot)) S.loot = [0, 0, 0, 0, 0, 0];
+    if (old) {
+      const all = gear([...(a.bank || []), ...cs.flatMap(c => [...c.inv, ...Object.values(c.eq)])]);
+      for (let q = 2; q < 6; q++) S.loot[q] = Math.max(S.loot[q] || 0, all.filter(it => it.q === q).length);
+      all.forEach(it => { if (!S.best || it.q > S.best.q || (it.q === S.best.q && it.ilvl > S.best.ilvl)) S.best = { n: it.n, q: it.q, ilvl: it.ilvl }; });
+    }
+    a.lootV = a.lootV || (old ? 2 : 1);
+    cs.forEach(c => {
+      if (c.st && typeof c.st === 'object') { if (!Array.isArray(c.st.loot)) c.st.loot = [0, 0, 0, 0, 0, 0]; return; }
+      const h = c.st = G.hsNew();
+      if (cs.length === 1 && c.kills === S.kills) { for (const k in S) if (typeof S[k] === 'number') h[k] = S[k]; h.loot = S.loot.slice(); if (S.best) h.best = Object.assign({}, S.best); h.part = 1; }
+      else { // Bekannt sind Bosse sowie die Spielzeit seit v101 aus diesem und früheren Leben
+        h.part = 2; h.bosses = Object.values(c.bk || {}).reduce((n, x) => n + (+x || 0), 0);
+        h.time = (c.lifeT || 0) + (a.hall || []).reduce((n, x) => n + (x.n === c.name && x.c === c.cls ? x.dur || 0 : 0), 0);
+      }
+      h.quests = Object.values(c.q || {}).reduce((n, x) => n + ((x && x.i) || 0), 0);
+    });
+    if (S.quests === undefined) S.quests = cs.reduce((n, c) => n + (c.st.quests || 0), 0);
+  };
+  // Gelöschter Held: was die Gesamtstatistik je Held sammelt, bleibt in einem gemeinsamen Eintrag erhalten
+  G.statGone = ch => {
+    const g = G.acc.gone || (G.acc.gone = { n: 0, kills: 0, prestige: 0, clears: {}, hmax: {}, bounty: { done: 0 }, tower: { best: 0 }, delve: { best: 0 }, para: { lvl: 0 }, st: G.hsNew() });
+    const h = G.hs(ch), t = g.st, mx = (o, k, v) => { o[k] = Math.max(o[k] || 0, v || 0); };
+    g.n++; g.kills += ch.kills || 0; g.prestige += ch.prestige || 0; g.bounty.done += (ch.bounty && ch.bounty.done) || 0;
+    for (const k in ch.clears) g.clears[k] = (g.clears[k] || 0) + ch.clears[k];
+    for (const k in ch.hmax) mx(g.hmax, k, ch.hmax[k]);
+    mx(g.tower, 'best', ch.tower && ch.tower.best); mx(g.delve, 'best', ch.delve && ch.delve.best); mx(g.para, 'lvl', ch.para && ch.para.lvl); mx(t, 'runMax', h.runMax);
+    if (h.hit && h.hit.v > ((t.hit || {}).v || 0)) t.hit = h.hit;
+    t.ab = t.ab || {}; for (const k in h.ab) t.ab[k] = (t.ab[k] || 0) + h.ab[k];
   };
   G.statLoot = it => {
     if (!G.acc || it.k === 'junk' || it.k === 'bag') return;
-    const st = G.acc.stats;
-    st.loot[it.q] = (st.loot[it.q] || 0) + 1;
-    if (!st.best || it.q > st.best.q || (it.q === st.best.q && it.ilvl > st.best.ilvl)) st.best = { n: it.n, q: it.q, ilvl: it.ilvl };
+    const ch = G.char();
+    [G.acc.stats, ch && G.hs(ch)].forEach(st => {
+      if (!st) return;
+      st.loot[it.q] = (st.loot[it.q] || 0) + 1;
+      if (!st.best || it.q > st.best.q || (it.q === st.best.q && it.ilvl > st.best.ilvl)) st.best = { n: it.n, q: it.q, ilvl: it.ilvl };
+    });
   };
 
   // ---------- Hinweise (Browser-Benachrichtigungen) ----------
@@ -350,9 +398,9 @@
         }
       }
     }
-    // 3) Taschen voll → grüne und schlechtere Ausrüstung verkaufen (keine Upgrades, Sets, Erbstücke)
+    // 3) Taschen voll → grüne und schlechtere Ausrüstung verkaufen (keine Upgrades, Sets)
     if (a.bagSell && ch.inv.length >= G.capacity(ch)) {
-      const ids = ch.inv.filter(it => it.k !== 'bag' && (it.k === 'junk' || it.q <= 2) && !it.lock && !it.set && !it.heir && !G.inGearSet(ch, it.id) && !(it.k !== 'junk' && G.upgradeSlot(ch, it))).map(it => it.id);
+      const ids = ch.inv.filter(it => it.k !== 'bag' && (it.k === 'junk' || it.q <= 2) && !it.lock && !it.set && !G.inGearSet(ch, it.id) && !(it.k !== 'junk' && G.upgradeSlot(ch, it))).map(it => it.id);
       if (ids.length) { const r = G.sellMany(ch, ids); G.log(`🤖 Regel: Taschen voll, ${r.n} Gegenstände verkauft (${G.money(r.total)}).`, 'sys'); }
     }
     const C = G.C, calm = C.phase !== 'fight';
@@ -538,7 +586,7 @@
   G.UPGRADE_MAX = 10; G.UPGRADE_MASTER = 15;
   G.UP_PCT = 4;
   G.upMax = ch => (ch && ch.level >= G.MAX_LEVEL ? G.UPGRADE_MASTER : G.UPGRADE_MAX);
-  G.canUpgrade = (it, ch = G.char()) => it && it.k !== 'junk' && it.k !== 'bag' && !it.heir && (it.up || 0) < G.upMax(ch);
+  G.canUpgrade = (it, ch = G.char()) => it && it.k !== 'junk' && it.k !== 'bag' && (it.up || 0) < G.upMax(ch);
   G.upgradeCost = (ch, it) => {
     const next = (it.up || 0) + 1, base = it.base ? it.base.ilvl : it.ilvl, master = next > G.UPGRADE_MAX, pct = G.UP_PCT;
     const g0 = base * base * 2 * next * next * (master ? 3 : 1);
@@ -560,7 +608,7 @@
     const mw = G.chance(G.MASTERWORK);
     it.upB = Math.round((it.upB + c.pct / 100 * (mw ? 2 : 1)) * 1000) / 1000;
     if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🌟 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
-    G.lastMw = mw;
+    G.lastMw = mw; G.stat('upg', 1);
     const b = it.base, f = 1 + it.upB;
     it.up = c.next;
     it.st = {}; for (const k in b.st) it.st[k] = Math.max(b.st[k] + 1, Math.round(b.st[k] * f));
@@ -595,53 +643,17 @@
     G.recalc(); G.dirty(); return null;
   };
 
-  // ---------- Erbstücke (accountweit) ----------
-  G.HEIRLOOMS = [
-    { id: 'shoulder', n: 'Schulterstücke der Ahnen', cat: 'shoulder', cost: 8 },
-    { id: 'chest', n: 'Brustschutz der Ahnen', cat: 'chest', cost: 8 },
-    { id: 'weapon', n: 'Waffe der Ahnen', cat: 'weapon', cost: 10 },
-    { id: 'trinket', n: 'Talisman der Ahnen', cat: 'trinket', cost: 6 }
-  ];
-  G.HEIR_XP = 10;
-  const STARTER_WT = { warrior: 'sword1h', paladin: 'mace2h', hunter: 'axe2h', rogue: 'dagger', priest: 'staff', shaman: 'mace1h', mage: 'staff', warlock: 'staff', druid: 'staff' };
-  G.genHeirloom = (ch, h, keep) => {
-    const cls = G.CLASSES[ch.cls], w = G.weights(ch);
-    const top = ['str', 'agi', 'int', 'spi'].sort((a, b) => (w[b] || 0) - (w[a] || 0))[0];
-    const o = { ilvl: ch.level + 3, q: 3, cls: ch.cls, w: { [top]: 2, sta: 1 } };
-    if (h.cat === 'weapon') o.type = STARTER_WT[ch.cls];
-    else if (h.cat === 'trinket') o.cat = 'trinket';
-    else o.type = h.cat + ':' + G.bestArmor(cls, ch.level);
-    const it = G.genItem(o);
-    it.n = h.n; it.heir = h.id; it.fx = { xpPct: G.HEIR_XP + 5 * (G.acc.ptree.heir2 || 0) }; it.req = 1; it.sell = 1;
-    if (keep) { it.id = keep.id; it.sock = keep.sock || it.sock; if (keep.ench) it.ench = keep.ench; if (keep.kit) it.kit = keep.kit; if (keep.lock) it.lock = 1; }
-    return it;
-  };
-  // Erbstücke wachsen mit der Stufe
-  G.refreshHeirlooms = ch => {
-    for (const s of G.SLOTS) { const it = ch.eq[s]; if (it && it.heir) { const h = G.HEIRLOOMS.find(x => x.id === it.heir); ch.eq[s] = G.genHeirloom(ch, h, it); } }
-    ch.inv.forEach((it, i) => { if (it.heir) { const h = G.HEIRLOOMS.find(x => x.id === it.heir); ch.inv[i] = G.genHeirloom(ch, h, it); } });
-  };
-  G.hasHeirloom = (ch, id) => G.SLOTS.some(s => ch.eq[s] && ch.eq[s].heir === id) || ch.inv.some(x => x.heir === id) || G.acc.bank.some(x => x.heir === id);
-  // Alle freigeschalteten Erbstücke, die der Charakter noch nicht hat, ausgeben und anlegen
-  G.giveHeirlooms = ch => {
-    let n = 0;
-    for (const h of G.HEIRLOOMS) {
-      if (!G.acc.heir[h.id] || G.hasHeirloom(ch, h.id)) continue;
-      const it = G.genHeirloom(ch, h);
-      const slot = G.canEquip(ch, it) ? G.slotsFor(ch, it)[0] : null;
-      if (slot && !(ch.eq[slot] && ch.eq[slot].heir)) { ch.inv.push(it); G.equip(ch, it, slot, true); }
-      else ch.inv.push(it);
-      n++;
-    }
-    return n;
-  };
-  G.buyHeirloom = id => {
-    const h = G.HEIRLOOMS.find(x => x.id === id);
-    if (G.acc.heir[id]) return 'Bereits freigeschaltet.';
-    if (G.acc.pp < h.cost) return 'Nicht genug Ahnenpunkte.';
-    G.acc.pp -= h.cost; G.acc.heir[id] = 1;
-    const ch = G.char(); if (ch) G.giveHeirlooms(ch);
-    G.dirty(); return null;
+  // v103: Erbstücke entfallen. Ahnenpunkte (auch aus „Reiches Erbe“) kommen zurück, vorhandene Teile werden gewöhnliche blaue Ausrüstung
+  G.migrateHeir = a => {
+    const cost = { shoulder: 8, chest: 8, weapon: 10, trinket: 6 }, H = a.heir || {}, pt = a.ptree || {};
+    const back = Object.keys(cost).reduce((n, k) => n + (H[k] ? cost[k] : 0), 0) + 5 * (pt.heir2 || 0);
+    delete a.heir; delete pt.heir2; a.pp = (a.pp || 0) + back;
+    [...(a.bank || []), ...(a.chars || []).flatMap(c => [...(c.inv || []), ...Object.values(c.eq || {})])].forEach(it => {
+      if (!it || !it.heir) return;
+      delete it.heir; delete it.fx; it.req = Math.min(60, Math.max(1, it.ilvl - 5));
+      it.sell = G.genItem({ ilvl: it.ilvl, q: it.q, cat: 'trinket' }).sell;
+    });
+    if (back) { (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `✦ Erbstücke gibt es nicht mehr. Du bekommst ${back} Ahnenpunkte zurück.` }); a.evUnread = (a.evUnread || 0) + 1; }
   };
 
   // ---------- Ausrüstungs-Sets (gespeicherte Ausrüstung) ----------
