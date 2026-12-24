@@ -58,7 +58,7 @@
     wueste: 'Der Sandflüsterer', asche: 'Ascheweber Kol', seuche: 'Pestschwinge', winter: 'Hrimnar der Uralte'
   };
   G.ZONES.forEach(z => (z.rare = RARE_N[z.id]));
-  G.RARE_CHANCE = 0.007; // etwa 1 von 150 Kämpfen
+  G.RARE_CHANCE = 0.007; // je Kampf, dazu mal G.longW
 
   G.ZONE_MAP = {}; G.ZONES.forEach(z => (G.ZONE_MAP[z.id] = z));
   G.DUNGEON_MAP = {}; G.DUNGEONS.concat(G.RAIDS).forEach(d => (G.DUNGEON_MAP[d.id] = d));
@@ -122,7 +122,6 @@
   const TIER = ['I', 'II', 'III', 'IV', 'V'];
   G.MATS = {};
   const mats = (pre, names, cat) => names.forEach((n, i) => (G.MATS[pre + (i + 1)] = { n, t: i + 1, cat }));
-  mats('prov', TIER.map(r => 'Proviant ' + r), 'Proviant');
 
   // ---------- Verzauberungen (Werkstatt): je Art und Stufe; Glut-Verzauberungen auf 60 mit Glutkern ----------
   G.ENCH = [];

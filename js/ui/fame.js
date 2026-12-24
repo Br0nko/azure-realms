@@ -47,7 +47,7 @@ function viewCurio() {
   ]);
 }
 // Ahnenbaum: Symbole und Gruppen
-const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: '🍀', power: '⚔️', vigor: '❤️', offline: '🌙', stats: '💪', bags: '🎒', start: '🚀', craft: '⚒️', ride: '🐎', tower: '🗼', offline2: '💤', bags2: '👜', power2: '🔥' };
+const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: '🍀', power: '⚔️', vigor: '❤️', offline: '🌙', stats: '💪', bags: '🎒', start: '🚀', craft: '⚒️', ride: '🐎', tower: '🗼', offline2: '💤', bags2: '👜', power2: '🌋' };
 const PT_GROUP = [['Kampf', ['power', 'vigor', 'stats', 'power2', 'tower']], ['Fortschritt', ['xp', 'start', 'rest', 'ride', 'offline', 'offline2']], ['Beute & Besitz', ['gold', 'drop', 'gather', 'craft', 'bags', 'bags2']]];
 // Was bei der Wiedergeburt bleibt und was verloren geht (Ansicht und Bestätigung)
 const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank samt Inhalt</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span><span>Dein Bild in der Ahnenhalle</span></div>

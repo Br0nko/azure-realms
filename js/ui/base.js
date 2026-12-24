@@ -135,12 +135,12 @@ UI.init = () => {
   // Fähigkeiten im Kampf: Tippen setzt sie ein, gedrückt halten (oder Rechtsklick) erklärt sie
   let lpT = 0, lpAt = 0;
   const lpOff = () => clearTimeout(lpT), lpGo = el => { if (Date.now() - lpAt < 900) return; lpAt = Date.now(); ACT.abInfo(el.dataset.v); };
-  document.addEventListener('pointerdown', e => { const el = e.target.closest('.abar .ab'); lpOff(); if (el && e.button === 0) lpT = setTimeout(() => lpGo(el), 450); });
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('.abar .ab, .belt button'); lpOff(); if (el && e.button === 0) lpT = setTimeout(() => lpGo(el), 450); });
   ['pointerup', 'pointercancel', 'scroll'].forEach(t => document.addEventListener(t, lpOff, { capture: true, passive: true }));
-  document.addEventListener('contextmenu', e => { const el = e.target.closest('.abar .ab'); if (!el) return; e.preventDefault(); lpOff(); lpGo(el); });
+  document.addEventListener('contextmenu', e => { const el = e.target.closest('.abar .ab, .belt button'); if (!el) return; e.preventDefault(); lpOff(); lpGo(el); });
   document.addEventListener('click', e => {
     // Das Loslassen nach dem Halten ist kein Tippen
-    if (Date.now() - lpAt < 700) { if (e.target.id === 'modal' || e.target.closest('.abar .ab')) return; }
+    if (Date.now() - lpAt < 700) { if (e.target.id === 'modal' || e.target.closest('.abar .ab, .belt button')) return; }
     if (e.target.id === 'modal') { UI.close(); if (UI.sheet) UI.render(true); return; }
     const el = e.target.closest('[data-act]');
     if (e.target.closest('.secs summary')) return;
@@ -176,7 +176,6 @@ UI.init = () => {
     }
     if (k === 'logFilter') UI.logN = -1;
     if (k === 'sound' && el.checked) { G.audioInit(); G.sfx('ach'); }
-    if (k === 'sellWorseBlue' || k === 'autoGem') G.char() && G.autoGem(G.char());
     G.save();
     if (UI.tab === 'settings') UI.render(true);
   });
@@ -257,7 +256,7 @@ function viewError(e) {
     <div class="btns"><button data-act="tab" data-v="combat">⚔️ Zum Kampf</button><button data-act="reload">↻ Neu laden</button></div></div>`;
 }
 // Ereignis-Verlauf
-// Wichtige Ereignisse (bleiben über Sitzungen erhalten): erscheinen im Kampflog unter „Wichtiges“
+// Wichtige Ereignisse (bleiben über Sitzungen erhalten): im Fenster „Ereignisse“ und im Log unter „Wichtiges“
 const eventRows = () => {
   const ev = (G.acc.events || []).slice().reverse();
   const day = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? 'Heute' : new Date(n - 864e5).toDateString() === d.toDateString() ? 'Gestern' : d.toLocaleDateString('de-DE'); };
@@ -267,10 +266,11 @@ const eventRows = () => {
     return head + `<div class="evrow"><span class="muted small">${new Date(e.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span><span class="small ${e.c === 'loot' ? '' : e.c}">${e.m}${e.who && G.acc.chars.length > 1 ? ` <span class="muted">· ${G.esc(e.who)}</span>` : ''}</span></div>`;
   }).join('');
 };
-// Knopf 📜 oben: öffnet den Kampflog in der Ansicht „Wichtiges“
+// Knopf 🗒️ oben: eigenes Fenster, damit Reiter und Log-Filter bleiben, wie sie sind
+const NO_EV = 'Hier landen große Funde, Stufenaufstiege, Erfolge und Niederlagen. Sie bleiben auch nach dem Schließen erhalten.';
 UI.events = () => {
-  G.acc.evUnread = 0; G.acc.settings.logFilter = 2; UI.close(); UI.sheetOff(); UI.tab = 'combat'; UI.sub.combat = 'log'; UI.logN = -1; UI.render(true);
-  const lg = $('log'); if (lg) { lg.scrollTop = 0; lg.scrollIntoView({ block: 'nearest' }); }
+  G.acc.evUnread = 0;
+  UI.modal(`${mHead('🗒️', 'Ereignisse')}<div class="evlist">${eventRows() || `<div class="muted small">${NO_EV}</div>`}</div><div class="btns"><button data-act="close">Schließen</button></div>`);
 };
 const restTxt = ch => (ch.rest >= 1 ? ` · ⏩ ${restMin(ch.rest)}` : '');
 function renderTop(ch) {
@@ -280,6 +280,8 @@ function renderTop(ch) {
   $('cname').textContent = ch.name; $('cname').style.color = cls.c;
   $('clvl').innerHTML = `Stufe ${ch.level} <i class="race">${G.RACES[ch.race].n} </i>${cls.n}${ch.prestige ? ' · ✦' + ch.prestige : ''}`;
   $('money').innerHTML = G.money(G.acc.money);
+  const pb = $('pausebtn'), pz = !!G.paused;
+  if (pb && pb.classList.contains('on') !== pz) { pb.classList.toggle('on', pz); pb.textContent = pz ? '▶️' : '⏸️'; pb.title = pz ? 'Weiterspielen' : 'Pause'; pb.setAttribute('aria-label', pb.title); }
   const eb = $('evbtn'); if (eb) eb.classList.toggle('dot', (G.acc.evUnread || 0) > 0);
   const sw = document.querySelector('#top .swap');
   if (sw) { sw.textContent = '⇄'; sw.classList.remove('gold'); }
@@ -296,6 +298,6 @@ const setSw = (k, i, t, d) => setRow(i, t, d, `<input type="checkbox" class="sw"
 const setSeg = (k, opts) => `<div class="seg setseg">${opts.map(([v, n, c]) => `<button class="${G.acc.settings[k] === v ? 'on' : ''}" data-act="setVal" data-v="${k}|${v}"><span class="${c || ''}">${n}</span></button>`).join('')}</div>`;
 // Schalter, die auch im passenden Fenster stehen: überall derselbe Text
 const swTrain = () => setSw('autoTrain', '🎓', 'Fähigkeiten automatisch lernen', 'Kauft neue Ränge beim Stufenaufstieg, solange das Gold reicht.');
-const swZone = () => setSw('autoZone', '🧭', 'Automatisch weiterziehen', 'Wechselt beim Stufenaufstieg ins empfohlene Gebiet.');
-const AP_ICON = { train: '📜', stock: '🧪', skill: '📈', ench: '✨' };
-const LOOT_KEYS = ['sellQ', 'sellUnusable', 'sellWorse', 'sellWorseBlue', 'autoEquip', 'autoDE', 'autoGem', 'useCons'];
+const swZone = () => (G.autoTravel() ? setSw('autoZone', '🧭', 'Automatisch weiterziehen', 'Zieht ins empfohlene Gebiet, sobald das jetzige nichts mehr bietet.') : setRow('🧭', 'Automatisch weiterziehen', 'Zieht ins empfohlene Gebiet, sobald das jetzige nichts mehr bietet.', '🔒', 0, 1));
+const AP_ICON = { train: '🎓', stock: '🧪', skill: '📈', ench: '✨' };
+const LOOT_KEYS = ['sellQ', 'sellUnusable', 'sellWorse', 'sellWorseBlue', 'autoDE'];

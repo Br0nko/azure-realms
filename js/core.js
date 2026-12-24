@@ -56,10 +56,10 @@ window.G = window.G || {};
   G.newAccount = () => ({
     version: G.VERSION, money: 0, mats: {}, pp: 0, ppTotal: 0, ptree: {},
     chars: [], active: -1,
-    settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoEquip: true, autoDE: true, autoStock: true, useCons: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, autoGem: true, sellWorseBlue: true, sound: false, volume: 50 },
+    settings: { sellQ: 1, sellUnusable: true, sellWorse: true, autoDE: true, autoZone: false, autoTrain: true, logFilter: 1, notify: false, bagView: 1, floats: true, anim: true, sellWorseBlue: true, sound: false, volume: 50 },
     bank: [], bankSlots: 20, rep: {}, ach: {}, tut: 0, rares: {}, chests: [], trader: null, legacy: {}, trials: {}, qv: 3, top: 0, fresh: {}, hints: {},
     stats: { kills: 0, deaths: 0, time: 0, gold: 0, bosses: 0, loot: [0, 0, 0, 0, 0, 0], best: null },
-    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0, xpV: 1, lootV: 1
+    lastSaved: Date.now(), created: Date.now(), talV: G.TAL_VERSION || 0, xpV: 1, longV: 1, lootV: 1
   });
   G.char = () => (G.acc && G.acc.active >= 0 ? G.acc.chars[G.acc.active] : null) || null;
   G.save = () => {
@@ -151,6 +151,7 @@ window.G = window.G || {};
     if (a.hints === undefined) a.hints = (a.chars || []).length ? { taps: 1, gear: 1, guard: 1 } : {};
     if (!a.stats || typeof a.stats !== 'object') a.stats = {};
     if (G.migrateStats && a.lootV === undefined) a.lootV = 0;
+    if (a.longV === undefined) a.longV = 0;
     for (const k in d) if (a[k] === undefined) a[k] = d[k];
     for (const k in d.settings) if (a.settings[k] === undefined) a.settings[k] = d.settings[k];
     for (const k in d.stats) if (a.stats[k] === undefined) a.stats[k] = d.stats[k];
@@ -202,10 +203,20 @@ window.G = window.G || {};
       if (r.raw || r.ess || r.gold) (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `⚒️ Die Berufe sind dem Händler gewichen. Deine Materialien wurden zu ${r.raw} Rohstoffen und ${r.ess} Essenz${r.gold ? `, für gelernte Berufsränge gab es ${Math.floor(r.gold / 1e4)} Gold zurück` : ''}.` }); a.evUnread = (a.evUnread || 0) + 1;
     }
     if (G.migrateHeir) G.migrateHeir(a);
+    if (a.settings) { delete a.settings.autoEquip; delete a.settings.useCons; delete a.settings.autoGem; }
     // v101: Vorräte werden zu Proviant, jeder Held hat eigene Händlerware, „Zerlegen“ ist von Anfang an eingeschaltet
     if (!a.v101 && G.migrateStock) {
       const n = G.migrateStock(a), old = a.settings.autoDE === false && (a.chars || []).length; a.v101 = 1; delete a.trader; a.settings.autoDE = true;
       if (n || old) { (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `🍲 ${n ? `Deine Tränke und Vorräte sind jetzt ${n} Rationen Proviant. ` : ''}Überflüssige Ausrüstung ab Grün wird nun zu Essenz zerlegt statt verkauft (Einstellungen → Beute).` }); a.evUnread = (a.evUnread || 0) + 1; }
+    }
+    if (G.migrateSup) G.migrateSup(a);
+    // v104: längere Kämpfe, dafür verlangen Quests und Sagen weniger Gegner. Der Fortschritt bleibt anteilig erhalten
+    if (!a.longV) {
+      a.longV = 1;
+      if (G.longW) (a.chars || []).forEach(c => {
+        for (const id in c.q || {}) { const z = G.ZONE_MAP[id], st = c.q[id], q = z && st && G.zoneQuests(z)[st.i]; if (q && /^(kill|collect)$/.test(q.type) && st.p > 0) st.p = Math.min(q.n - 1, Math.round(st.p / G.longW(z.lv[0]))); }
+        const k = c.saga && c.saga.on && G.sagaCur(c); if (k && k.x.k === 'kill' && k.st.p > 0) k.st.p = Math.min(G.sagaNeed(k.x) - 1, Math.round(k.st.p * 0.62));
+      });
     }
     // v99: Umschmieden entfällt (alte Werte zurück, Gold zurück); Expeditionen entfallen (fertige bringen ihre Erholung noch mit)
     [...a.bank, ...a.chars.flatMap(c => [...c.inv, ...Object.values(c.eq)])].forEach(it => {

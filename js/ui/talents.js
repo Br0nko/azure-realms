@@ -96,7 +96,7 @@ function paragonPanel(ch) {
   return `<div class="panel ${free > 0 ? 'teach' : ''}">${h3('Paragon', `${free > 0 ? `<b class="gold">${free} ${free === 1 ? 'freier Punkt' : 'freie Punkte'}</b> · ` : ''}Stufe ${p.lvl}`)}
     ${ch.level >= G.MAX_LEVEL ? `<div class="paraxp">${bar('xp', p.xp, G.paraNeed(p.lvl), `${G.fmt(p.xp)} / ${G.fmt(G.paraNeed(p.lvl))} EP`)}</div>` : '<div class="small muted">Deine Boni wirken weiter. Neue Paragon-Stufen gibt es wieder ab Stufe 60.</div>'}
     ${Object.entries(G.PARA).map(([k, x]) => { const n = p.pts[k] || 0; return `<div class="shoprow"><span class="eqic">${x.i}</span><span class="eqtx"><b>${x.n}</b> <span class="small muted">${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span><br><span class="small">${n ? `<span class="gold">${G.fxDesc(x.fx, n)}</span>` : `<span class="muted">${G.fxDesc(x.fx)} pro Punkt</span>`}</span></span>
-      <span class="nw">${free > 1 ? `<button class="sm" data-act="paraMax" data-v="${k}">alle</button> ` : ''}<button class="sm ${free > 0 ? 'pri' : ''}" data-act="paraAdd" data-v="${k}" ${free > 0 ? '' : 'disabled'}>+1</button></span></div>`; }).join('')}
+      <span class="nw">${free > 1 ? `<button class="sm" data-act="paraMax" data-v="${k}">alle</button> ` : ''}<button class="sm" data-act="paraAdd" data-v="${k}" ${free > 0 ? '' : 'disabled'}>+1</button></span></div>`; }).join('')}
     ${setRow('🔷', 'Neue Punkte automatisch verteilen', '', `<select data-act-change="paraAutoSet"><option value="">Aus</option>${Object.entries(G.PARA).map(([k, x]) => `<option value="${k}" ${auto === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select>`)}
     ${p.lvl - free > 0 ? '<button class="sm wide" data-act="paraReset">Punkte neu verteilen (gratis)</button>' : ''}</div>`;
 }

@@ -23,18 +23,26 @@ function shopAusbau(ch) {
 
 // Kurzinfo zum Feld Ausbau: das nächste Ziel
 const shopAusbauF = ch => { const mt = G.MOUNTS[(ch.mount || 0) + 1]; return mt ? (ch.level >= mt.lvl ? (G.acc.money >= mt.price ? `● ${mt.n} kaufbar` : `${mt.n}: ${G.moneyTxt(mt.price)}`) : `Reittier ab Stufe ${mt.lvl}`) : `${G.capacity(ch)} Taschenplätze`; };
-// Vorräte: Proviant und Fläschchen mit Bestand; der Preis gilt für ein Stück
+// Vorräte: Gerichte, Tränke und Fläschchen; der Preis gilt für ein Stück
 const stTxt = st => Object.entries(st).filter(([k]) => k !== (G.oilUser(G.char()) ? 'ap' : 'sp')).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(', ');
-function shopStock(ch) {
-  const rows = G.stockList(ch).map(s => {
-    const have = G.stockHave(ch, s), c = G.stockCost(ch, s, 1), t = G.tier(ch.level);
-    const d = s.id === 'prov' ? `30 Min.: ${stTxt(G.provSt(t))}. Dazu Heil${G.CLASSES[ch.cls].res === 'mana' ? '- und Mana' : ''}tränke für den Notfall.` : `2 Std.: ${stTxt(G.FLASK_ST)}, zusätzlich zum Proviant. Kostet auch ${c.core} 🔥 Glutkern.`;
-    return line(s.i, `<b>${s.n}</b> <span class="small ${!have && !s.core ? 'bad' : 'muted'}">Vorrat ${G.fmt(have)}</span><br><span class="small muted">${d}</span>`,
-      `<button class="sm price" data-act="stockBuy" data-v="${s.id}" ${G.canPay(c) ? '' : 'disabled'}>${G.money(c.gold)}</button>`);
-  }).join('');
-  return `<div class="panel">${h3('Vorräte', 'werden von selbst genutzt')}${rows}
-    ${setSw('autoStock', '🔄', 'Proviant nachkaufen', 'Hält immer ein paar Rationen bereit, solange das Gold reicht.')}</div>`;
+const supTxt = (ch, s) => {
+  if (s.k === 'flask') return `2 Std.: ${stTxt(G.FLASK_ST)}, zusätzlich zum Gericht. Kostet auch ${s.core} 🔥 Glutkern.`;
+  if (s.k === 'food') { const x = G.dishFx(ch, s.id); return `${stTxt(x.st)}${x.fx ? `, ${G.fxDesc(x.fx)}` : ''}`; }
+  return s.id === 'pheal' ? `Sofort ${G.POT.heal} % Gesundheit${G.CLASSES[ch.cls].res === 'mana' ? ' und Mana' : ''}` : `${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`;
+};
+// Liste aller Vorräte; use = mit Knöpfen zum Benutzen (Beutel), sonst nur Kauf (Händler)
+function supRows(ch, shop) {
+  const row = s => {
+    const have = G.mat(s.id), c = G.stockCost(ch, s), on = s.k === 'food' ? G.foodOn(ch) && ch.food.k === s.id : s.k === 'flask' && G.flaskOn(ch);
+    const use = shop || s.k === 'pot' ? '' : on ? '<span class="small good">wirkt</span>' : have ? `<button class="sm" data-act="supUse" data-v="${s.id}">${s.k === 'food' ? 'Essen' : 'Trinken'}</button>` : '';
+    const buy = have >= s.max ? '<span class="small muted">voll</span>' : `<button class="sm price" data-act="supBuy" data-v="${s.id}" ${G.canPay(c) ? '' : 'disabled'}>${G.money(c.gold)}</button>`;
+    return line(s.i, `<b>${s.n}</b> <span class="small muted">${have}/${s.max}</span><br><span class="small muted">${supTxt(ch, s)}</span>`, `<span class="supb">${use}${shop || !use || !have ? buy : ''}</span>`);
+  };
+  const L = G.stockList(ch), part = (k, t) => { const l = L.filter(s => s.k === k); return l.length ? `<div class="kvh">${t}</div>${l.map(row).join('')}` : ''; };
+  return part('food', 'Gerichte · 30 Min., eines zur Zeit') + part('pot', `Tränke · im Kampf, alle ${G.POT_CD} Sek. einer`) + part('flask', 'Fläschchen');
 }
+const supFill = ch => { const l = G.fillList(ch), c = G.fillCost(ch); return l.length ? `<button class="pri" data-act="supFill" ${G.acc.money > 0 ? '' : 'disabled'}>Auffüllen <span class="small nw">${G.money(c)}</span></button>` : ''; };
+const shopStock = ch => `<div class="panel">${h3('Vorräte', 'du nutzt sie im Kampf')}${supRows(ch, 1)}<div class="mt8 wfill">${supFill(ch)}</div></div>`;
 
 // Kosten in der Werkstatt: eine ruhige Zeile in Worten, nur Fehlendes ist rot. Ab 1 Gold ohne Kupfer (aufgerundet)
 const costLine = c => {
@@ -98,12 +106,12 @@ function viewShop(ch) {
     const W = [['up', 'Aufwerten', upAllPanel], ['order', 'Bestellung', shopOrder], ['gems', 'Edelsteine', shopGems]], wide = innerWidth >= 700, on = W.find(w => w[0] === UI.workTab) || W[0];
     const pick = wide ? '' : `<div class="seg setseg mb8">${W.map(w => `<button class="${w === on ? 'on' : ''}" data-act="workTab" data-v="${w[0]}">${w[1]}</button>`).join('')}</div>`;
     return head + shopStore(ch) + pick + secs('shopwork', (wide ? W : [on]).map(w => [w[1], w[2](ch)]), { scroll: 1, cols: 3 }) + help([
-      ['Bestellung', 'Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Ist es besser als deins, wird es gleich angelegt. Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
+      ['Bestellung', 'Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Es kommt in deine Taschen. Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
       ['Rohstoffe', 'Fallen von Gegnern, öfter von Elite-Gegnern, dazu aus Truhen, Tiefen Stollen und Begegnungen. Je höher die Gegner, desto mehr.'],
       ['Essenz', 'Entsteht beim Zerlegen von Ausrüstung ab Grün. Das passiert mit überflüssiger Beute von selbst (Einstellungen → Beute) oder mit einem Tipp im Inventar.'],
       ['Aufwerten', `Hebt alle angelegten Teile um eine Stufe, das günstigste zuerst. Mit 10 % Chance gelingt ein Meisterwerk und die Stufe zählt doppelt. Rohstoffe, ab +6 auch Essenz, machen es günstiger. Auf Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}; ab +11 braucht es viel Gold, Rohstoffe und Essenz.`],
       ['Einzeln', 'Tippe ein Teil an und wähle „Verbessern“. Dort gibt es auch Verzauberung, Sockel und Rüstungsbesatz.'],
-      ['Edelsteine', 'Ab Stufe 20. Du setzt sie am Gegenstand unter „Verbessern“ ein, oder sie werden mit „Edelsteine einsetzen“ von selbst eingesetzt.']
+      ['Edelsteine', 'Ab Stufe 20. Du setzt sie selbst ein: Teil antippen, „Verbessern“, dann „Sockel“.']
     ]);
   }
   if (UI.sub.shop === 'sell') {
@@ -123,7 +131,7 @@ function viewShop(ch) {
   return head + secs('shopbuy', [['Ausbau', shopAusbau(ch), shopAusbauF(ch)], ch.level < G.TR_LVL && ['Ware', traderPanel(ch), `🔒 ab Stufe ${G.TR_LVL}`], ch.level >= G.TR_LVL && ['Ware', traderPanel(ch)], ['Vorräte', shopStock(ch)]].filter(Boolean), { scroll: 1, cols: 2 }) + help([
     ['Kaufen', 'Ein Tipp auf den Preis kauft. Tippst du ein Teil an, siehst du den Vergleich mit deinem.'],
     ['Ware', `Ab Stufe ${G.TR_LVL}: zwei Teile, die deinem Helden nützen, dazu Edelstein, Rohstoffe oder Essenz und manchmal eine Truhe. Neue Ware bei jedem Stufenaufstieg und nach jeder Stunde Spielzeit. Jeder Held hat seine eigene. Für Gold zeigt er andere.`],
-    ['Vorräte', 'Eine Ration Proviant stärkt deinen Helden 30 Min. und enthält Tränke für den Notfall. Er nutzt sie von selbst.'],
+    ['Vorräte', `Gerichte wirken 30 Min. und lassen sich nicht verbinden: Ein neues ersetzt das alte. Dasselbe Gericht verlängert, sobald weniger als 10 Min. übrig sind. Heiltrank und Krafttrank teilen sich ${G.POT_CD} Sek. Abklingzeit. „Auffüllen“ kauft Tränke und dein letztes Gericht nach. Elite-Gegner und Bosse lassen manchmal etwas fallen.`],
     ['Reittiere', 'Sie verkürzen die Wege zwischen den Kämpfen, gehören diesem Helden und bleiben über die Wiedergeburt.'],
     ['Taschen', 'Eine neue Tasche füllt einen freien Platz oder ersetzt deine kleinste.']
   ]);

@@ -140,7 +140,7 @@
   // Erzählung zum aktuellen Schritt: die jüngste bis hierher
   G.sagaStory = c => { const L = list(c.S, c.st.path || 'a', c.st.e); for (let i = c.i; i >= 0; i--) if (L[i].x) return L[i].x; return ''; };
   // Abgaben: die alten Mengen je Art zusammen, mal Stufenbereich, in Rohstoffen
-  G.sagaNeed = x => (x.k === 'kill' || x.k === 'drop' ? x.n : x.k === 'mats' ? Object.values(x.g).reduce((a, b) => a + b, 0) * x.t : 1);
+  G.sagaNeed = x => (x.k === 'kill' ? Math.round(x.n * 0.62) : x.k === 'drop' ? x.n : x.k === 'mats' ? Object.values(x.g).reduce((a, b) => a + b, 0) * x.t : 1);
   // Rohstoffe für eine Abgabe: bestimmte Arten ab der verlangten Stufe. Woher sie kommen, steht dabei
   G.sagaHave = x => Math.min(G.mat('raw'), G.sagaNeed(x));
   // Welche Wege einer Saga schon vollendet wurden (über alle Leben)
@@ -211,7 +211,7 @@
     const x = c.x, here = ch.loc.type === 'zone' && ch.loc.id === x.z;
     let hit = false;
     if (x.k === 'kill' && here && m.n === x.m) hit = true;
-    else if (x.k === 'drop' && here && m.n === x.m && G.chance(x.q * (1 + mod('dropPct')))) { hit = true; G.log(`📖 ${G.esc(x.it)} (${c.st.p + 1}/${x.n})`, 'loot'); }
+    else if (x.k === 'drop' && here && m.n === x.m && G.chance(x.q * (m.w || 1) * (1 + mod('dropPct')))) { hit = true; G.log(`📖 ${G.esc(x.it)} (${c.st.p + 1}/${G.sagaNeed(x)})`, 'loot'); }
     else if (x.k === 'dun' && G.C.run && G.C.run.d.id === x.dg && m.boss && m.bossIdx === x.b) hit = true;
     else if (x.k === 'foe' && m.saga === c.S.id) hit = true;
     if (!hit) return;

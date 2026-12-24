@@ -1,5 +1,7 @@
 // Werteberechnung: Basis + Volk + Klasse + Ausrüstung + Talente + Prestige + Buffs
 (function (G) {
+  // Katzengestalt: zusätzliche Rüstung und Stärke der Pranken (Vielfaches)
+  G.CAT_ARMOR = 1.8; G.CAT_CLAW = 2;
   G.PRIMS = ['str', 'agi', 'sta', 'int', 'spi'];
 
   G.treePoints = ch => {
@@ -70,6 +72,7 @@
     if (G.relicAllFx) add(G.relicAllFx(ch), 1);
     const cons = G.consumableStats(ch, mod);
     for (const k in cons) flat[k] = (flat[k] || 0) + cons[k];
+    if (ch.food && ch.food.fx && ch.food.until > Date.now()) add(ch.food.fx, 1);
     if (buffs) for (const id in buffs) if (buffs[id].mods) add(buffs[id].mods, 1);
 
     // Talente, die an der Bewaffnung hängen
@@ -90,7 +93,7 @@
     else if (cls.apf === 'agi') ap = prim.str + prim.agi + L * 2;
     else ap = prim.str;
     const apM = 1 + (mod.apPct || 0) / 100;
-    const armor = Math.round((flat.armor + prim.agi * 2) * (1 + (mod.armorPct || 0) / 100 + (form === 'bear' ? 1.8 : form === 'cat' ? 1.1 : 0)));
+    const armor = Math.round((flat.armor + prim.agi * 2) * (1 + (mod.armorPct || 0) / 100 + (form === 'bear' ? 1.8 : form === 'cat' ? G.CAT_ARMOR : 0)));
     ap = Math.round((ap + flat.ap + armor * (mod.armorAp || 0) / 100) * apM);
     const rap = Math.round((prim.agi * 2 + L * 2 + flat.ap + flat.rap) * apM);
     const sta = prim.sta, int = prim.int;
@@ -110,7 +113,7 @@
   // Waffen
   G.FIST = { min: 1, max: 2, spd: 2.0, n: 'Faust' };
   G.mainWeapon = (ch, S) => {
-    if (S && (S.form === 'cat' || S.form === 'bear')) return { min: 1 + ch.level * 0.85, max: 2 + ch.level * 1.25, spd: 1.0, n: 'Pranke' };
+    if (S && (S.form === 'cat' || S.form === 'bear')) { const k = S.form === 'cat' ? G.CAT_CLAW : 1; return { min: (1 + ch.level * 0.85) * k, max: (2 + ch.level * 1.25) * k, spd: 1.0, n: 'Pranke' }; }
     const w = ch.eq.main;
     return w && w.min ? w : G.FIST;
   };

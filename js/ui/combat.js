@@ -38,9 +38,9 @@ function combatShell() {
     </div>
   </div>
   <div class="cstat" id="phase"></div>
-  <div class="panel cab"><div class="abar" id="abar"></div></div>
+  <div class="panel cab"><div class="abar" id="abar"></div><div class="belt" id="belt"></div></div>
   <div class="keystats crate" id="sess"></div></div>
-  <div class="panel clogp"><div class="unit"><span class="seg mini" style="justify-content:flex-start"><button id="clog" data-act="sub" data-v="combat|log">📜 Log</button><button id="cdmg" data-act="sub" data-v="combat|dmg">📊 Auswertung</button></span>
+  <div class="panel clogp"><div class="unit"><span class="seg mini" style="justify-content:flex-start"><button id="clog" data-act="sub" data-v="combat|log">🗒️ Log</button><button id="cdmg" data-act="sub" data-v="combat|dmg">📊 Auswertung</button></span>
       <select id="lfsel" data-set="logFilter" class="sm" aria-label="Log filtern">${[[1, 'Kämpfe'], [0, 'Treffer'], [2, 'Wichtiges'], [3, 'Automatik']].map(([v, n]) => `<option value="${v}" ${G.acc.settings.logFilter === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <button id="dreset" class="sm" data-act="dmgReset">Schaden zurücksetzen</button></div>
     <div class="log mt6" id="log"></div><button id="lnew" class="sm" data-act="logTop">⬆️ Neues</button><div class="mt6" id="dmgt"></div></div></div>`;
@@ -73,7 +73,7 @@ function fightHead(f, live, items) {
 }
 function logHtml(C, lf) {
   if (lf === 3) return C.logImp.filter(l => /^🤖/.test(l.m)).reverse().map(l => logRow(l, 1)).join('') || '<div class="muted">Hier steht, was deine Automatiken erledigt haben. Einschalten unter ⚙️ Beute & Automatik.</div>';
-  if (lf === 2) { G.acc.evUnread = 0; return eventRows() || '<div class="muted">Hier landen große Funde, Stufenaufstiege, Erfolge und Niederlagen. Sie bleiben auch nach dem Schließen erhalten.</div>'; }
+  if (lf === 2) { G.acc.evUnread = 0; return eventRows() || `<div class="muted">${NO_EV}</div>`; }
   const rows = (lf === 1 ? C.logImp.filter(l => !l.item) : C.log.concat(C.logImp)).sort((a, b) => b.n - a.n);
   const by = {}, loose = [], known = {}; C.fights.forEach(f => { known[f.id] = 1; });
   rows.forEach(l => { if (!l.f) loose.push(l); else if (known[l.f]) (by[l.f] = by[l.f] || []).push(l); });
@@ -137,18 +137,21 @@ G.nextGoal = ch => {
   if (rv && !rv.seen && Date.now() - rv.t < 120000) return { t: `Rückblick: Niederlage gegen ${G.esc(rv.n)}`, act: 'review', v: '', cls: 'now', i: '📋' };
   const tip = UI.hint(ch);
   if (tip) return tip;
+  // Bessere Ausrüstung liegt bereit: anlegen muss sie der Spieler
+  const nUp = Object.keys(G.bagUpgrades(ch)).length;
+  if (nUp) return { t: `<b>${nUp} ${nUp === 1 ? 'Verbesserung' : 'Verbesserungen'}</b> in den Taschen anlegen`, act: 'goSub', v: 'hero|gear', i: '▲', cls: 'one' };
   // Mehrere Kleinigkeiten offen: ein Tipp erledigt alle
   const ch2 = G.chores(ch);
   if (ch2.length >= 2) return { t: `<b>${ch2.length} Dinge erledigen</b> <span class="muted">${ch2.map(x => x[1]).join(', ')}</span>`, act: 'chores', v: '', i: '🧹', cls: 'one' };
   // Laufende Regel: neuer Dungeon, danach zurück
   const au = ch.auto;
-  if (au && au.dFirst && au.dz && ch.loc.id === au.dz) return { t: `<b>${G.esc(G.DUNGEON_MAP[au.dz].n)}</b>, danach zurück <span class="muted">· abbrechen</span>`, act: 'dzStop', v: '', i: '🤖', cls: 'one' };
+  if (au && au.dFirst && G.autoTravel() && au.dz && ch.loc.id === au.dz) return { t: `<b>${G.esc(G.DUNGEON_MAP[au.dz].n)}</b>, danach zurück <span class="muted">· abbrechen</span>`, act: 'dzStop', v: '', i: '🤖', cls: 'one' };
   // Dungeon geschafft: Abschluss ansehen
   const lr = G.C && G.C.lastRun;
   if (lr && !lr.seen && Date.now() - lr.t < 90000) return { t: `<b>${G.esc(lr.n)}</b> geschafft <span class="muted">· Beute ansehen</span>`, act: 'runSum', v: '', i: '🏆', cls: 'one' };
   if (ch.inv.length >= G.capacity(ch)) return { t: 'Taschen voll: Plunder verkaufen oder größere Taschen kaufen', act: 'goSub', v: 'bags|inv' };
   const adv = G.zoneAdvice(ch);
-  if (adv && (!G.acc.settings.autoZone || ch.stay === ch.loc.id)) return { t: G.questsDone(ch, G.ZONE_MAP[ch.loc.id]) && G.ZONE_MAP[ch.loc.id].lv[1] >= ch.level - 2 ? `Aufträge erfüllt: neue Quests in ${G.esc(adv.n)}` : `${G.esc(G.locName(ch))} ist zu leicht: weiter nach ${G.esc(adv.n)}`, act: 'travel', v: 'zone:' + adv.id };
+  if (adv && (!G.zoneAuto() || ch.stay === ch.loc.id)) return { t: G.questsDone(ch, G.ZONE_MAP[ch.loc.id]) && G.ZONE_MAP[ch.loc.id].lv[1] >= ch.level - 2 ? `Aufträge erfüllt: neue Quests in ${G.esc(adv.n)}` : `${G.esc(G.locName(ch))} ist zu leicht: weiter nach ${G.esc(adv.n)}`, act: 'travel', v: 'zone:' + adv.id };
   if ((ch.qrew || []).length) return { t: `Belohnung für ${G.esc(ch.qrew[0].b)} wählen`, act: 'rewOpen', v: '' };
   const sr = G.sagaReady(ch);
   if (sr) return { t: `Saga: ${G.esc(sr)}`, act: 'goSub', v: 'map|saga', i: '📖' };
@@ -159,6 +162,8 @@ G.nextGoal = ch => {
   const pf = G.paraFree(ch);
   if (pf > 0) return { t: `${pf} Paragon-Punkt${pf > 1 ? 'e' : ''} verteilen`, act: 'goSub', v: 'hero|tal' };
   if (G.fameChOpen()) return { t: 'Ruhm-Meilenstein wählen', act: 'goSub', v: 'fame|ms' };
+  const go = G.gemOpen(ch);
+  if (go) return { t: `Edelstein einsetzen: leerer Sockel in ${G.esc(go.n)}`, act: 'sockOpen', v: go.id, i: '💎' };
   if (G.tabOpen('shop') && !G.trader(ch).seen) return { t: 'Neue Ware beim Händler', act: 'goSub', v: 'shop|buy' };
   const tc = G.trainTotal(ch);
   if (tc > 0) return { t: `Neue Ränge beim Lehrer${money >= tc ? '' : ' (noch ' + G.money(tc - money) + ' sparen)'}`, act: 'goSub', v: 'hero|abil' };
@@ -249,8 +254,8 @@ const foeEffects = m => Object.entries(m.dots).map(([id, x]) => ({ i: abIcon(id,
 const myEffects = C => Object.entries(C.buffs).map(([id, b]) => ({ i: abIcon(id, '✨', b.n), n: b.n, t: b.t, c: 'buf',
   d: [G.fxDesc(b.mods || {}), b.absorb > 0 ? `absorbiert noch ${G.fmt(b.absorb)} Schaden` : '', b.hot ? 'heilt über Zeit' : ''].filter(Boolean).join(', ') }));
 // Erholung: als Symbol bei den Effekten und als Zeile im Info-Fenster
-const restEf = ch => (ch.rest > 0 ? [{ i: '⏩', n: 'Erholung: doppeltes Spieltempo', t: ch.rest * 60, c: 'buf' }] : []);
-const restRow = ch => { const r = ch.rest || 0; return line(r > 0 ? '⏩' : '💤', `<b>${r >= 1 ? restMin(r) : r > 0 ? 'Unter 1 Min.' : 'Kein Vorrat'}</b><br><span class="small muted">${r > 0 ? 'Doppeltes Spieltempo, bis sie aufgebraucht ist' : 'Füllt sich, während du nicht spielst'}</span>`, ''); };
+const restEf = ch => (ch.rest > 0 ? [{ i: '⏩', n: 'Erholung: +50 % Spieltempo', t: ch.rest * 60, c: 'buf' }] : []);
+const restRow = ch => { const r = ch.rest || 0; return line(r > 0 ? '⏩' : '💤', `<b>${r >= 1 ? restMin(r) : r > 0 ? 'Unter 1 Min.' : 'Kein Vorrat'}</b><br><span class="small muted">${r > 0 ? '+50 % Spieltempo, bis sie aufgebraucht ist' : 'Füllt sich, während du nicht spielst'}</span>`, ''); };
 const efxList = list => list.map(e => `<div class="srow"><span>${e.i} ${G.esc(e.n.replace(EMO, ''))}${e.d ? `<br><span class="small muted">${e.d}</span>` : ''}</span><b>${e.t < 100 ? Math.ceil(e.t) + ' Sek.' : Math.ceil(e.t / 60) + ' Min.'}</b></div>`).join('');
 
 // Ort: Questbalken, Dungeon-Schritte oder Turm-Etage
@@ -281,7 +286,7 @@ function placeHtml(ch, C) {
   }
   // Fehlende Sammelstücke an diesem Ort (sobald der Held das erste Stück besitzt)
   const cz = ch.loc.type === 'zone' ? G.curiosAt(G.ZONE_MAP[ch.loc.id].base || ch.loc.id) : C.run ? G.curiosAt(ch.loc.id) : [], ck = cz.filter(c => G.curioHas(c.id)).length;
-  if (cz.length && ck < cz.length && Object.keys(G.curios()).length) h += `<div class="small muted pnote qrow" data-act="goSub" data-v="fame|curio">🏺 Sammelstücke in Truhen von hier: ${ck}/${cz.length}</div>`;
+  if (cz.length && ck < cz.length && Object.keys(G.curios()).length) h += `<div class="small muted pnote qrow pcur" data-act="goSub" data-v="fame|curio">🏺 Sammelstücke in Truhen von hier: ${ck}/${cz.length}</div>`;
   const bh = (ch.bounty ? ch.bounty.list : []).filter(b => (b.k === 'rare' ? b.id : b.id.split('|')[0]) === ch.loc.id);
   if (bh.length) h += `<div class="small gold pnote">📌 Kopfgeld: ${bh.map(b => G.esc(b.n)).join(', ')}</div>`;
   return h;
@@ -319,6 +324,20 @@ function rateTiles(ch, C) {
   const dmg = Object.values(C.abStats).reduce((a, x) => a + x.sum, 0), ft = (s.fightT || 0) - (C.dmgT0 || 0);
   const tile = (v, n, c) => `<div><b${c ? ` class="${c}"` : ''}>${v}</b><span>${n}</span></div>`;
   return tile(time, max ? `bis Paragon ${p.lvl + 1}` : `bis Stufe ${ch.level + 1}`) + tile(ok ? G.fmt(xph) : '–', 'EP/Std.', 'xp') + tile(gold, 'Gold/Std.') + tile(ft >= 3 ? G.fmt(dmg / ft) : '–', 'DPS', 'dmg');
+}
+// Gürtel unter den Fähigkeiten: Gericht (öffnet den Beutel), Heiltrank und Krafttrank
+function beltDraw(ch, C) {
+  const on = ch.level >= G.UNLOCK.shop || G.STOCK.some(s => G.mat(s.id) > 0), b = $('belt'); b.style.display = on && !G.trialOn(ch, 'dry') ? '' : 'none';
+  if (b.style.display) return;
+  if (!b.children.length) b.innerHTML = ['_food', '_pheal', '_pkraft'].map(id => `<button data-act="supUse" data-v="${id}"><div class="cd"></div><i></i><span></span></button>`).join('');
+  const food = G.foodOn(ch), cd = C.potCd > 0 ? C.potCd : 0, fight = C.phase === 'fight', m = C.mob;
+  const set = (el, i, t, off, cls, h) => { const k = [i, t, off, cls, Math.round(h)].join('|'); if (el._k === k) return; el._k = k; el.className = `${off ? 'nores' : ''} ${cls}`; el.children[0].style.width = h + '%'; el.children[1].textContent = i; el.children[2].textContent = t; };
+  const n = G.STOCK.filter(s => s.k === 'food').reduce((a, s) => a + G.mat(s.id), 0), [f, h, p] = b.children;
+  set(f, food ? ch.food.i || '🍲' : '🍲', food ? G.dur((ch.food.until - Date.now()) / 1000) : n ? 'Essen' : 'Leer', !food && !n, '', 0);
+  const pot = (el, id, i, cls) => { const k = G.mat(id); set(el, i, cd ? `${Math.ceil(cd)} Sek.` : `×${k}`, !k || !fight, k && fight && !cd ? cls : '', cd / G.POT_CD * 100); };
+  pot(h, 'pheal', '🧪', C.hp < G.S.hp * G.POT_LOW ? 'hlp' : '');
+  pot(p, 'pkraft', '💪', m && m.stag > 0 ? 'ctr' : '');
+  [f, h, p].forEach((el, i) => { el.title = ['Vorräte ansehen und Gericht wählen', 'Heiltrank trinken, gedrückt halten für die Erklärung', 'Krafttrank trinken, gedrückt halten für die Erklärung'][i]; });
 }
 function updateCombat(ch) {
   const C = G.C, S = G.S; if (!C || !S) return;
@@ -372,8 +391,10 @@ function updateCombat(ch) {
     $('mhp').style.width = $('mhg').style.width = '0'; $('mhpt').textContent = ''; setH('mdebs', ''); $('mtick').style.display = 'none';
   }
   setH('madds', adds.slice(0, 3).map(x => `<div class="bar hp enemy mini"><div style="width:${pct(x.hp, x.max)}%"></div><span>${G.esc(x.n)}</span></div>`).join('') + (adds.length > 3 ? `<div class="small muted">+${adds.length - 3} weitere</div>` : ''));
-  setH('phase', statusHtml(C, m, adds.length));
+  $('cview').classList.toggle('paused', !!G.paused);
+  setH('phase', G.paused ? '<em class="gold" data-act="pause">⏸️ Pause · antippen zum Weiterspielen</em>' : statusHtml(C, m, adds.length));
   // Fähigkeiten: nur neu aufbauen, wenn sich die Liste ändert (damit Antippen zuverlässig funktioniert)
+  beltDraw(ch, C);
   const order = G.rotationOrder(ch), key = order.join(',');
   if (UI.abKey !== key || !$('abar').children.length) {
     UI.abKey = key; UI.abCd = {};

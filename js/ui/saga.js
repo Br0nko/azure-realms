@@ -73,7 +73,7 @@ function relicPanel(ch) {
   if (!rl.length) return `<div class="panel">${h3('Relikte', `${slots} Platz`)}<div class="small muted">Jede vollendete Saga schenkt dir ein Relikt. Es wirkt ohne Werte, nur mit seiner besonderen Wirkung, und bleibt für alle Helden.</div></div>`;
   return `<div class="panel">${h3('Relikte', `${on.length} von ${slots} getragen`)}${rl.map(r => {
     const worn = on.includes(r.rid), same = on.find(x => x !== r.rid && x.split(':')[0] === r.id);
-    const btn = worn ? `<button class="sm" data-act="relicToggle" data-v="${r.rid}">Ablegen</button>` : `<button class="sm ${on.length < slots || same ? 'pri' : ''}" data-act="relicToggle" data-v="${r.rid}" ${on.length >= slots && !same ? 'disabled' : ''}>${same ? 'Tauschen' : 'Tragen'}</button>`;
+    const btn = worn ? `<button class="sm" data-act="relicToggle" data-v="${r.rid}">Ablegen</button>` : `<button class="sm" data-act="relicToggle" data-v="${r.rid}" ${on.length >= slots && !same ? 'disabled' : ''}>${same ? 'Tauschen' : 'Tragen'}</button>`;
     return line(r.S.i, `<b class="q4">${G.esc(r.R.n)}</b> <span class="small muted">Stufe ${r.lv}/${G.RELIC_MAX}</span><br><span class="small ${worn ? 'good' : ''}">${G.fxDesc(G.relicFx(r.rid))}</span>`, btn, worn ? 'own' : '');
   }).join('')}${on.length >= slots && slots < 3 ? `<div class="small muted mt6">Weitere Plätze ab Ruhm-Stufe ${slots === 1 ? 10 : 32}.</div>` : ''}</div>`;
 }
@@ -83,7 +83,7 @@ function epiPanel(ch) {
   return `<div class="panel">${h3('Epilog', 'stärkt die Relikte')}${list.map(S => {
     const f = G.sagaEpi(S), lv = G.relicLv(S.id), max = lv >= G.RELIC_MAX, here = ch.loc.type === 'zone' && ch.loc.id === f.z;
     const coming = C.sagaFoe && C.sagaFoe.epi && C.sagaFoe.id === S.id || C.mob && C.mob.epi && C.mob.saga === S.id;
-    const btn = max ? '<span class="good">✓ höchste Stufe</span>' : coming ? '<span class="small gold">Kommt als Nächstes</span>' : here ? `<button class="sm pri" data-act="sagaEpi" data-v="${S.id}">⚔️ Herausfordern</button>` : `<button class="sm" data-act="sagaEpiGo" data-v="${S.id}">Hinreisen</button>`;
+    const btn = max ? '<span class="good">✓ höchste Stufe</span>' : coming ? '<span class="small gold">Kommt als Nächstes</span>' : here ? `<button class="sm" data-act="sagaEpi" data-v="${S.id}">⚔️ Herausfordern</button>` : `<button class="sm" data-act="sagaEpiGo" data-v="${S.id}">Hinreisen</button>`;
     return line(S.i, `<b>${G.esc(f.f)}</b><br><span class="small muted">${G.esc(G.ZONE_MAP[f.z].n)} · Relikt-Stufe ${lv}/${G.RELIC_MAX}${max ? '' : ` · Epilog ${lv}`}</span>`, btn, max ? 'own' : '');
   }).join('')}<div class="small muted mt6">Jeder Epilog ist härter als der vorige. Ab Stufe 3 brauchst du meist Ausrüstung aus dem Raid.</div></div>`;
 }

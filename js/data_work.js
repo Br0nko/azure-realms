@@ -19,7 +19,7 @@
   // Jeder Gegner kann sie fallen lassen; die Menge wächst mit seiner Stufe (Stufenbereich 1–5)
   G.RAW_P = 0.13;
   G.dropRaw = (ch, m, sum) => {
-    const p = G.RAW_P * (m.elite ? 1.5 : 1) * (1 + mod('rawPct')) * (G.mastHere && G.mastHere(ch) ? 1 + G.MAST_FX.gather / 100 : 1);
+    const p = G.RAW_P * (m.w || 1) * (m.elite ? 1.5 : 1) * (1 + mod('rawPct')) * (G.mastHere && G.mastHere(ch) ? 1 + G.MAST_FX.gather / 100 : 1);
     if (!G.chance(Math.min(1, p))) return;
     const n = G.tier(m.L);
     G.addMat('raw', n);
@@ -39,36 +39,53 @@
     G.dirty(); return n;
   };
 
-  // ---------- Vorräte: Proviant und Fläschchen ----------
-  // Eine Ration Proviant wirkt 30 Min.: stärkt die Werte und enthält Heil- und Manatränke für den Notfall.
-  // Mit „Proviant nachkaufen“ hält der Händler 2 Rationen bereit (kauft bis 4). Das Fläschchen wirkt zusätzlich.
+  // ---------- Vorräte: Gerichte, Tränke und Fläschchen ----------
+  // Gerichte (30 Min., immer nur eines), Tränke (sofort, gemeinsame Abklingzeit) und das Fläschchen (2 Std., zusätzlich).
+  // Alles nutzt nur der Spieler. Die Wirkung wächst mit dem Helden, deshalb gibt es keine Stufen und eine Obergrenze je Sorte.
+  // p = Preis in Vielfachen der Beute eines Gegners, fill = so viele legt „Auffüllen“ zurück
   G.STOCK = [
-    { id: 'prov', n: 'Proviant', i: '🍲', p: 5 },
-    { id: 'flask', n: 'Fläschchen der Titanen', i: '⚗️', p: 12, core: 1, lv: 55, fixed: 1 }
+    { id: 'dkraft', k: 'food', n: 'Krafteintopf', i: '🍲', p: 4, max: 5, fill: 2, w: 'mehr Schaden' },
+    { id: 'dzaeh', k: 'food', n: 'Jägerbraten', i: '🍖', p: 4, max: 5, fill: 2, w: 'mehr aushalten' },
+    { id: 'dgluck', k: 'food', n: 'Glückskuchen', i: '🥧', p: 4, max: 5, fill: 2, w: 'mehr Beute und Gold' },
+    { id: 'pheal', k: 'pot', n: 'Heiltrank', i: '🧪', p: 2, max: 10, fill: 5 },
+    { id: 'pkraft', k: 'pot', n: 'Krafttrank', i: '💪', p: 3, max: 10, fill: 5 },
+    { id: 'flask', k: 'flask', n: 'Fläschchen der Titanen', i: '⚗️', p: 12, max: 5, core: 1, lv: 55 }
   ];
-  G.STOCK_KEEP = 2; G.STOCK_FILL = 4;
-  G.provSt = t => ({ ap: 53 * t, sp: 31 * t, sta: 6 * t });
+  G.STOCK_MAP = {}; G.STOCK.forEach(s => { G.STOCK_MAP[s.id] = s; G.MATS[s.id] = { n: s.n, t: 1, cat: { food: 'Proviant', pot: 'Trank', flask: 'Fläschchen' }[s.k] }; });
   G.FLASK_ST = { ap: 40, sp: 25, sta: 50, armor: 420 };
+  // Wirkung eines Gerichts für diesen Helden: st = Werte, fx = Prozente
+  G.dishFx = (ch, id) => { const t = G.tier(ch.level); return id === 'dkraft' ? { st: { ap: 53 * t, sp: 31 * t } } : id === 'dzaeh' ? { st: { sta: 14 * t, armor: 80 * t } } : { st: { sta: 4 * t }, fx: { dropPct: 10, goldPct: 10 } }; };
   G.stockList = ch => G.STOCK.filter(s => ch.level >= (s.lv || 1));
-  G.stockId = (ch, s) => (s.fixed ? s.id : s.id + G.tier(ch.level));
   G.stockCost = (ch, s, n = 1) => ({ gold: G.workGold(G.mobMoney(ch.level) * s.p * n), core: (s.core || 0) * n });
-  // Auch ältere Stufen zählen, der Held nimmt ohnehin die beste vorhandene
-  G.stockHave = (ch, s) => { if (s.fixed) return G.mat(s.id); let n = 0; for (let t = Math.max(1, G.tier(ch.level) - 1); t <= 5; t++) n += G.mat(s.id + t); return n; };
   G.stockBuy = (ch, sid, n) => {
-    const s = G.STOCK.find(x => x.id === sid); if (!s) return 'Unbekannt.';
+    const s = G.STOCK_MAP[sid]; if (!s) return 'Unbekannt.';
+    if (G.mat(sid) + n > s.max) return `Mehr als ${s.max} passen nicht in den Beutel.`;
     const c = G.stockCost(ch, s, n), e = G.payErr(c); if (e) return e;
-    G.pay(c); G.addMat(G.stockId(ch, s), n); G.dirty(); return null;
+    G.pay(c); G.addMat(sid, n); G.dirty(); return null;
   };
-  // Automatisch nachkaufen (ohne Glutkern-Waren), nur so viel, wie das Gold hergibt
-  G.autoStock = ch => {
-    if (!G.acc.settings.autoStock || ch.level < 3) return 0;
-    let bought = 0;
-    for (const s of G.stockList(ch)) {
-      if (s.core || G.stockHave(ch, s) >= G.STOCK_KEEP) continue;
-      const per = G.stockCost(ch, s).gold, n = Math.min(G.STOCK_FILL - G.stockHave(ch, s), Math.floor(G.acc.money / per));
-      if (n > 0 && !G.stockBuy(ch, s.id, n)) bought += n;
-    }
-    return bought;
+  // „Auffüllen“: Tränke und das zuletzt gewählte Gericht, das Wichtigste zuerst, so weit das Gold reicht
+  G.fillList = ch => ['pheal', ch.dish || 'dkraft', 'pkraft'].map(id => [id, Math.max(0, G.STOCK_MAP[id].fill - G.mat(id))]).filter(x => x[1]);
+  G.fillCost = ch => G.fillList(ch).reduce((a, [id, n]) => a + n * G.stockCost(ch, G.STOCK_MAP[id]).gold, 0);
+  G.fillStock = ch => {
+    let n = 0;
+    for (const [id, k] of G.fillList(ch)) for (let i = 0; i < k; i++) { if (G.stockBuy(ch, id, 1)) break; n++; }
+    return n;
+  };
+  // Gegner tragen manchmal etwas Brauchbares bei sich: Elite Tränke, Bosse auch Gerichte
+  G.supDrop = (ch, m) => {
+    if (!(m.elite || m.boss || m.questBoss) || Math.random() > (m.elite && !m.boss ? 0.06 : 0.25)) return;
+    const l = m.boss || m.questBoss ? ['pheal', 'pkraft', 'dkraft', 'dzaeh', 'dgluck'] : ['pheal', 'pheal', 'pkraft'], s = G.STOCK_MAP[l[Math.floor(Math.random() * l.length)]];
+    if (G.mat(s.id) >= s.max) return;
+    G.addMat(s.id, 1); G.log(`${s.i} Erbeutet: ${s.n}`, 'loot');
+  };
+  // v104: Aus Proviant in fünf Stufen werden Gerichte und Tränke
+  G.migrateSup = a => {
+    const M = a.mats || {}; let n = 0;
+    for (let t = 1; t <= 5; t++) { n += M['prov' + t] || 0; delete M['prov' + t]; }
+    if (a.settings) delete a.settings.autoStock; // nachgekauft wird jetzt mit „Auffüllen“
+    if (!n) return;
+    M.dkraft = Math.min(5, (M.dkraft || 0) + n); M.pheal = Math.min(10, (M.pheal || 0) + n * 3); M.pkraft = Math.min(10, (M.pkraft || 0) + n);
+    (a.events || (a.events = [])).push({ t: Date.now(), c: 'sys', who: '', m: `🍲 Dein Proviant ist jetzt aufgeteilt: ${M.dkraft} Krafteintopf, ${M.pheal} Heiltränke und ${M.pkraft} Krafttränke. Du findest sie im Kampffenster unter deinen Fähigkeiten.` });
   };
   // Alte Vorräte (Tränke, Elixiere, Wetzsteine, Zauberöl, Essen) werden zu Proviant derselben Stufe
   G.migrateStock = a => {
@@ -108,8 +125,8 @@
     for (let i = 0; i < 8; i++) { const it = G.fitItem(ch, { ilvl: G.orderIlvl(ch, o), q: o.q, cat }); const s = G.canUseType(ch, it) ? G.itemScore(ch, it) : -1e9; if (s > bs) { bs = s; best = it; } }
     if (!best || !G.canUseType(ch, best)) return 'Dafür findet die Werkstatt nichts Passendes.';
     G.pay(c); best.crafted = 1; best.req = Math.min(best.req || 1, ch.level);
-    const where = G.takeItem(ch, best); G.stat('crafted', 1);
-    G.log(`⚒️ Bestellt: <span class="q${best.q}">${G.esc(best.n)}</span>${where === 'angelegt' ? ' (angelegt)' : ''}`, 'loot', 'imp');
+    G.takeItem(ch, best); G.stat('crafted', 1);
+    G.log(`⚒️ Bestellt: <span class="q${best.q}">${G.esc(best.n)}</span>`, 'loot', 'imp');
     G.recalc(); G.save(); G.dirty(); return null;
   };
 
@@ -159,7 +176,6 @@
       delete c.prof; delete c.profR; delete c.recipes; delete c.pspec; delete c.autoProf;
     });
     delete a.orders;
-    if (a.settings) { if (a.settings.autoStock === undefined) a.settings.autoStock = true; }
     a.money = (a.money || 0) + Math.round(gold / 2);
     return { raw, ess, gold: Math.round(gold / 2) };
   };

@@ -18,7 +18,7 @@ UI.restView = o => {
   ].filter(Boolean);
   UI.modal(`${mHead(o.i, o.t, o.sub, o.min > 0 ? `<b class="gold">+${o.min} Min.</b>` : '')}
     <div class="restbar">${bar('xp', r, cap, `💤 ${r >= 1 ? restMin(r) : r > 0 ? 'unter 1 Min.' : 'Keine'} Erholung · höchstens ${restMin(cap)}`)}</div>
-    ${setRow('⏩', 'Doppeltes Spieltempo', r > 0 ? 'Kämpfe, Wege und Abklingzeiten laufen doppelt so schnell, bis die Erholung aufgebraucht ist.' : 'Gerade keine Erholung. Sie füllt sich, während du nicht spielst: 10 Min. je Stunde.', '')}
+    ${setRow('⏩', '+50 % Spieltempo', r > 0 ? 'Kämpfe, Wege und Abklingzeiten laufen um die Hälfte schneller, bis die Erholung aufgebraucht ist.' : 'Gerade keine Erholung. Sie füllt sich, während du nicht spielst: 10 Min. je Stunde.', '')}
     <div class="small muted mt6">Sie läuft nur ab, während du spielst. Bei Begegnungen und bei der Wahl eines Segens macht sie Pause.</div>
     ${next.length ? `<div class="offtodo">${next.map(([v, n]) => `<button class="sm" data-act="offGo" data-v="${v}">${n} ›</button>`).join('')}</div>` : ''}
     <div class="btns"><button class="pri" data-act="close">${o.back ? 'Weiterspielen' : 'Schließen'}</button></div>`);

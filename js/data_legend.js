@@ -29,7 +29,7 @@
   G.nemReady = ch => !!ch.nem && ch.level >= G.NEM.lv && now() >= ch.nem.t;
   G.nemMob = (ch, L, hz) => {
     const N = ch.nem, V = G.NEM, x = 1 + V.up * Math.min(V.max, N.w - 1);
-    const m = G.makeMob(N.n, L, { elite: 1, hp: V.hp * x * hz.hp, dmg: V.dmg * x * hz.dmg, xp: 5 * hz.xp, money: 10 * hz.money, mech: { enrage: 90, aoe: V.aoe, phase: false } });
+    const m = G.makeMob(N.n, L, { elite: 1, long: 0.5, hp: V.hp * x * hz.hp, dmg: V.dmg * x * hz.dmg, xp: 5 * hz.xp, money: 10 * hz.money, mech: { enrage: 90, aoe: V.aoe, phase: false } });
     m.nem = 1; m.of = N.of; m.magic = G.isMagic(N.of);
     G.log(`👿 <b>${N.n}</b> stellt sich dir in den Weg: <span class="lore">${G.pick(HELLO)}</span>`, 'lvl', 'imp');
     G.notify && G.notify('Dein Erzfeind ist da', N.n);

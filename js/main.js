@@ -5,22 +5,33 @@
   // Rückkehr nach einer Pause: kein Kampf und keine Beute nachholen, nur Erholung
   const welcome = secs => { const ch = G.char(), min = G.restReturn(ch, secs); G.recalc(); G.UI.offlineSummary(secs, min); G.dirty(); };
 
+  // Pause: Kampf und Erholung stehen still. Was nach der Uhr läuft (Gericht, Fläschchen, Laufzeit eines Dungeons), rückt mit
+  const hold = ms => {
+    const ch = G.char(), r = G.C.run;
+    for (const k of ['food', 'elix']) if (ch[k] && ch[k].until > last - ms) ch[k].until += ms;
+    if (r && r.sum && r.sum.t0) r.sum.t0 += ms;
+  };
+  G.paused = false;
+  G.setPause = on => { if (on !== G.paused) G.loop(); G.paused = !!on; if (on) { acc = 0; G.save(); } };
+
   G.loop = () => {
     const now = Date.now();
     const dt = now - last; last = now;
     if (!G.char() || !G.C) return;
     if (dt > 2 * 60 * 1000) { // Spiel stand still (Handy gesperrt, Rechner im Schlaf): zählt als Pause, nicht als Spielzeit
+      if (G.paused) hold(dt);
       acc = 0; welcome(dt / 1000);
       return;
     }
+    if (G.paused) { hold(dt); return; }
     acc += dt;
     let n = 0;
     try {
       while (acc >= 100 && n < 3000) {
-        // Erholung: zwei Spielschritte je echter Zehntelsekunde, bis der Vorrat leer ist
+        // Erholung: längere Spielschritte je echter Zehntelsekunde, bis der Vorrat leer ist
         const ch = G.char(), k = G.restOn(ch) ? G.REST_SPEED : 1;
         G.speed = k;
-        for (let i = 0; i < k; i++) G.tick(0.1);
+        G.tick(0.1 * k);
         if (k > 1) G.restTick(ch, 0.1);
         acc -= 100; n++;
       }
@@ -37,7 +48,7 @@
 
   // (Neu-)Start nach Laden/Import
   G.boot2 = () => {
-    G.C = null; G.S = null;
+    G.C = null; G.S = null; G.paused = false;
     if (G.acc.active >= G.acc.chars.length) G.acc.active = G.acc.chars.length - 1;
     if (G.acc.chars.length && G.acc.active < 0) G.acc.active = 0;
     if (G.char()) {

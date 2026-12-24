@@ -18,7 +18,7 @@ function viewChars() {
     ${secs('chars', [...order.map(i => ['Helden', card(cs[i], i)]), ['Helden', '<button class="chnew wide" data-act="newChar">＋ Neuer Held</button>'], ...(cs.length > 1 ? charCompare() : [])])}
     ${help([
       ['Helden', 'Gold, Lager, Bank, Ruf und Ahnenbaum teilen sich alle. Es kämpft nur, wer gerade spielt.'],
-      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel doppelt so schnell.`]
+      ['Erholung', `Wer ruht, sammelt Erholung: 10 Min. je Stunde, bis zu ${restMin(G.restCap())} Vorrat. Solange sie reicht, läuft das Spiel um die Hälfte schneller.`]
     ])}`;
 }
 // Erholung eines Charakters in Minuten und als Text

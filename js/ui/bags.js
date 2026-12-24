@@ -7,7 +7,7 @@ const matchQ = (it, q) => !q || q.toLowerCase().split(/\s+/).filter(Boolean).eve
 const searchBox = (k, ph) => `<div class="search"><input type="search" data-q="${k}" value="${G.esc(UI[k] || '')}" placeholder="🔍 ${ph}"></div>`;
 // Materialien nach Art gruppiert, innerhalb der Gruppe nach Stufe
 const MAT_ORDER = ['Rohstoff', 'Essenz', 'Selten', 'Edelstein'];
-const MAT_ICON = { Rohstoff: '⛏️', Essenz: '✨', Edelstein: '💎', Proviant: '🍲', Fläschchen: '⚗️', Selten: '🔥' };
+const MAT_ICON = { Rohstoff: '⛏️', Essenz: '✨', Edelstein: '💎', Proviant: '🍲', Trank: '🧪', Fläschchen: '⚗️', Selten: '🔥' };
 // Eine durchgehende Liste in zwei Spalten; die Art steht als Symbol davor (statt eigener Überschriften)
 function matGroups(keys) {
   const cat = k => { const m = G.MATS[k] || { n: k }; return m.cat || (/fleisch|wildbret/i.test(m.n) ? 'Fleisch' : 'Sonstiges'); };
@@ -48,7 +48,7 @@ function traderPanel(ch) {
   t.T.seen = 1;
   const wgt = G.weights(ch), full = ch.inv.length >= G.capacity(ch), roll = G.traderRollCost(ch);
   return `<div class="panel">${h3('Ware', `neu in ${G.dur(t.left)}`)}${sayBy(TR_SAY, ch)}${t.off.map((o, i) => {
-    const r = no => (o.sold ? `<span class="good">✓ ${o.s === 'angelegt' ? 'angelegt' : 'gekauft'}</span>` : priceBtn('trBuy', i, o.price, !no));
+    const r = no => (o.sold ? `<span class="good">✓ gekauft</span>` : priceBtn('trBuy', i, o.price, !no));
     if (o.k === 'item') return shopItem(ch, o.it, wgt, r(full), o.sold);
     if (o.k === 'chest') { const c = G.CHESTS[o.id]; return line(c.i, `<b class="q${c.q}">${c.n}</b><br><span class="small muted">In den Taschen öffnen</span>`, r(G.acc.chests.length >= G.CHEST_MAX), o.sold ? 'dim' : ''); }
     const id = o.id, m = G.MATS[id], have = G.fmt(G.acc.mats[id] || 0);

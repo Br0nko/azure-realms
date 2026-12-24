@@ -279,17 +279,17 @@
     return up;
   };
   // Teil anlegen, bei einem Paar (Einhand + Nebenhand statt Zweihänder) den Partner gleich mit
-  G.equipUp = (ch, it, up, quiet, auto) => {
+  G.equipUp = (ch, it, up, quiet) => {
     const p = up[2]; G.stat('ups', 1);
-    G.equip(ch, it, up[0], quiet, auto);
-    if (p && ch.inv.includes(p)) G.equip(ch, p, up[0] === 'main' ? 'off' : 'main', quiet, auto);
+    G.equip(ch, it, up[0], quiet);
+    if (p && ch.inv.includes(p)) G.equip(ch, p, up[0] === 'main' ? 'off' : 'main', quiet);
   };
 
   // ---------- Inventar ----------
   G.capacity = ch => 16 + ch.bags.reduce((a, b) => a + (b ? b.slots : 0), 0) + ((G.acc.ptree.bags || 0) + (G.acc.ptree.bags2 || 0)) * 4 + (G.fameBags ? G.fameBags() : 0);
   G.removeInv = (ch, id) => { const i = ch.inv.findIndex(x => x.id === id); return i >= 0 ? ch.inv.splice(i, 1)[0] : null; };
 
-  G.equip = (ch, it, slot, quiet, auto) => {
+  G.equip = (ch, it, slot, quiet) => {
     G.removeInv(ch, it.id);
     slot = slot || G.slotsFor(ch, it)[0];
     const back = [];
@@ -297,13 +297,7 @@
     if (slot === 'main' && it.slot === '2h' && ch.eq.off) { back.push(ch.eq.off); ch.eq.off = null; }
     if (slot === 'off' && ch.eq.main && ch.eq.main.slot === '2h') { back.push(ch.eq.main); ch.eq.main = null; }
     ch.eq[slot] = it;
-    back.forEach(b => {
-      // Beim automatischen Umrüsten: alte Teile nach Beute-Regeln verkaufen oder zerlegen
-      if (auto && !b.lock && (G.shouldAutoSell(ch, b) || ch.inv.length >= G.capacity(ch))) {
-        if (G.acc.settings.autoDE && G.canSalvage(b) && b.q <= 4) G.salvage(ch, b, true);
-        else G.acc.money += b.sell;
-      } else G.stash(ch, b, true);
-    });
+    back.forEach(b => G.stash(ch, b, true));
     if (!quiet) G.log(`${G.itemIcon ? G.itemIcon(it) : '🛡️'} Angelegt: <span class="q${it.q}">${G.esc(it.n)}</span>`, 'loot');
     G.recalc(); G.dirty();
   };
@@ -349,15 +343,18 @@
     if (it.set && it.set.startsWith(ch.cls + '_')) return false; // eigene Set-Teile behalten
     if (it.set && it.set.startsWith('i_') && G.instKeep(ch, it)) return false; // Instanz-Set: neue oder bessere Teile behalten
     if (G.inGearSet(ch, it.id)) return false; // gespeicherte Ausrüstung behalten
+    // Verbesserungen bleiben liegen, bis der Spieler sie anlegt. Nur bis Grün und nur, wenn schon Besseres bereitliegt, gehen sie weg
+    const up = G.upgradeSlot(ch, it);
+    if (up) return it.q <= 2 && (set.sellWorse || it.q <= set.sellQ) && G.bagBetter(ch, it, up);
     if (it.q <= set.sellQ) return true;
     // Blaue Teile ohne höhere Gegenstandsstufe als das Angelegte verkaufen
-    if (set.sellWorseBlue && it.q === 3 && it.req <= ch.level && G.canUseType(ch, it) && !G.upgradeSlot(ch, it)) {
+    if (set.sellWorseBlue && it.q === 3 && it.req <= ch.level && G.canUseType(ch, it)) {
       const cur = G.slotsFor(ch, it).map(s => (ch.eq[s] ? ch.eq[s].ilvl : 0));
       if (it.ilvl <= Math.min(...cur)) return true;
     }
     if (set.sellUnusable && !G.canUseType(ch, it)) return it.q <= 2;
     // Schlechter als die aktuelle Ausrüstung (kein Upgrade, bereits tragbar)
-    if (set.sellWorse && it.q <= 2 && it.req <= ch.level && !G.upgradeSlot(ch, it)) return true;
+    if (set.sellWorse && it.q <= 2 && it.req <= ch.level) return true;
     return false;
   };
   // Beste Verbesserung je Platz aus den Taschen: { slot: { it, gain } }
@@ -370,25 +367,21 @@
     }
     return out;
   };
-  // Alle Verbesserungen aus den Taschen anlegen (unabhängig von der Automatik); gibt die Anzahl zurück
+  // Alle Verbesserungen aus den Taschen anlegen ; gibt die Anzahl zurück
   G.equipAllUpgrades = ch => {
     let n = 0;
     for (let guard = 0; guard < 20; guard++) {
       const ups = G.bagUpgrades(ch), s = Object.keys(ups)[0];
       if (!s) break;
-      G.equipUp(ch, ups[s].it, ups[s].up, false, false); n++;
+      G.equipUp(ch, ups[s].it, ups[s].up); n++;
     }
     return n;
   };
-  // Inventar nach Upgrades durchsuchen (z. B. nach Stufenaufstieg)
-  G.autoEquipInv = ch => {
-    if (!G.acc.settings.autoEquip) return;
-    for (const it of ch.inv.slice()) {
-      if (G.inGearSet(ch, it.id) || !ch.inv.includes(it)) continue; // gehört zu einem gerade abgelegten Set / schon angelegt
-      const up = G.upgradeSlot(ch, it);
-      if (up && !(up[2] && G.inGearSet(ch, up[2].id))) G.equipUp(ch, it, up, false, true);
-    }
-  };
+  // Liegt für denselben Platz schon etwas Besseres in den Taschen? (Ringe, Talismane und Waffen haben mehrere Plätze und zählen nicht)
+  G.bagBetter = (ch, it, up) => G.slotsFor(ch, it).length === 1 && ch.inv.some(x => {
+    if (x === it || x.k === 'junk' || x.k === 'bag' || x.slot !== it.slot) return false;
+    const u = G.upgradeSlot(ch, x); return !!u && u[1] >= up[1];
+  });
 
   // Zentrale Beuteaufnahme. sum: optionale Zusammenfassung (offline)
   G.gainItem = (ch, it, sum) => {
@@ -407,10 +400,6 @@
       if (worst >= 0 && ch.bags[worst].slots < it.slots) { G.acc.money += ch.bags[worst].sell; ch.bags[worst] = it; G.log(`Tasche ersetzt: ${qs}`, 'loot'); G.dirty(); return; }
       G.acc.money += it.sell; G.stat('sold', it.sell); if (sum) sum.sold++; return;
     }
-    if (set.autoEquip && it.k !== 'junk') {
-      const up = G.upgradeSlot(ch, it);
-      if (up) { ch.inv.push(it); G.equipUp(ch, it, up, true, true); if (sum) sum.equipped++; else got(' <small>angelegt</small>', 'imp0'); return; }
-    }
     if (G.shouldAutoSell(ch, it)) {
       if (set.autoDE && G.canSalvage(it) && it.q <= 4) { G.salvage(ch, it, !!sum); if (sum) sum.de++; return; }
       if (it.q >= 2) G.toBuyback(ch, it);
@@ -418,10 +407,11 @@
       else if (it.k !== 'junk') got(` <small>verkauft für</small> ${G.money(it.sell)}`, 'min');
       G.dirty(); return;
     }
-    if (ch.inv.length < G.capacity(ch)) { ch.inv.push(it); if (sum) sum.kept++; else got(''); G.dirty(); return; }
-    // Taschen voll: billigsten Plunder verkaufen oder neues Item verkaufen
-    const cheapest = ch.inv.filter(x => !x.lock && (x.k === 'junk' || x.q <= 1)).sort((a, b) => a.sell - b.sell)[0];
-    if (cheapest && cheapest.sell < it.sell) { G.sellItem(ch, cheapest, true); ch.inv.push(it); if (sum) sum.kept++; else got(' <small>Taschen voll, Plunder verkauft</small>'); G.dirty(); return; }
+    const up = it.k !== 'junk' && G.upgradeSlot(ch, it), mark = up ? ' <small>▲ besser als deins</small>' : '';
+    if (ch.inv.length < G.capacity(ch)) { ch.inv.push(it); if (sum) sum.kept++; else got(mark, up ? 'imp0' : ''); G.dirty(); return; }
+    // Taschen voll: Entbehrliches weicht. Für eine Verbesserung immer, sonst nur, wenn das Neue mehr wert ist
+    const cheapest = ch.inv.filter(x => !x.lock && (x.k === 'junk' || G.shouldAutoSell(ch, x) || (x.k !== 'bag' && x.q <= 1 && !G.upgradeSlot(ch, x)))).sort((a, b) => a.sell - b.sell)[0];
+    if (cheapest && (up || cheapest.sell < it.sell)) { G.sellItem(ch, cheapest, true); ch.inv.push(it); if (sum) sum.kept++; else got(`${mark} <small>Taschen voll, Entbehrliches verkauft</small>`, up ? 'imp0' : ''); G.dirty(); return; }
     if (it.q >= 2) G.toBuyback(ch, it);
     G.acc.money += it.sell; G.stat('sold', it.sell); if (sum) sum.sold++; else G.log(`Taschen voll! ${qs} verkauft.`, 'sys');
     if (!ch._fullWarn || Date.now() - ch._fullWarn > 600000) { ch._fullWarn = Date.now(); G.notify('Taschen voll', 'Neue Beute wird verkauft.'); }
@@ -530,7 +520,7 @@
     if (it.proc) L.push(`⚡ ${G.procDesc(it.proc)}`);
     if (it.ench) L.push(`✦ ${G.esc(it.ench.n)}${it.ench.proc ? ': ' + G.procDesc(it.ench.proc) : ch && G.enchDesc ? ': ' + G.enchDesc(it.ench.st) : ''}`);
     if (it.kit) L.push(`🧵 ${G.esc(it.kit.n)}${ch && G.enchDesc ? ': ' + G.enchDesc(it.kit.st) : ''}`);
-    if (it.mw && ch) L.push(`<span class="gold">🌟 Meisterwerk${it.mw > 1 ? ` ×${it.mw}` : ''}</span>`);
+    if (it.mw && ch) L.push(`<span class="gold">🥇 Meisterwerk${it.mw > 1 ? ` ×${it.mw}` : ''}</span>`);
     const free = (it.sock || []).filter(g => !g).length;
     (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `👁️ ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
     if (free) L.push(`<span class="muted">○ ${free > 1 ? free + ' leere' : 'Leerer'} Sockel</span>`);

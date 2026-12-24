@@ -375,18 +375,19 @@
 
   // ---------- Automatisierungs-Regeln (pro Charakter) ----------
   // ch.auto = { d60: Dungeon-ID oder '', setRaid, bagSell, heroUp, done: {} }
-  G.autoCfg = ch => ch.auto || (ch.auto = { d60: '', setRaid: false, bagSell: false, heroUp: false, chest: false, order: false, rew: false, dFirst: false, done: {} });
+  G.autoCfg = ch => ch.auto || (ch.auto = { d60: '', setRaid: false, bagSell: false, heroUp: false, dFirst: false, done: {} });
   G.autoRules = ch => {
     const a = ch.auto; if (!a || !G.C) return;
     a.done = a.done || {};
     const note = t => { G.log(`🤖 Regel: ${t}`, 'sys', 'imp'); G.toast(`🤖 ${t}`); };
+    const go = G.autoTravel();
     // 1) Auf Stufe 60 einmalig in den gewählten Dungeon wechseln
-    if (a.d60 && ch.level >= G.MAX_LEVEL && !a.done.d60 && G.DUNGEON_MAP[a.d60]) {
+    if (go && a.d60 && ch.level >= G.MAX_LEVEL && !a.done.d60 && G.DUNGEON_MAP[a.d60]) {
       a.done.d60 = 1;
       if (ch.loc.id !== a.d60) { G.travel('dungeon', a.d60); note(`Stufe ${G.MAX_LEVEL} erreicht. Neues Ziel: ${G.DUNGEON_MAP[a.d60].n}.`); }
     }
     // 2) Klassen-Set vollständig → nächster Raid (je einmal)
-    if (a.setRaid && ch.level >= G.MAX_LEVEL) {
+    if (go && a.setRaid && ch.level >= G.MAX_LEVEL) {
       const sc = G.setCounts(ch);
       const steps = [[0, 'flammenherz'], [1, 'sturmthron']];
       for (const [t, rid] of steps) {
@@ -404,23 +405,8 @@
       if (ids.length) { const r = G.sellMany(ch, ids); G.log(`🤖 Regel: Taschen voll, ${r.n} Gegenstände verkauft (${G.money(r.total)}).`, 'sys'); }
     }
     const C = G.C, calm = C.phase !== 'fight';
-    // 4) Truhen öffnen, sobald kein Kampf läuft und Platz in den Taschen ist
-    if (a.chest && calm && G.acc.chests.length && ch.inv.length < G.capacity(ch)) {
-      const r = G.openChests(ch, '', true);
-      if (r.n) G.log(`🤖 Regel: ${r.n} ${r.n === 1 ? 'Truhe' : 'Truhen'} geöffnet, +${G.money(r.gold)}${r.items.length ? `, ${r.items.map(x => `<span class="q${x.it.q}">${G.esc(x.it.n)}</span> (${x.s})`).join(', ')}` : ''}.`, 'loot', 'imp');
-    }
-    // 6) Questbelohnung: nach einer Minute Bedenkzeit das beste Teil nehmen
-    const qr = (ch.qrew || [])[0];
-    if (a.rew && qr) {
-      qr.at = qr.at || Date.now();
-      if (Date.now() - qr.at > 60000 && ch.inv.length < G.capacity(ch)) {
-        const gain = it => { const u = G.upgradeSlot(ch, it); return u ? 1000 + u[1] : G.itemScore(ch, it); };
-        let b = 0; qr.items.forEach((it, k) => { if (gain(it) > gain(qr.items[b])) b = k; });
-        if (!G.takeChoice(ch, b)) G.log('🤖 Regel: Belohnung automatisch gewählt.', 'sys');
-      }
-    }
-    // 7) Beim Leveln jeden neuen Dungeon einmal abschließen, danach zurück ins beste Gebiet
-    if (a.dFirst && ch.level < G.MAX_LEVEL && calm && !C.qx) {
+    // 4) Beim Leveln jeden neuen Dungeon einmal abschließen, danach zurück ins beste Gebiet
+    if (go && a.dFirst && ch.level < G.MAX_LEVEL && calm && !C.qx) {
       const skip = a.dSkip || (a.dSkip = {});
       if (ch.loc.type === 'zone') {
         const nd = G.nextDungeon(ch), q = G.curQuest(ch);
@@ -457,7 +443,6 @@
   G.chores = ch => {
     const l = [], money = G.acc.money;
     if (G.acc.chests.length && ch.inv.length < G.capacity(ch)) l.push(['chest', `${G.acc.chests.length} ${G.acc.chests.length === 1 ? 'Truhe' : 'Truhen'}`]);
-    const ups = Object.keys(G.bagUpgrades(ch)).length; if (ups) l.push(['up', `${ups} ${ups === 1 ? 'Verbesserung' : 'Verbesserungen'}`]);
     const tc = G.trainTotal(ch); if (tc > 0 && money >= tc) l.push(['train', 'neue Ränge']);
     const junk = ch.inv.filter(x => x.k === 'junk' || x.q === 0).length; if (junk) l.push(['junk', `${junk} Plunder`]);
     return l;
@@ -466,7 +451,6 @@
     const out = [];
     for (const [k] of G.chores(ch)) {
       if (k === 'chest') { const r = G.openChests(ch, '', true); if (r.n) out.push(`${r.n} ${r.n === 1 ? 'Truhe' : 'Truhen'} geöffnet`); }
-      if (k === 'up') { const n = G.equipAllUpgrades(ch); if (n) out.push(`${n} ${n === 1 ? 'Teil' : 'Teile'} angelegt`); }
       if (k === 'train') { const r = G.trainAll(ch); if (r.n) out.push(`${r.n} ${r.n === 1 ? 'Rang' : 'Ränge'} gelernt`); }
       if (k === 'junk') { const t = G.sellJunk(ch); if (t) out.push(`Plunder für ${G.moneyTxt(t)} verkauft`); }
     }
@@ -474,9 +458,8 @@
     return out;
   };
 
-  // Seltene Materialien: Glutkern (Raids, Dungeon-Bosse ab 58) und das Fläschchen der Titanen
+  // Seltene Materialien: Glutkern (Raids, Dungeon-Bosse ab 58)
   G.MATS.core = { n: 'Glutkern', t: 5, cat: 'Selten' };
-  G.MATS.flask = { n: 'Fläschchen der Titanen', t: 5, cat: 'Fläschchen' };
 
   // ---------- Turm der Prüfungen (ab Stufe 60, endlos) ----------
   G.TOWER_N = ['Steinwächter', 'Glutgolem', 'Schattenläufer', 'Frostriese', 'Knochenfürst', 'Sturmrufer', 'Dornenbestie', 'Leerenwandler', 'Aschedrache', 'Herr des Turms'];
@@ -562,21 +545,10 @@
     for (const k in st) st[k] = G.PCT_ST[k] ? Math.round(st[k] * G.GEM_CUT * 10) / 10 : Math.round(st[k] * G.GEM_CUT);
     return { id: gemId, st };
   };
-  // Leere Sockel der angelegten Ausrüstung mit dem besten vorhandenen Edelstein füllen
-  G.autoGem = ch => {
-    if (!G.acc.settings.autoGem) return;
-    const owned = Object.keys(G.acc.mats).filter(k => k.startsWith('gem_') && G.acc.mats[k] > 0);
-    if (!owned.length) return;
-    let n = 0;
-    for (const s of G.SLOTS) {
-      const it = ch.eq[s]; if (!it || !it.sock) continue;
-      it.sock.forEach((g, i) => {
-        if (g) return;
-        const best = owned.filter(k => G.acc.mats[k] > 0).sort((a, b) => gemScore(ch, b) - gemScore(ch, a))[0];
-        if (best && gemScore(ch, best) > 0) { G.acc.mats[best]--; it.sock[i] = G.gemSet(ch, best); n++; }
-      });
-    }
-    if (n) { G.log(`💎 ${n} ${n === 1 ? 'Edelstein' : 'Edelsteine'} automatisch eingesetzt.`, 'sys'); G.recalc(); G.dirty(); }
+  // Angelegtes Teil mit leerem Sockel, für den ein nützlicher Edelstein bereitliegt (sonst undefined). Einsetzen muss ihn der Spieler
+  G.gemOpen = ch => {
+    if (!Object.keys(G.acc.mats).some(k => k.startsWith('gem_') && G.acc.mats[k] > 0 && gemScore(ch, k) > 0)) return undefined;
+    return G.SLOTS.map(s => ch.eq[s]).find(it => it && it.sock && it.sock.some(g => !g));
   };
 
   // ---------- Aufwertung in der Werkstatt: mit Rohstoffen günstiger ----------
@@ -607,7 +579,7 @@
     // Meisterwerk: mit etwas Glück doppelte Wirkung dieser Stufe
     const mw = G.chance(G.MASTERWORK);
     it.upB = Math.round((it.upB + c.pct / 100 * (mw ? 2 : 1)) * 1000) / 1000;
-    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🌟 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
+    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🥇 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
     G.lastMw = mw; G.stat('upg', 1);
     const b = it.base, f = 1 + it.upB;
     it.up = c.next;

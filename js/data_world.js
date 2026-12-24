@@ -12,12 +12,8 @@
     for (let i = 0; i < 25; i++) { it = G.genItem(Object.assign({ cls: ch.cls }, o)); if (G.canUseType(ch, it)) break; }
     return it;
   };
-  // Vom Spieler gewähltes Teil: anlegen, wenn besser, sonst in die Taschen (nie verkaufen)
-  G.takeItem = (ch, it) => {
-    const up = G.acc.settings.autoEquip && G.upgradeSlot(ch, it);
-    if (up) { ch.inv.push(it); G.equipUp(ch, it, up, true, true); return 'angelegt'; }
-    ch.inv.push(it); G.dirty(); return 'in den Taschen';
-  };
+  // Vom Spieler gewähltes Teil: kommt in die Taschen (nie verkaufen), anlegen muss er es selbst
+  G.takeItem = (ch, it) => { ch.inv.push(it); G.dirty(); return 'in den Taschen'; };
 
   // ---------- Fenster öffnen sich nach und nach (nur beim ersten Charakter spürbar) ----------
   G.UNLOCK = { map: 3, shop: 3, fame: 10 };
@@ -27,6 +23,7 @@
     const A = G.acc, was = A.top || 0; if (ch.level <= was) return;
     A.top = ch.level;
     for (const t in G.UNLOCK) if (was < G.UNLOCK[t] && A.top >= G.UNLOCK[t]) { A.fresh[t] = 1; if (!quiet) { G.log(`🔓 Neues Fenster: ${G.UNLOCK_N[t]}`, 'lvl', 'imp'); G.toast(`🔓 Neues Fenster: ${G.UNLOCK_N[t]}`); } }
+    if (was < G.UNLOCK.shop && A.top >= G.UNLOCK.shop && !G.trialOn(ch, 'dry')) { G.addMat('pheal', 3); G.addMat('pkraft', 1); G.addMat('dkraft', 1); }
     if (was < G.TAL_LVL && A.top >= G.TAL_LVL) A.fresh.hero = 1;
   };
 
@@ -138,7 +135,7 @@
   };
   const rollChest = () => G.pickW({ wood: G.CHESTS.wood.w, silver: G.CHESTS.silver.w, gold: G.CHESTS.gold.w });
   // Fundchance nach jedem Kampf unterwegs
-  G.findChest = (ch, L) => { if (G.chance(G.CHEST_P * (1 + mod('dropPct')) * (1 + mod('chestPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.chest / 100 : 1))) G.addChest(rollChest(), L); };
+  G.findChest = (ch, L, w) => { if (G.chance(G.CHEST_P * (w || 1) * (1 + mod('dropPct')) * (1 + mod('chestPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.chest / 100 : 1))) G.addChest(rollChest(), L); };
   // Öffnet Truhen einer Art (oder alle). Gibt den Inhalt zurück
   G.openChests = (ch, t, all) => {
     const out = { n: 0, gold: 0, mats: {}, items: [], curios: [], from: {}, full: false };
@@ -264,7 +261,7 @@
       { id: 'saga', i: '📖', n: 'Heldensagen', r: 'Relikte und Ruhm', s: sagaOpen ? `${sagaOpen} noch nie vollendet` : pathOpen > 0 ? `${pathOpen} Relikte noch offen` : epiOpen ? `${epiOpen} Epiloge offen` : '✓ alles erreicht', ok: !sagaOpen && !pathOpen && !epiOpen, go: 'map|saga', x: sagaLife ? `${sagaLife} in diesem Leben offen` : '' },
       { id: 'curio', i: '🏺', n: 'Sammlung', r: 'Ruhm', s: `${have}/${G.CURIO_N} Stücke, ${G.CURIO_SETS.length - setsOpen.length}/${G.CURIO_SETS.length} Sammlungen`, ok: !setsOpen.length, go: 'fame|curio', x: zMiss ? `Am nächsten dran: ${G.chestPlace(zMiss.z)} (${G.curioCount(zMiss)}/${zMiss.items.length})` : '' },
       { id: 'mast', i: '🗺️', n: 'Gebietsmeisterschaft', r: 'Ruhm und Vorteile im Gebiet', s: `${mastN}/${G.MAST_Z.length} Gebiete gemeistert`, ok: mastN >= G.MAST_Z.length, go: 'map|zone' },
-      { id: 'hero', i: '🔥', n: 'Heroische Stufen', r: 'Bessere Ausrüstung', s: hx ? `bis +${hx} frei` : 'nach dem ersten Abschluss', ok: false, go: 'map|dungeon' },
+      { id: 'hero', i: '☠️', n: 'Heroische Stufen', r: 'Bessere Ausrüstung', s: hx ? `bis +${hx} frei` : 'nach dem ersten Abschluss', ok: false, go: 'map|dungeon' },
       { id: 'delve', i: '⛏️', n: 'Tiefe Stollen', r: 'Rohstoffe und Edelsteine', s: D.best ? `Rekord Tiefe ${D.best}` : 'noch nicht betreten', ok: false, go: 'map|delve' },
       { id: 'tower', i: '🗼', n: 'Turm', r: `Ruhm: +${G.FAME.tower} je 10 Etagen`, s: T.best ? `Rekord Etage ${T.best}` : 'noch nicht betreten', ok: false, go: 'map|tower' },
       { id: 'reb', i: '✦', n: 'Wiedergeburt', r: 'Ahnenpunkte für den Ahnenbaum', s: `jetzt +${G.prestigePoints(ch)} ✦`, ok: false, go: 'fame|prestige' }

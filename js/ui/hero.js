@@ -269,8 +269,8 @@ function statsPanel(ch, S, cls, race, red) {
     .filter(([k]) => md(k)).map(([k, n]) => `<div class="srow"><span>${n}</span><b class="good">+${G.dec(md(k), 0)} %</b></div>`).join('');
   // Aktive Stärkungen mit Restzeit
   const now = Date.now();
-  const buffs = [['⚗️', ch.elix], ['🍲', ch.food]].filter(([, b]) => b && b.until > now)
-    .map(([i, b]) => `<div class="srow"><span>${i} ${G.esc(b.n)}<br><span class="small muted">${Object.entries(b.st).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(", ")}</span></span><b class="small">${G.dur((b.until - now) / 1000)}</b></div>`).join('');
+  const buffs = [['⚗️', ch.elix], [(ch.food && ch.food.i) || '🍲', ch.food]].filter(([, b]) => b && b.until > now)
+    .map(([i, b]) => `<div class="srow"><span>${i} ${G.esc(b.n)}<br><span class="small muted">${Object.entries(b.st).map(([k, v]) => `+${G.fmt(v)} ${G.STAT_N[k] || k}`).join(", ")}${b.fx ? `, ${G.fxDesc(b.fx)}` : ''}</span></span><b class="small">${G.dur((b.until - now) / 1000)}</b></div>`).join('');
   const part = (t, h) => (h ? `<div class="kvh">${t}</div>${h}` : '');
   return `<div class="panel">${h3('Alle Werte', `${race.n} ${cls.n}`)}${part('Attribute', attr)}${part('Angriff', atk)}${part('Verteidigung', def)}${part('Sets', setRows(ch))}${part('Aktive Stärkungen', buffs)}${part('Trefferchance', hitTable)}${part('Boni aus Fortschritt', prog)}${part('Volk und Klasse', `<div class="small muted">${race.n}: ${race.d}</div><div class="small muted">${cls.n}: ${cls.d}</div>`)}</div>`;
 }

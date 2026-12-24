@@ -5,9 +5,9 @@
   // ---------- Erfahrung ----------
   const xpRaw = L => 100 * Math.pow(L, 1.8) + 200;
   const xpBase = (L, up) => Math.floor(xpRaw(L) * (1 + up * G.clamp((L - 12) / 13, 0, 1)));
-  // Bedarf je Stufe: ab 12 ansteigend bis zum 6,6-Fachen (Stufe 30 bis 42), danach etwas flacher; der Anfang bleibt flott.
-  // Ziel (v101): etwa 6 Stunden am Gerät für einen normalen Spieler mit Pausen und Erholung, gemessen mit _sim
-  G.xpNeed = L => Math.floor(xpRaw(L) * (1 + 5.6 * G.clamp((L - 12) / 18, 0, 1) * (1 - 0.3 * G.clamp((L - 42) / 17, 0, 1))));
+  // Bedarf je Stufe: ab 12 ansteigend bis zum 6-Fachen (Stufe 30 bis 42), danach etwas flacher; der Anfang bleibt flott.
+  // Ziel (v104, mit längeren Kämpfen, siehe G.LONG): etwa 9 Stunden am Gerät für einen normalen Spieler mit Pausen und Erholung, gemessen mit _sim
+  G.xpNeed = L => Math.floor(xpRaw(L) * (1 + 5 * G.clamp((L - 12) / 18, 0, 1) * (1 - 0.3 * G.clamp((L - 42) / 17, 0, 1))));
   G.xpNeedOld = L => xpBase(L, 1.15); // bis v100, nur zum Umrechnen alter Spielstände
   G.mobXp = (pL, mL) => {
     const d = mL - pL;
@@ -62,7 +62,7 @@
       G.unlockCheck(ch, quiet);
       if (G.acc.settings.autoTrain) G.trainAll(ch, quiet);
       G.trialCheck(ch);
-      G.recalc(); G.autoEquipInv(ch); if (G.C) { G.C.hp = G.S.hp; if (G.resType() === 'mana') G.C.res = G.S.mana; } G.dirty(); }
+      G.recalc(); if (G.C) { G.C.hp = G.S.hp; if (G.resType() === 'mana') G.C.res = G.S.mana; } G.dirty(); }
   };
 
   // ---------- Quests ----------
@@ -90,14 +90,14 @@
   // Kämpfen und Sammeln dauert mit der Stufe des Gebiets länger (ab Stufe 10 ansteigend, ab Stufe 40 das 4- bzw. 3,2-Fache),
   // damit Quests den Weg bis 60 tragen. Schwere Gebiete behalten die Grundzahl
   G.QUEST_X = { k: 4, c: 3.2 };
-  const questN = (z, t, n) => (z.hard || !G.QUEST_X[t] ? n : Math.round(n * (1 + (G.QUEST_X[t] - 1) * G.clamp((z.lv[0] - 8) / 32, 0, 1))));
+  const questN = (z, t, n) => (!G.QUEST_X[t] ? n : Math.max(1, Math.round(n / G.longW(z.lv[0]) * (z.hard ? 1 : 1 + (G.QUEST_X[t] - 1) * G.clamp((z.lv[0] - 8) / 32, 0, 1)))));
   G.zoneQuests = z => {
     if (QCACHE[z.id]) return QCACHE[z.id];
     const mid = Math.round((z.lv[0] + z.lv[1]) / 2);
     const q = QLIST[z.base || z.id].map(s => { const [, t, m, n, d] = s.match(/^(\w)(\d?) (\d+) (.+)$/); return { type: QT[t], mob: m ? z.mobs[+m] : undefined, n: questN(z, t, +n), d }; });
     // Lohn passend zum Aufwand: lange Folgen geben insgesamt mehr, je Kampf bleibt es gleich
     const W = { kill: 0.17, collect: 0.17, escort: 0.2, defend: 0.2 }, effort = q.reduce((a, x) => a + x.n / ({ kill: 0.6, collect: 0.36 }[x.type] || 1), 0);
-    const f = 1.08 * effort / 78 / q.reduce((a, x) => a + W[x.type], 0);
+    const f = 1.08 * effort * G.longW(z.lv[0]) / 78 / q.reduce((a, x) => a + W[x.type], 0);
     q.push({ type: 'boss', n: 1, d: `Bezwinge „${z.boss}“` });
     q.forEach(x => { const b = x.type === 'boss', s = x.type === 'escort' || x.type === 'defend'; x.lvl = mid; x.xp = Math.round(xpBase(mid, 0.3) * (b ? 0.45 : W[x.type] * f)); x.money = Math.round(G.mobGold(mid) * (b ? 25 : (s ? 12 : 7) * f)); x.itemQ = s ? 2 : 0; x.choice = b; });
     return (QCACHE[z.id] = q);
@@ -149,15 +149,15 @@
     const hz = G.hardZone(ch), ilvlBonus = (ch.prestige || 0) * 2 + (hz ? G.HARD.ilvl : 0);
     // Schwere Gebiete: eine Ausrüstungsart fällt besonders oft
     const gear = o => (hz && G.chance(G.HARD.focus) ? G.fitItem(ch, Object.assign(o, { cat: hz.cat })) : G.genItem(Object.assign(o, { cls: ch.cls })));
-    const o = G.lootOdds(m.L), e = m.elite ? 2.5 : 1;
-    if (G.chance(o.junk)) G.gainItem(ch, G.genJunk(m.L), sum);
+    const o = G.lootOdds(m.L), w = m.w || 1, e = (m.elite ? 2.5 : 1) * w;
+    if (G.chance(o.junk * w)) G.gainItem(ch, G.genJunk(m.L), sum);
     const r = Math.random() / drop;
     let q = null, a = o.epic * e;
-    if (r < a) q = 4; else if (r < (a += o.blue * e)) q = 3; else if (r < (a += o.green * e)) q = 2; else if (r < a + o.white) q = 1;
+    if (r < a) q = 4; else if (r < (a += o.blue * e)) q = 3; else if (r < (a += o.green * e)) q = 2; else if (r < a + o.white * w) q = 1;
     // Seltene Gegner: immer etwas Gutes – bis Stufe 15 grün (selten blau), danach blau, ab Stufe 50 mit 3 % episch
     if (m.rare) { const rq = m.L >= 50 && G.chance(0.03) ? 4 : m.L >= 15 || G.chance(0.25) ? 3 : 2; G.gainItem(ch, gear({ ilvl: m.L + ilvlBonus + 4, q: rq }), sum); }
     if (q !== null) G.gainItem(ch, gear({ ilvl: m.L + ilvlBonus + (q >= 3 ? 2 : 0), q }), sum);
-    if (G.chance(0.006 * drop)) G.gainItem(ch, G.genBag(G.clamp(6 + 2 * Math.floor(m.L / 12), 6, 14)), sum);
+    if (G.chance(0.006 * drop * w)) G.gainItem(ch, G.genBag(G.clamp(6 + 2 * Math.floor(m.L / 12), 6, 14)), sum);
   };
   G.HERO_ILVL = 3; G.HERO_EPIC = 0.1; // je heroischer Stufe: Gegenstandsstufen und Chance auf Episches von Dungeon-Bossen
   // Bossbeute. N = heroische Stufe, sum = Offline-Zusammenfassung
@@ -207,7 +207,7 @@
     const money = Math.round(G.mobGold(m.L) * G.rnd(0.6, 1.4) * m.mm * (1 + mod('goldPct')) * (G.mastHere(ch) ? 1 + G.MAST_FX.gold / 100 : 1));
     G.acc.money += money; G.C.ses.money += money; G.fightAdd('gold', money);
     G.stat('kills', 1); G.stat('gold', money);
-    G.rollLoot(ch, m);
+    G.rollLoot(ch, m); G.supDrop(ch, m);
     if (m.enc) G.encWin(ch, m);
     if (m.nem) G.nemWin(ch);
     if (m.rare && ch.loc.type === 'zone') {
@@ -217,7 +217,7 @@
       G.bountyHit && G.bountyHit(ch, 'rare', ch.loc.id);
     }
     const rid = G.repFor(ch);
-    if (G.hasPet(ch) && G.C.pet && !G.C.pet.dead) G.petGain(ch, m.boss ? 5 : m.elite ? 2 : 1);
+    if (G.hasPet(ch) && G.C.pet && !G.C.pet.dead) G.petGain(ch, m.boss ? 5 : Math.round((m.elite ? 2 : 1) * (m.w || 1)));
     if (m.tower) { G.towerWin(ch); G.stat('bosses', 1); G.sesAdd('bosses', 1); }
     if (m.boss && G.C.run) {
       const r = G.C.run, d = r.d;
@@ -228,10 +228,10 @@
       G.C.failStreak = 0;
       G.bossLoot(ch, d, m.bossIdx, r.L, r.N);
       G.bountyHit && G.bountyHit(ch, 'boss', d.id + '|' + m.bossIdx);
-    } else G.gainRep(rid, ch.loc.type === 'zone' ? 5 : ch.loc.type === 'raid' ? 20 : 10);
+    } else G.gainRep(rid, ch.loc.type === 'zone' ? Math.round(5 * (m.w || 1)) : ch.loc.type === 'raid' ? 20 : 10);
     questProgress(ch, m);
     G.sagaKill(ch, m);
-    G.findChest(ch, m.L);
+    G.findChest(ch, m.L, m.w);
     G.dropRaw(ch, m);
     G.checkZone(ch);
     G.dirty();
@@ -279,13 +279,16 @@
     if (b.id === z.id || (!easy && G.questsDone(ch, b))) return null;
     return b;
   };
+  // Von selbst reisen (Gebiet wechseln, neue Dungeons, Ziele auf 60) kann nur, wer schon eine Wiedergeburt hinter sich hat
+  G.autoTravel = () => G.acc.chars.some(c => c.prestige > 0) || !!(G.acc.gone && G.acc.gone.prestige > 0);
+  G.zoneAuto = () => G.acc.settings.autoZone && G.autoTravel();
   // Prüft nach jedem Sieg, ob es anderswo weitergeht
   G.checkZone = ch => {
     if (ch.loc.type !== 'zone') return;
     const sc = G.sagaCur(ch); if (sc && G.sagaHere(ch, sc.x)) return; // die Saga hält den Helden hier
     const z = G.ZONE_MAP[ch.loc.id], b = G.zoneAdvice(ch);
     if (!b) return;
-    if (G.acc.settings.autoZone && ch.stay !== z.id) { G.travel('zone', b.id); G.toast(`Weitergezogen: ${b.n}`); }
+    if (G.zoneAuto() && ch.stay !== z.id) { G.travel('zone', b.id); G.toast(`Weitergezogen: ${b.n}`); }
     else if (!G.C.zoneHint) {
       G.C.zoneHint = 1;
       G.log(G.questsDone(ch, z) && z.lv[1] >= ch.level - 2 ? `💡 Die Aufträge in ${z.n} sind erfüllt. In ${b.n} braucht man dich (Karte).` : `💡 In ${z.n} gibt es nichts mehr zu lernen. Neue Abenteuer warten in ${b.n} (Karte).`, 'sys');
@@ -597,9 +600,9 @@
     return G.acc.chars.length - 1;
   };
   // ---------- Erholung ----------
-  // Gekämpft wird nur beim Spielen. Abwesenheit füllt einen Vorrat an Minuten, in denen das Spiel danach doppelt so schnell läuft
+  // Gekämpft wird nur beim Spielen. Abwesenheit füllt einen Vorrat an Minuten, in denen das Spiel danach um die Hälfte schneller läuft
   G.REST_RATE = 10; G.REST_CAP = 120; // Minuten Vorrat je Stunde Abwesenheit, höchstens so viele Minuten
-  G.REST_SPEED = 2; // Spieltempo, solange Vorrat da ist
+  G.REST_SPEED = 1.5; // Spieltempo, solange Vorrat da ist
   G.restCap = () => G.REST_CAP + 20 * (G.acc.ptree.offline || 0);
   const restGain = secs => Math.max(0, secs) / 3600 * G.REST_RATE * (1 + 0.15 * (G.acc.ptree.offline2 || 0));
   // Vorrat auffüllen, nie über die Grenze; gibt die gewonnenen Minuten zurück

@@ -68,7 +68,7 @@
   G.resetCombat = () => {
     C = G.C = {
       phase: 'travel', t: 1, mob: null, pack: [], hp: 1, res: 0, combo: 0, swing: 0.3, swingOH: 0.8, gcd: 0, cast: null,
-      cds: {}, buffs: {}, rdy: {}, want: null, petSwing: 1, potCd: 0, mpotCd: 0, consT: 0, achT: 3, log: [], logImp: [], fights: [], fight: null, logN: 0, floats: [], run: null, abStats: {},
+      cds: {}, buffs: {}, rdy: {}, want: null, petSwing: 1, potCd: 0, consT: 0, achT: 3, log: [], logImp: [], fights: [], fight: null, logN: 0, floats: [], run: null, abStats: {},
       pet: { hp: 1, max: 1, dead: 0 },
       ses: { t0: Date.now(), simT: 0, xp: 0, money: 0, kills: 0 }
     };
@@ -643,7 +643,9 @@
   // Ginge diese Fähigkeit gerade überhaupt? (feste Voraussetzungen und Combopunkte)
   G.tapOk = (ch, a) => reqOk(a, ch) && !(HARD[a.id] && !HARD[a.id][0]()) && !(a.cp && C.combo < a.cp);
   // Antippen: sofort einsetzen oder für den nächsten möglichen Moment vormerken. Liefert einen Hinweis, wenn es nicht geht
+  const PAUSED = 'Das Spiel ist pausiert. Tippe oben auf ▶️.';
   G.useAb = (ch, id) => {
+    if (G.paused) return PAUSED;
     const a = G.ABIL[id]; if (!C || !a || !G.learned(ch).includes(id)) return 'Nicht möglich.';
     if (C.want && C.want.id === id) { C.want = null; return null; }
     if (C.phase === 'dead') return 'Du musst erst wieder auf die Beine kommen.';
@@ -741,22 +743,33 @@
     return {
       enrage: d.raid ? 180 : 90,
       aoe: last ? (d.raid ? G.BOSS.raidLast : G.BOSS.dunLast + G.BOSS.dunUp * f) : idx % 2 === 1 ? (d.raid ? G.BOSS.raid : G.BOSS.dun) : 0,
-      phase: last, hp: last && !d.raid ? 1.15 + 0.35 * f : 1
+      up: d.raid ? G.BOSS.raidUp : 0, phase: last, hp: last && !d.raid ? 1.15 + 0.35 * f : 1
     };
   };
   // Flächenschaden in Anteilen der eigenen Gesundheit
   // Auf 60 so stark, dass Abwehren zählt; Aufwerten hilft, ersetzt es aber nicht bei jeder Klasse
-  G.BOSS = { raid: 0.34, raidLast: 0.42, dun: 0.3, dunLast: 0.26, dunUp: 0.2, zone: 0.24, zoneUp: 0.14 };
+  G.BOSS = { raid: 0.36, raidLast: 0.44, dun: 0.3, dunLast: 0.26, dunUp: 0.2, zone: 0.24, zoneUp: 0.14, /* je nicht abgewehrter Welle in Raids */ raidUp: 0.1 };
   // Stärke heroischer Gegner: steigt je Stufe etwas schneller als die Beute
   G.heroMul = N => 1 + 0.12 * N + 0.004 * N * N;
+  // Lange Kämpfe: Gegner halten mehr aus, damit Zeit zum Eingreifen bleibt. a, b: Verlängerung nach Stufe; dun, boss: Anteil für Dungeon-Gruppen und -Bosse.
+  // d, dunD, heroD, bossD: Schaden als Hochzahl (positiv = schwächer, negativ = stärker), je für Gebiete, Dungeon-Gruppen, heroische Gruppen und Bosse
+  // Dafür zählt jeder mehr (longW): Erfahrung, Gold, Beute und Ruf je Kampf. Quests verlangen entsprechend weniger Gegner
+  G.LONG = { a: 1.3, b: 1.7, w: 0.45, d: -0.8, dun: 0.8, boss: 0.6, dunD: -1.2, heroD: 0.7, bossD: 0.3 };
+  // Anteil der Verlängerung für Dungeon-Bosse: heroische Gegner halten schon von sich aus mehr aus
+  G.longBoss = N => G.LONG.boss * Math.max(0, 1 - (N || 0) / 5);
+  G.longF = L => G.LONG.a + G.LONG.b * G.clamp((L - 3) / 27, 0, 1);
+  G.longW = L => Math.pow(G.longF(L), G.LONG.w);
+  // o.long: Anteil der Verlängerung (1 = gewöhnlicher Gegner, Elite weniger, Bosse gar nicht)
   G.makeMob = (n, L, o) => {
     o = o || {};
+    if (o.long) { const f = Math.pow(G.longF(L), o.long); o = Object.assign({}, o, { hp: (o.hp || 1) * f, dmg: (o.dmg || 1) / Math.pow(f, o.ld === undefined ? G.LONG.d : o.ld) }); }
+    const w = o.long === 1 ? G.longW(L) : o.lw ? Math.pow(G.longW(L), o.long) : 1, tf = o.long ? Math.pow(G.longF(L), o.long) : 1; // tf: so viel mehr wirft der Held zurück
     const ch = G.char();
     const pr = G.prMult(ch) * (o.hero || 1) * G.trialFoe(ch), prD = G.prMult(ch, 'dmg') * (o.hero || 1) * G.trialFoe(ch, 'dmg');
     const hp = Math.round(G.mobHp(L) * (o.hp || 1) * pr);
     return {
       n, L, hp, max: hp, dmg: G.mobDmg(L) * (o.dmg || 1) * prD, spd: o.boss ? 2.2 : 2, swing: 1.2, armor: L * 25 * (o.arm || 1),
-      dots: {}, deb: {}, elite: !!o.elite, boss: !!o.boss, rare: !!o.rare, xpm: o.xp || 1, mm: o.money || 1, bossIdx: o.bossIdx, questBoss: !!o.questBoss, tower: o.tower || 0,
+      dots: {}, deb: {}, elite: !!o.elite, boss: !!o.boss, rare: !!o.rare, xpm: (o.xp || 1) * w, mm: (o.money || 1) * w, w, tf, bossIdx: o.bossIdx, questBoss: !!o.questBoss, tower: o.tower || 0,
       magic: G.isMagic(n), mech: o.mech || null, age: 0, aoeT: 15
     };
   };
@@ -774,7 +787,7 @@
       const V = G.SOLO, P = d.pw || { hp: 1, dmg: 1 };
       if (step.type === 'boss') {
         const mech = G.bossMechs(d, step.b);
-        C.mob = G.makeMob(d.bosses[step.b], r.L + (d.raid ? 3 : 1), { boss: 1, elite: 1, hp: d.raid ? (V.rBossHp + step.b * V.rBossHpStep) * P.hp : V.dBossHp * (r.N ? Math.min(1.2, mech.hp) : mech.hp), dmg: d.raid ? (V.rBossDmg + step.b * V.rBossDmgStep) * P.dmg : V.dBossDmg * (mech.phase && !r.N ? 1.15 : 1), xp: d.raid ? 10 : 5, money: (d.raid ? 15 : 6) * (1 + 0.1 * r.N), bossIdx: step.b, arm: 1.2, hero, mech });
+        C.mob = G.makeMob(d.bosses[step.b], r.L + (d.raid ? 3 : 1), { boss: 1, elite: 1, hp: d.raid ? (V.rBossHp + step.b * V.rBossHpStep) * P.hp : V.dBossHp * (r.N ? Math.min(1.2, mech.hp) : mech.hp), dmg: d.raid ? (V.rBossDmg + step.b * V.rBossDmgStep) * P.dmg : V.dBossDmg * (mech.phase && !r.N ? 1.15 : 1), xp: d.raid ? 10 : 5, money: (d.raid ? 15 : 6) * (1 + 0.1 * r.N), long: d.raid ? 0 : G.longBoss(r.N), ld: G.LONG.bossD, bossIdx: step.b, arm: 1.2, hero, mech });
         if (d.raid) C.mob.resist = G.RAID_RESIST;
         // Aus Niederlagen lernen: derselbe Boss wird je Niederlage 5 % schwächer (höchstens 30 %, nicht heroisch)
         const kn = G.bossKnow(step.b);
@@ -785,7 +798,7 @@
         const n = d.raid ? 3 : G.ri(2, 3), hp = (d.raid ? V.rTrashHp * P.hp : V.dTrashHp) / n, dmg = (d.raid ? V.rTrashDmg * P.dmg : V.dTrashDmg) / n;
         C.pack = [];
         for (let i = 0; i < n; i++) {
-          const mob = G.makeMob(G.pick(d.trash), r.L, { elite: 1, hp, dmg, xp: 1.9 / n, money: 1.9 / n * (1 + 0.1 * r.N), hero });
+          const mob = G.makeMob(G.pick(d.trash), r.L, { elite: 1, hp, dmg, xp: 1.9 / n, money: 1.9 / n * (1 + 0.1 * r.N), long: G.LONG.dun, ld: r.N ? G.LONG.heroD : G.LONG.dunD, lw: 1, hero });
           mob.swing = 1.2 + i * 0.6;
           C.pack.push(mob);
         }
@@ -798,7 +811,7 @@
     const qs = ch.q[z.id] || { i: 0, p: 0 };
     const quests = G.zoneQuests(z);
     const q = quests[qs.i], hz = z.hard ? G.HARD : { hp: 1, dmg: 1, xp: 1, money: 1 };
-    if (C.encFoe) { C.mob = G.makeMob(C.encFoe.n, L + 1, { elite: 1, hp: 2.4 * hz.hp, dmg: 1.15 * hz.dmg, xp: 4 * hz.xp, money: 5 * hz.money }); C.mob.enc = C.encFoe; C.encFoe = null; return; }
+    if (C.encFoe) { C.mob = G.makeMob(C.encFoe.n, L + 1, { elite: 1, long: 0.5, hp: 2.4 * hz.hp, dmg: 1.15 * hz.dmg, xp: 4 * hz.xp, money: 5 * hz.money }); C.mob.enc = C.encFoe; C.encFoe = null; return; }
     if (C.sagaFoe) { C.mob = G.sagaFoeMob(ch, z); return; }
     if (!C.qx && G.nemReady(ch) && G.chance(G.NEM.p)) { C.mob = G.nemMob(ch, L, hz); return; }
     if (q && q.type === 'boss' && (C.callBoss || (!(qs.w > 0) && !G.bossWaits(qs) && G.chance(0.25)))) {
@@ -806,14 +819,14 @@
       C.mob = G.makeMob(z.boss, G.clamp(ch.level + 1, z.lv[0], z.lv[1]), { elite: 1, hp: b.hp * hz.hp, dmg: b.dmg * hz.dmg, xp: 3 * hz.xp, money: 4 * hz.money, questBoss: 1, mech: b.mech }); return;
     }
     if (qs.w > 0) qs.w--;
-    if (z.rare && G.chance(G.RARE_CHANCE * (1 + mod('dropPct')) * (G.bountyWanted && G.bountyWanted(ch, 'rare', z.id) ? G.BOUNTY_RARE_X : 1))) {
-      C.mob = G.makeMob(z.rare, L + 1, { elite: 1, rare: 1, hp: 2.6 * hz.hp, dmg: 1.2 * hz.dmg, xp: 4 * hz.xp, money: 8 * hz.money });
+    if (z.rare && G.chance(G.RARE_CHANCE * G.longW(L) * (1 + mod('dropPct')) * (G.bountyWanted && G.bountyWanted(ch, 'rare', z.id) ? G.BOUNTY_RARE_X : 1))) {
+      C.mob = G.makeMob(z.rare, L + 1, { elite: 1, long: 0.5, rare: 1, hp: 2.6 * hz.hp, dmg: 1.2 * hz.dmg, xp: 4 * hz.xp, money: 8 * hz.money });
       G.log(`⭐ Ein seltener Gegner taucht auf: <b>${z.rare}</b>!`, 'lvl', 'imp');
       G.notify && G.notify('Seltener Gegner', z.rare);
       return;
     }
     const sm = G.sagaMob(ch), name = sm && G.chance(0.4) ? sm : q && q.mob && G.chance(0.5) ? q.mob : G.pick(z.mobs);
-    C.mob = G.makeMob(name, L, z.hard ? { elite: 1, hp: hz.hp, dmg: hz.dmg, xp: hz.xp, money: hz.money } : undefined);
+    C.mob = G.makeMob(name, L, z.hard ? { elite: 1, long: 1, hp: hz.hp, dmg: hz.dmg, xp: hz.xp, money: hz.money } : { long: 1 });
   }
   // Gebietsboss: im Startgebiet harmlos, danach ein Prüfstein für Talente, Ausrüstung und Abwehr
   G.zoneBoss = z => {
@@ -929,7 +942,6 @@
     for (const id in C.cds) { C.cds[id] -= dt; if (C.cds[id] <= 0) delete C.cds[id]; }
     if (C.gcd > 0) C.gcd -= dt;
     if (C.potCd > 0) C.potCd -= dt;
-    if (C.mpotCd > 0) C.mpotCd -= dt;
     if (C.bandCd > 0) C.bandCd -= dt;
     // Buffs
     let changed = false;
@@ -943,14 +955,11 @@
     // Ressourcen
     const rt = G.resType();
     if (rt === 'energy') C.res = Math.min(100, C.res + 10 * dt * (1 + (G.S.mod.regenPct || 0) / 200));
-    // Verbrauchsgüter & Erfolge alle paar Sekunden prüfen
+    // Alle 5 Sek.: Ist ein Gericht oder Fläschchen aufgebraucht, Werte neu berechnen und Bescheid sagen
     C.consT -= dt;
     if (C.consT <= 0) {
       C.consT = 5;
-      // Vorräte alle 15 Sek. nachkaufen (vor dem Verbrauch, damit Frisches gleich genutzt wird)
-      C.profT = (C.profT || 0) + 1;
-      if (C.profT >= 3 && C.phase !== 'fight') { C.profT = 0; try { G.autoStock(ch); } catch (e) { console.error(e); } }
-      G.useConsumables(ch);
+      for (const k of ['food', 'elix']) if (ch[k] && ch[k].until <= Date.now()) { const n = ch[k].n; ch[k] = null; G.recalc(); G.log(`🍽️ ${n} wirkt nicht mehr.`, 'sys', 'imp'); G.toast(`${n} wirkt nicht mehr.`); }
     }
     C.achT -= dt;
     if (C.achT <= 0) { C.achT = 5; G.checkAch && G.checkAch(); G.autoRules && G.autoRules(ch); G.bountyFill && G.bountyFill(ch); G.legacyCheck(); G.traderCheck(ch); G.fameCheck && G.fameCheck(ch); }
@@ -1019,13 +1028,13 @@
         m.aoeT -= dt;
         if (m.aoeT <= 0) {
           m.aoeT = 15;
-          let v = Math.round(S.hp * m.mech.aoe * Math.max(0, 1 + (S.mod.dmgTakenPct || 0) / 100) * (1 - Math.min(0.5, mod('bossDrPct'))));
+          let v = Math.round(S.hp * m.mech.aoe * (1 + Math.min(1, (m.mech.up || 0) * (m.aoeHit || 0))) * Math.max(0, 1 + (S.mod.dmgTakenPct || 0) / 100) * (1 - Math.min(0.5, mod('bossDrPct'))));
           // Rechtzeitig selbst geschützt: kaum Schaden, und der Schutz ist vor der nächsten Welle wieder bereit
           const par = !!C.buffs.guard, full = v; G.stat('waves', 1); if (par) G.stat('wavesOk', 1);
           if (par) { v *= 1 - G.GUARD_DR; delete C.buffs.guard; if (C.cds[C.guardAb] > 8) C.cds[C.guardAb] = 8; guardEnd(); G.sesAdd('parry', 1); G.stat('parry', 1); m.stag = G.STAG_SEC; m.stagN = (m.stagN || 0) + 1; m.stagUsed = 0; }
           v = Math.round(absorb(v));
           // Für den Rückblick nach einer Niederlage
-          m.aoeN = (m.aoeN || 0) + 1; if (par) m.aoeOk = (m.aoeOk || 0) + 1; m.aoeIn = (m.aoeIn || 0) + v;
+          m.aoeN = (m.aoeN || 0) + 1; if (par) m.aoeOk = (m.aoeOk || 0) + 1; else m.aoeHit = (m.aoeHit || 0) + 1; m.aoeIn = (m.aoeIn || 0) + v;
           C.hp -= v; G.fightAdd('in', v);
           if (petOn && !C.pet.dead) C.pet.hp -= Math.round(C.pet.max * m.mech.aoe * (par ? 1 - G.GUARD_DR : 1));
           if (par) G.log(`🛡️ Flächenschaden abgewehrt (statt ${G.fmt(full)})`, 'heal', 'mob', { v: -v });
@@ -1120,7 +1129,6 @@
       x.swing -= dt;
       if (x.swing <= 0) { x.swing += x.spd; mobAttack(ch, x); }
     }
-    G.potions(ch);
     // Erste Hilfe: alle Klassen, außerhalb der Fähigkeitenleiste – heilt 30 % über 6 Sek., alle 60 Sek.
     if (C.hp > 0 && !(C.bandCd > 0) && C.hp < S.hp * 0.35 && C.mob) {
       C.bandCd = 60;
@@ -1179,7 +1187,7 @@
     if (m.magic) dmg *= 1 - Math.min(0.5, mod('magicDrPct'));
     if (m.boss || m.elite) dmg *= 1 - Math.min(0.5, mod('bossDrPct'));
     // Vergeltung: Teil des Nahkampfschadens zurückwerfen
-    const th = mod('thornsPct');
+    const th = mod('thornsPct') * (m.tf || 1);
     if (th > 0 && !m.magic && m.hp > 0) { const r = Math.max(1, Math.round(dmg * th)); m.hp -= r; trackSide('Vergeltung', r); }
     // Begleiter und Mana fangen einen Teil ab (dem Begleiter schadet davon nur ein Teil, sonst fällt er ständig aus)
     const ps = mod('petShare'), ms = mod('manaShieldPct');
@@ -1248,7 +1256,7 @@
         C.failStreak = 0; ch.lifeN = Math.max(ch.lifeN || 0, r.N || 0);
         if (ch.level >= G.MAX_LEVEL && r.N >= (ch.hmax[r.d.id] || 0)) {
           ch.hmax[r.d.id] = r.N + 1;
-          G.log(`🔥 Heroisch +${r.N + 1} steht dir offen!`, 'lvl');
+          G.log(`☠️ Heroisch +${r.N + 1} steht dir offen!`, 'lvl');
         }
         // Regel: Heroisch automatisch steigern, wenn der Durchlauf ohne Niederlage war (auch unterhalb des eigenen Rekords)
         if (ch.level >= G.MAX_LEVEL && ch.auto && ch.auto.heroUp && !r.deaths && G.heroTier(ch, r.d.id) === r.N) { ch.htier[r.d.id] = r.N + 1; G.log(`🤖 Regel: weiter auf Heroisch +${r.N + 1}.`, 'sys'); }
@@ -1258,33 +1266,52 @@
     }
   }
 
-  // Vorräte: Proviant (30 Min.) und Fläschchen der Titanen (2 Std.), gekauft beim Händler
-  G.useConsumables = ch => {
-    G.autoGem(ch);
-    if (!G.acc.settings.useCons || G.trialOn(ch, 'dry')) return;
-    const mats = G.acc.mats, now = Date.now();
-    if (mats.flask > 0 && ch.level >= 55 && (!ch.elix || ch.elix.until < now)) {
-      mats.flask--;
-      ch.elix = { n: G.MATS.flask.n, until: now + 120 * 60 * 1000, st: Object.assign({}, G.FLASK_ST) };
-      G.log(`Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc();
-    }
-    if (!ch.food || ch.food.until < now) {
-      let t = G.tier(ch.level); while (t > 0 && !(mats['prov' + t] > 0)) t--;
-      if (t) {
-        mats['prov' + t]--;
-        ch.food = { n: G.MATS['prov' + t].n, t, until: now + 30 * 60 * 1000, st: G.provSt(t) };
-        G.log(`🍲 Du öffnest ${ch.food.n}.`, 'sys', 'min'); G.recalc();
-      }
-    }
+  // Vorräte benutzt nur der Spieler. Alle Funktionen geben bei Erfolg null zurück, sonst den Grund
+  G.FOOD_SEC = 1800; G.FOOD_LATE = 600;
+  const left = b => Math.max(0, b ? (b.until - Date.now()) / 1000 : 0);
+  G.foodOn = ch => left(ch.food) > 0;
+  G.flaskOn = ch => left(ch.elix) > 0;
+  const noUse = ch => (G.trialOn(ch, 'dry') ? 'Die Prüfung „Leere Flaschen“ verbietet Vorräte.' : C && C.phase === 'dead' ? 'Dein Held muss erst wieder aufstehen.' : null);
+  // Gericht essen: ein anderes ersetzt das laufende, dasselbe verlängert in den letzten 10 Min.
+  G.eat = (ch, id) => {
+    const no = noUse(ch), s = G.STOCK_MAP[id]; if (no) return no;
+    const rest = left(ch.food), same = rest > 0 && ch.food.k === id;
+    if (same && rest > G.FOOD_LATE) return `Der ${s.n} reicht noch ${G.dur(rest)}`;
+    if (!(G.mat(id) > 0)) return `Kein ${s.n} mehr im Beutel.`;
+    G.acc.mats[id]--; ch.dish = id;
+    ch.food = Object.assign({ k: id, n: s.n, i: s.i, until: Date.now() + (G.FOOD_SEC + (same ? rest : 0)) * 1000 }, G.dishFx(ch, id));
+    G.log(`${s.i} Du isst: ${s.n}.`, 'sys', 'min'); G.recalc(); G.dirty(); return null;
+  };
+  G.drinkFlask = ch => {
+    const no = noUse(ch); if (no) return no;
+    if (ch.level < 55) return 'Erst ab Stufe 55.';
+    if (G.flaskOn(ch)) return `Das Fläschchen wirkt noch ${G.dur(left(ch.elix))}`;
+    if (!(G.mat('flask') > 0)) return 'Kein Fläschchen mehr im Beutel.';
+    G.acc.mats.flask--;
+    ch.elix = { n: G.MATS.flask.n, until: Date.now() + 120 * 60 * 1000, st: Object.assign({}, G.FLASK_ST) };
+    G.log(`⚗️ Du trinkst ${ch.elix.n}.`, 'sys', 'min'); G.recalc(); G.dirty(); return null;
   };
   // Zauberer oder Kämpfer: welche Werte für den Helden zählen
   G.oilUser = ch => { const w = G.weights(ch); return (w.sp || 0) > (w.ap || 0) + (w.rap || 0); };
-  // Heil- und Manatränke aus dem Proviant: im Notfall, je alle 60 Sek., solange der Proviant wirkt
-  G.potVal = (k, t) => (k === 'hp' ? t * t * 80 + 40 : t * t * 90 + 60);
-  G.potions = ch => {
-    const f = ch.food, t = f && f.until > Date.now() ? f.t || 0 : 0;
-    if (!t || !G.acc.settings.useCons || C.phase !== 'fight' || G.trialOn(ch, 'dry')) return;
-    if (C.hp < G.S.hp * 0.3 && C.potCd <= 0) { const v = G.potVal('hp', t); C.hp = Math.min(G.S.hp, C.hp + v); C.potCd = 60; G.log(`Heiltrank: +${v} Gesundheit`, 'heal'); }
-    if (G.resType() === 'mana' && C.res < G.S.mana * 0.2 && C.mpotCd <= 0) { const v = G.potVal('mp', t); C.res = Math.min(G.S.mana, C.res + v); C.mpotCd = 60; G.log(`Manatrank: +${v} Mana`, 'heal'); }
+  // Tränke: nur im Kampf und nur von Hand. Beide teilen sich die Abklingzeit, also heilen oder zuschlagen
+  G.POT_CD = 60; G.POT_LOW = 0.35;
+  G.POT = { heal: 35, dmg: 20, sec: 15 };
+  G.potion = (ch, id) => {
+    const no = noUse(ch), s = G.STOCK_MAP[id]; if (no) return no;
+    if (!(G.mat(id) > 0)) return `Kein ${s.n} mehr im Beutel.`;
+    if (G.paused) return PAUSED;
+    if (C.phase !== 'fight') return 'Tränke helfen nur im Kampf.';
+    if (C.potCd > 0) return `Der nächste Trank ist in ${Math.ceil(C.potCd)} Sek. bereit.`;
+    if (id === 'pkraft') {
+      C.buffs.pkraft = { n: '💪 Krafttrank', t: G.POT.sec, mods: { dmgPct: G.POT.dmg } }; G.recalc();
+      G.log(`💪 Krafttrank: ${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`, 'sys');
+    } else {
+      const mana = G.resType() === 'mana';
+      if (C.hp >= G.S.hp && !(mana && C.res < G.S.mana)) return 'Dein Held ist noch bei vollen Kräften.';
+      const hp = Math.min(G.S.hp - C.hp, G.S.hp * G.POT.heal / 100), mp = mana ? Math.min(G.S.mana - C.res, G.S.mana * G.POT.heal / 100) : 0;
+      C.hp += hp; C.res += mp; if (hp > 0) C.floats.push({ v: Math.round(hp), kind: 'heal' });
+      G.log(`🧪 Heiltrank: +${G.fmt(hp)} Gesundheit${mp > 0 ? `, +${G.fmt(mp)} Mana` : ''}`, 'heal');
+    }
+    G.acc.mats[id]--; C.potCd = G.POT_CD; G.dirty(); return null;
   };
 })(window.G);

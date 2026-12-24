@@ -205,7 +205,7 @@
     else if (k === 'elite' || k === 'vault') C.pack = [G.makeMob(G.pick(ELITES), L + 1, { elite: 1, hp: 2.1 * f, dmg: 1.05 * fd, xp: 2.4, money: 2 * gm })];
     else {
       const n = k === 'horde' ? 4 : G.ri(2, 3), hp = (k === 'horde' ? 1.2 : V.dTrashHp) / n, dmg = (k === 'horde' ? 0.9 : V.dTrashDmg) / n; C.pack = [];
-      for (let i = 0; i < n; i++) { const m = G.makeMob(k === 'horde' ? 'Höhlenspinne' : G.pick(FOES), L, { elite: 1, hp: hp * f, dmg: dmg * fd, xp: 1.9 / n, money: 1.9 / n * gm }); m.swing = 1.2 + i * 0.5; C.pack.push(m); }
+      for (let i = 0; i < n; i++) { const m = G.makeMob(k === 'horde' ? 'Höhlenspinne' : G.pick(FOES), L, { elite: 1, hp: hp * f, dmg: dmg * fd, xp: 1.9 / n, money: 1.9 / n * gm, long: G.LONG.dun, ld: G.LONG.dunD, lw: 1 }); m.swing = 1.2 + i * 0.5; C.pack.push(m); }
     }
     C.pack.forEach(m => { m.delve = 1; m.xpm *= G.delveXp(r.d); }); C.mob = C.pack[0];
   };
@@ -315,7 +315,7 @@
   // ---------- Prüfungen: freiwillige Erschwernis ab einer Wiedergeburt ----------
   G.TRIAL_DEATHS = 10;
   G.TRIALS = {
-    dry: { n: 'Leere Flaschen', i: '🧪', d: 'Kein Proviant und kein Fläschchen.' },
+    dry: { n: 'Leere Flaschen', i: '🧪', d: 'Kein Proviant, keine Tränke, kein Fläschchen.' },
     plain: { n: 'Schlichtes Gewand', i: '🧥', d: 'Nur Ausrüstung bis grüne Qualität.' },
     foes: { n: 'Raue Welt', i: '👹', d: 'Alle Gegner haben 35 % mehr Gesundheit und 20 % mehr Schaden.' },
     life: { n: 'Zähes Leben', i: '🕯️', d: `Höchstens ${G.TRIAL_DEATHS} Niederlagen bis Stufe 60.` }
@@ -326,12 +326,12 @@
     if (!ch.trial) return; ch.trial.deaths = (ch.trial.deaths || 0) + 1;
     if (ch.trial.id === 'life' && ch.trial.deaths >= G.TRIAL_DEATHS) { G.log('🕯️ Prüfung „Zähes Leben“ gescheitert. Du spielst normal weiter.', 'hurt', 'imp'); G.toast('Prüfung gescheitert.'); delete ch.trial; }
   };
-  G.trialStop = ch => { if (!ch.trial) return; G.log(`Prüfung „${G.TRIALS[ch.trial.id].n}“ abgebrochen.`, 'sys', 'imp'); delete ch.trial; G.recalc(); G.autoEquipInv(ch); G.save(); G.dirty(); };
+  G.trialStop = ch => { if (!ch.trial) return; G.log(`Prüfung „${G.TRIALS[ch.trial.id].n}“ abgebrochen.`, 'sys', 'imp'); delete ch.trial; G.recalc(); G.save(); G.dirty(); };
   G.trialCheck = ch => {
     if (!ch.trial || ch.level < G.MAX_LEVEL) return;
     const id = ch.trial.id, T = G.TRIALS[id]; delete ch.trial; if (!T) return;
     G.acc.trials = G.acc.trials || {}; G.acc.trials[id] = Date.now();
     G.log(`🏵️ Prüfung „${T.n}“ bestanden: +${G.FAME.trial} Ruhm.`, 'lvl', 'imp'); G.toast(`🏵️ Prüfung bestanden: ${T.n}`); G.sfx && G.sfx('ach');
-    G.recalc(); G.autoEquipInv(ch); G.save(); G.dirty();
+    G.recalc(); G.save(); G.dirty();
   };
 })(window.G);

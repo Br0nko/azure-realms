@@ -4,7 +4,7 @@
 const TUT = [
   ['🌍 Willkommen in Azure Realms!', 'Dein Held zieht hinaus in die Welt, kämpft und wird stärker, solange du spielst. Du bestimmst seinen Weg, seine Talente und den rechten Moment für seine mächtigsten Fähigkeiten.'],
   ['⚔️ Kampf', 'Dein Held kämpft von selbst. Tippe eine Fähigkeit an, und er setzt sie sofort ein, gedrückt halten verrät, was sie tut. Leuchtet eine golden, ist sie bereit: Von dir ausgelöst wirkt sie um die Hälfte stärker.'],
-  ['🧍 Held und Taschen', 'Bessere Beute legt dein Held selbst an, Plunder wandert zum Händler. Ein goldener Punkt zeigt, wo etwas auf dich wartet. Mit den ersten Stufen öffnen sich weitere Fenster.'],
+  ['🧍 Held und Taschen', 'Bessere Beute wartet in den Taschen, bis du sie anlegst. Plunder wandert zum Händler. Ein goldener Punkt zeigt, wo etwas auf dich wartet. Mit den ersten Stufen öffnen sich weitere Fenster.'],
   ['❓ Unterwegs', 'Auf Reisen kreuzen manchmal Fremde deinen Weg. Tippe die Begegnung an, um zu antworten. Der Kampf geht weiter, und wer schweigt, verliert nichts.']
 ];
 // Erklärung beim ersten Öffnen eines neuen Fensters
@@ -19,16 +19,19 @@ const TUT_MORE = [
   ['🛡️ Bosse abwehren', 'Am Ende jedes Gebiets wartet ein Boss. Unter den Kämpfern läuft die Zeit bis zu seinem Flächenschaden. Leuchtet eine Schutz- oder Volksfähigkeit blau, tippe sie an und fang den Schlag ab. Danach wankt der Boss: Tippe gleich einen Angriff an, er trifft viel härter. Fällst du, stellst du ihn später erneut.'],
   ['🔗 Aufbauende Talente', 'Manche Talente hängen an einem oberen und öffnen sich, wenn es voll ist. Punkte zurücknehmen ist einmal am Tag gratis.'],
   ['🔀 Spezialisierungen', 'Vier Plätze mit eigenen Talenten und Fähigkeiten. Wechseln kostet nichts: Tippe im Kampf deinen Helden an.'],
-  ['💤 Erholung', 'Ohne dich ruht dein Held und sammelt Erholung. Kehrst du zurück, läuft das Spiel doppelt so schnell, bis sie verbraucht ist.'],
+  ['⏸️ Pause', 'Oben hält ⏸️ das Spiel an, ▶️ setzt es fort. Kampf und Gericht stehen dann still. Umsehen, anlegen und Talente verteilen kannst du trotzdem.'],
+  ['💤 Erholung', 'Ohne dich ruht dein Held und sammelt Erholung. Kehrst du zurück, läuft das Spiel um die Hälfte schneller, bis sie verbraucht ist.'],
   ['⛏️ Tiefe Stollen', 'Sieben zufällige Räume, Beute in einem Beutel. Gehst du rechtzeitig, behältst du alles. Fällst du, bleibt die Hälfte zurück.'],
   ['🏵️ Prüfungen', 'Auf Stufe 60 kann dein Held neu beginnen. Eine Prüfung macht den Weg schwerer, bringt aber Ruhm für alle Helden.']
 ];
+const TUT_PROV = ['🍲 Vorräte', 'Unter deinen Fähigkeiten hängt dein Gürtel. 🍲 öffnet den Beutel: Ein Gericht wirkt 30 Minuten, und du wählst, wofür. 🧪 heilt sofort und leuchtet grün, wenn es eng wird. 💪 macht dich kurz stärker, am besten, wenn ein Boss wankt. Nach einem Trank dauert es eine Minute bis zum nächsten.'];
 const introHead = (t, s) => mHead(t.slice(0, t.indexOf(' ')), t.slice(t.indexOf(' ') + 1), s);
 // Hinweise zur rechten Zeit: [Zeile im Kampffenster, wann, Text]
 const HINTS = {
   snd: ['Klänge für Kampf und Beute', () => !G.acc.settings.sound],
   taps: ['So setzt du Fähigkeiten ein', ch => ch.level >= 2, () => TUT[1]],
   gear: ['So funktioniert deine Beute', ch => ch.level >= 4, () => TUT[2]],
+  prov: ['So nutzt du deine Vorräte', ch => ch.level >= 3 && G.mat('pheal') > 0, () => TUT_PROV],
   guard: ['So wehrst du den Gebietsboss ab', ch => { const q = G.curQuest(ch); return q && q.type === 'boss' && G.zoneBoss(G.ZONE_MAP[ch.loc.id]).mech; }, () => TUT_MORE[0]]
 };
 UI.hint = ch => {
@@ -162,7 +165,7 @@ const ACT = {
       <div class="small muted">${S.z ? `Die Stücke liegen in Truhen aus ${G.esc(G.chestPlace(S.z))}, auch im schweren Gebiet auf Stufe 60.` : S.id === 'tief' ? 'Jede Trophäe liegt in der Truhe ihres Dungeons oder Raids. Sie steht manchmal nach einem vollständigen Durchgang bereit.' : 'Jedes Stück liegt in Truhen aus seinem Startgebiet, auch im schweren Gebiet auf Stufe 60.'} Gold- und Silbertruhen enthalten öfter eines.</div>
       <div class="btns"><button data-act="close">Schließen</button></div>`);
   },
-  trBuy: v => { const ch = G.char(), o = G.trader(ch).off[+v], e = G.traderBuy(ch, +v); UI.toast(e || (o.s === 'angelegt' ? 'Gekauft und angelegt!' : 'Gekauft!')); UI.close(); },
+  trBuy: v => { const ch = G.char(), o = G.trader(ch).off[+v], e = G.traderBuy(ch, +v); UI.toast(e || 'Gekauft! Liegt in deinen Taschen.'); UI.close(); },
   trRoll: () => { const e = G.traderRoll(G.char()); UI.toast(e || 'Der Händler zeigt dir andere Waren.'); },
   statAll: v => { UI.statAll = !!v; },
   workTab: v => { UI.workTab = v; },
@@ -185,7 +188,7 @@ const ACT = {
     const ch = G.char(), r = (ch.qrew || [])[0]; if (!r) return UI.close();
     const wgt = G.weights(ch);
     UI.modal(`${mHead('🎁', 'Belohnung wählen', `${G.esc(r.b)}, ${G.esc(r.z)}`)}<div class="small muted mb4">Du bekommst eines dieser drei Teile.</div>
-      ${r.items.map((it, i) => { const u = G.upgradeSlot(ch, it); return `<div class="shoprow">${itemTile(it)}${itemText(ch, it, wgt, { up: u, all: 1 })}<span class="eqlv"><button class="sm ${u ? 'pri' : ''}" data-act="rewTake" data-v="${i}">Nehmen</button></span></div>`; }).join('')}
+      ${r.items.map((it, i) => { const u = G.upgradeSlot(ch, it); return `<div class="shoprow">${itemTile(it)}${itemText(ch, it, wgt, { up: u, all: 1 })}<span class="eqlv"><button class="sm" data-act="rewTake" data-v="${i}">Nehmen</button></span></div>`; }).join('')}
       <div class="btns"><button data-act="close">Später</button></div>`);
   },
   rewTake: v => { const ch = G.char(), e = G.takeChoice(ch, +v); UI.toast(e || 'Belohnung erhalten.'); if (!e) { if (ch.qrew.length) ACT.rewOpen(); else UI.close(); } },
@@ -209,11 +212,11 @@ const ACT = {
     const myRed = Math.min(0.75, m.armor / (m.armor + 400 + 85 * S.L));
     const d = m.L - ch.level;
     const miss = G.missChance('melee', d, S), smiss = G.missChance('spell', d, S);
-    const mech = [];
+    const mech = [], aoeNow = m.mech ? (m.mech.aoe || 0) * (1 + Math.min(1, (m.mech.up || 0) * (m.aoeHit || 0))) : 0;
     if (m.magic) mech.push('✨ <b>Zauberwirker</b>: Schaden ignoriert deine Rüstung (dafür 15 % schwächer), du kannst nicht ausweichen.');
     if (m.mech) {
       mech.push(`😡 <b>Wutanfall</b> nach ${m.mech.enrage} Sek. Kampf: +150 % Schaden.${m.enraged ? ' <span class="bad">Aktiv!</span> Eine angetippte Schutzfähigkeit bremst ihn kurz.' : ` Noch ${Math.ceil(m.mech.enrage - m.age)} Sek.`}`);
-      if (m.mech.aoe) mech.push(`💥 <b>Flächenschaden</b> alle 15 Sek.: ${Math.round(m.mech.aoe * 100)} % deiner Gesundheit (≈ ${G.fmt(S.hp * m.mech.aoe)}), ignoriert Rüstung. Tippe kurz vorher eine Schutz- oder deine Volksfähigkeit an: Sie wehrt 80 % ab. Danach wankt er ${G.STAG_SEC} Sek., und dein nächster angetippter Angriff trifft mit ${G.dec(G.STAG_X, 1)}-fachem Schaden.`);
+      if (m.mech.aoe) mech.push(`💥 <b>Flächenschaden</b> alle 15 Sek.: ${Math.round(aoeNow * 100)} % deiner Gesundheit (≈ ${G.fmt(S.hp * aoeNow)}), ignoriert Rüstung. Tippe kurz vorher eine Schutz- oder deine Volksfähigkeit an: Sie wehrt 80 % ab.${m.mech.up ? ` Jede Welle, die dich voll trifft, macht die nächste um ${Math.round(m.mech.up * 100)} % stärker.` : ''} Danach wankt er ${G.STAG_SEC} Sek., und dein nächster angetippter Angriff trifft mit ${G.dec(G.STAG_X, 1)}-fachem Schaden.`);
       if (m.mech.phase) mech.push(`⚠️ <b>Zweite Phase</b> unter 50 % Gesundheit: +30 % Schaden.${m.phase2 ? ' <span class="bad">Aktiv!</span>' : ''}`);
     }
     const others = C.pack.filter(x => x !== m && x.hp > 0);
@@ -269,9 +272,8 @@ const ACT = {
   drill: v => { const ch = G.char(), it = findIt(ch, v); if (!it) return; const err = G.drill(ch, it); UI.toast(err || '🔩 Neuer Sockel gebohrt!'); if (!err) ACT.itMore(v); },
   // Werkstatt und Vorräte
   orderCat: v => { UI.orderCat = v; },
-  order: v => { const [cat, qi] = v.split('|'), err = G.orderMake(G.char(), cat, +qi); UI.toast(err || '⚒️ Fertig! Liegt in deinen Taschen oder ist angelegt.'); },
+  order: v => { const [cat, qi] = v.split('|'), err = G.orderMake(G.char(), cat, +qi); UI.toast(err || '⚒️ Fertig! Liegt in deinen Taschen.'); },
   gemCut: v => { const err = G.gemCut(G.char(), v); UI.toast(err || `💎 ${G.MATS[v].n} geschliffen.`); },
-  stockBuy: v => { const err = G.stockBuy(G.char(), v, 1); UI.toast(err || 'Gekauft.'); },
   salvAll: () => { const ch = G.char(), l = surplus(ch, bagUps(ch)).filter(G.canSalvage); let n = 0; l.forEach(it => { n += G.salvage(ch, it, true); }); UI.toast(l.length ? `${l.length} Teile zerlegt: +${n} ✨ Essenz.` : 'Nichts Überflüssiges zum Zerlegen.'); },
   bountySwap: v => { const e = G.bountySwap(G.char(), v); UI.toast(e || 'Neuer Steckbrief.'); },
   petSk: v => { const [l, k] = v.split('|'); G.setPetSk(G.char(), +l, k); },
@@ -299,6 +301,7 @@ const ACT = {
   newChar: () => { UI.creating = true; },
   cancelCreate: () => { UI.creating = false; },
   create: () => {
+    G.paused = false;
     const name = (UI.cc.name || '').trim().replace(/\s+/g, ' '), no = t => { UI.toast(t); UI.keepView = true; $('ccname').focus(); };
     if (name.length < 2) return no(name ? 'Der Name braucht mindestens 2 Zeichen.' : 'Gib deinem Helden noch einen Namen.');
     if (nameTaken(name)) return no('So heißt schon einer deiner Helden.');
@@ -347,7 +350,7 @@ const ACT = {
   },
   sockOpen: v => {
     const ch = G.char(), it = findIt(ch, v); if (!it) return;
-    const gems = Object.keys(G.acc.mats).filter(k => k.startsWith('gem_') && G.acc.mats[k] > 0 && (!G.isMeta(k) || it.slot === 'head'));
+    const gems = Object.keys(G.acc.mats).filter(k => k.startsWith('gem_') && G.acc.mats[k] > 0 && (!G.isMeta(k) || it.slot === 'head')).sort((a, b) => G.gemScore(ch, b) - G.gemScore(ch, a)); // der nützlichste zuerst
     const rows = it.sock.map((g, i) => `<div class="kvh">Sockel ${i + 1}</div><div class="small">${g ? `${G.esc(G.MATS[g.id].n)} <span class="muted">(wird ersetzt)</span>` : '<span class="muted">leer</span>'}</div>
       <div class="btns">${gems.map(k => `<button class="sm" data-act="sockSet" data-v="${it.id}|${i}|${k}">${G.esc(G.MATS[k].n)} ×${G.acc.mats[k]}<br><span class="small">${G.isMeta(k) ? G.fxDesc(G.META[k].fx) : Object.entries(G.gemSt(k)).map(([s, n]) => `+${n} ${G.STAT_N[s]}`).join('')}</span></button>`).join('') || '<span class="small muted">Keine Edelsteine. Sie fallen bei Bossen, oder du lässt sie beim Händler in der Werkstatt schleifen.</span>'}</div>`).join('') + (it.slot === 'head' ? info(`👁️ Meister-Edelsteine passen nur in Kopfteile. Ihr Effekt wirkt, sobald in deiner übrigen Ausrüstung mindestens ${G.META_NEED} weitere Edelsteine stecken. Sie fallen selten bei Raid-Bossen, oder du lässt sie auf Stufe 60 beim Händler in der Werkstatt schleifen.`) : '');
     UI.modal(`${mHead('💎', 'Sockel', qn(it))}${rows}<div class="btns ibtns"><button data-act="itMore" data-v="${it.id}">Zurück</button><button data-act="close">Schließen</button></div>`);
@@ -355,18 +358,34 @@ const ACT = {
   sockSet: v => { const [id, i, g] = v.split('|'); const ch = G.char(), it = findIt(ch, id); if (!it) return; const err = G.socket(ch, it, +i, g); UI.toast(err || 'Edelstein eingesetzt.'); if (!err) ACT.sockOpen(id); },
   upItem: v => {
     const ch = G.char(), it = findIt(ch, v); if (!it) return;
-    const err = G.upgradeItem(ch, it); UI.toast(err || (G.lastMw ? `🌟 Meisterwerk! +${it.up} wirkt doppelt.` : `Aufgewertet auf +${it.up}!`));
+    const err = G.upgradeItem(ch, it); UI.toast(err || (G.lastMw ? `🥇 Meisterwerk! +${it.up} wirkt doppelt.` : `Aufgewertet auf +${it.up}!`));
     if (!err) ACT.itMore(v);
   },
   petType: v => { const ch = G.char(); ch.petType = v; G.recalc(); },
   // Fähigkeit im Kampf selbst einsetzen; Dauereffekte zeigen ihre Erklärung
+  pause: () => { G.setPause(!G.paused); UI.toast(G.paused ? '⏸️ Pause' : '▶️ Weiter geht’s'); UI.render(); },
   abUse: v => {
     if (G.ABIL[v].pre) return ACT.abInfo(v);
     const e = G.useAb(G.char(), v); if (e) UI.toast(e);
     UI.keepView = true; if (UI.tab === 'combat') updateCombat(G.char());
   },
   callBoss: () => { G.callBoss(G.char()); },
+  // Beutel mit allen Vorräten: Gericht wählen, Tränke ansehen, auffüllen
+  supBag: () => { const ch = G.char(); UI.modal(`${mHead('🍲', 'Vorräte', ch.food && G.foodOn(ch) ? `${ch.food.n}: noch ${G.dur((ch.food.until - Date.now()) / 1000)}` : 'Gerade wirkt kein Gericht')}${supRows(ch)}
+    <div class="btns">${supFill(ch)}<button data-act="close">Schließen</button></div>`); },
+  // Benutzen: aus dem Gürtel (_food öffnet den Beutel) oder aus einer Liste
+  supUse: v => {
+    const ch = G.char(), id = v.replace('_', ''); if (id === 'food') return ACT.supBag();
+    const s = G.STOCK_MAP[id], e = s.k === 'food' ? G.eat(ch, id) : s.k === 'pot' ? G.potion(ch, id) : G.drinkFlask(ch);
+    if (e && s.k === 'pot' && !G.mat(id)) { UI.toast(e); return ACT.supBag(); }
+    UI.toast(e || { food: `${s.i} ${s.n} wirkt ${G.dur(G.FOOD_SEC)}`, pot: `${s.i} ${s.n}!`, flask: '⚗️ Das Fläschchen wirkt 2 Std.' }[s.k]);
+    if (v[0] !== '_' && modalOpen()) ACT.supBag();
+    if (UI.tab === 'combat') updateCombat(ch);
+  },
+  supBuy: v => { const ch = G.char(), e = G.stockBuy(ch, v, 1); UI.toast(e || `${G.STOCK_MAP[v].n} gekauft.`); if (modalOpen()) ACT.supBag(); },
+  supFill: () => { const ch = G.char(), n = G.fillStock(ch); UI.toast(n ? `${n} ${n === 1 ? 'Vorrat' : 'Vorräte'} nachgekauft.` : 'Nicht genug Gold.'); if (modalOpen()) ACT.supBag(); },
   abInfo: v => {
+    if (v[0] === '_') return ACT.supBag();
     const ch = G.char(), a = G.ABIL[v], p = G.abPreview(ch, a), st = G.C.abStats[a.n];
     const pas = G.isPassive(v), race = a.cls === 'race', has = G.learned(ch).includes(v), act = G.bar(ch).includes(v), pos = G.bar(ch).indexOf(v) + 1;
     const nr = has ? G.nextRank(ch, a) : null, gain = nr ? rankGain(ch, a, nr) : '', cur = (ch.cond || {})[v];
@@ -407,7 +426,7 @@ const ACT = {
       ess: ['Entsteht beim Zerlegen von Ausrüstung ab Grün, dazu aus Silber- und Goldtruhen.', 'Aufwerten ab +6, Verzaubern, blaue und epische Bestellungen, Edelsteine'],
       core: ['Von Raid-Bossen und Dungeon-Bossen ab Stufe 58.', 'Glut-Verzauberungen, epische Bestellungen, Meister-Edelsteine, Fläschchen'] }[k];
     UI.modal(`${mHead(MAT_ICON[m.cat] || '📦', G.esc(m.n), `Vorrat ${G.fmt(G.acc.mats[k] || 0)}`)}
-      ${W ? `<div class="kvh">Herkunft</div><div class="small">${W[0]}</div><div class="kvh">Gebraucht für</div><div class="small">${W[1]}</div>` : `<div class="small">${/^gem_|^meta_/.test(k) || m.cat === 'Edelstein' ? 'Für einen Sockel. Einsetzen am Gegenstand unter „Verbessern“.' : 'Wird von selbst genutzt. Nachschub gibt es beim Händler unter Vorräte.'}</div>`}
+      ${W ? `<div class="kvh">Herkunft</div><div class="small">${W[0]}</div><div class="kvh">Gebraucht für</div><div class="small">${W[1]}</div>` : `<div class="small">${/^gem_|^meta_/.test(k) || m.cat === 'Edelstein' ? 'Für einen Sockel. Einsetzen am Gegenstand unter „Verbessern“.' : 'Nutzt du im Kampffenster unter deinen Fähigkeiten. Nachschub gibt es beim Händler unter Vorräte.'}</div>`}
       <div class="btns"><button data-act="close">Schließen</button></div>`);
   },
   // Rückblick nach einer Niederlage gegen einen Boss: Zahlen und bis zu drei Tipps
@@ -416,9 +435,10 @@ const ACT = {
     const tips = [];
     if (r.tp > 0) tips.push(`🌳 Du hast ${r.tp} freie Talentpunkte. Verteile sie zuerst.`);
     if (r.aoe && r.waves && r.ok < r.waves) tips.push(`🛡️ Du hast ${r.ok} von ${r.waves} Flächenschäden abgewehrt. Tippe kurz vor der Welle, wenn „Abwehren!“ erscheint, eine Schutz- oder deine Volksfähigkeit an.`);
-    if (r.enraged) tips.push(`😡 Der Wutanfall kam nach ${r.enrage} Sek. Für mehr Schaden: starke Fähigkeiten selbst zünden, Ausrüstung verbessern, Proviant dabeihaben.`);
+    if (r.enraged) tips.push(`😡 Der Wutanfall kam nach ${r.enrage} Sek. Für mehr Schaden: starke Fähigkeiten selbst zünden, Krafteintopf essen und den Krafttrank nehmen, wenn der Boss wankt.`);
     if (r.left <= 15) tips.push('🎯 Das war knapp. Ein neuer Versuch klappt oft schon.');
     if (r.run) tips.push('📖 Im Dungeon wird der Boss bei jedem neuen Versuch etwas schwächer.');
+    if (G.mat('pheal') > 0) tips.push('🧪 Du hast noch Heiltränke. Leuchtet die Flasche grün, tippe sie an.');
     if (!tips.length) tips.push('⚔️ Bessere Ausrüstung, Talente für mehr Überlebensfähigkeit oder ein Gebiet mehr Erfahrung helfen.');
     const share = r.fin > 0 ? Math.round(r.aoeIn / r.fin * 100) : 0;
     UI.modal(`${mHead('📋', 'Rückblick', G.esc(r.n))}
@@ -471,7 +491,7 @@ const ACT = {
     UI.modal(`${mHead('⇅', 'Ansicht', 'Gilt für Inventar und Bank')}
       ${pick('Sortieren nach', '', [['q', 'Qualität'], ['kind', 'Art'], ['lvl', 'Stufe'], ['val', 'Wert']].map(([k, n]) => [UI.bagS === k, 'bagOpt', 's|' + k, n]))}
       ${pick('Darstellung', '', [[g, 'bagOpt', 'v|1', 'Raster'], [!g, 'bagOpt', 'v|0', 'Liste']])}
-      ${setRow('⚙️', 'Beute-Regeln', 'Automatisch anlegen und verkaufen', '<button class="sm" data-act="offGo" data-v="settings|loot">Öffnen</button>')}
+      ${setRow('⚙️', 'Beute-Regeln', 'Was mit neuer Beute passiert', '<button class="sm" data-act="offGo" data-v="settings|loot">Öffnen</button>')}
       <div class="btns"><button class="pri" data-act="close">Fertig</button></div>`);
   },
   bagOpt: v => { const [k, x] = v.split('|'); if (k === 's') UI.bagS = x; else G.acc.settings.bagView = +x; ACT.bagOpts(); },
