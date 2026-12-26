@@ -126,19 +126,27 @@ const ACT = {
   selLock: () => { const l = G.char().inv.filter(x => UI.sel.has(x.id) && x.k !== 'junk' && x.k !== 'bag'), on = l.some(x => !x.lock); l.forEach(x => { if (on) x.lock = 1; else delete x.lock; }); UI.toast(!l.length ? 'Plunder und Taschen lassen sich nicht schützen.' : on ? `${l.length} geschützt.` : 'Schutz aufgehoben.'); UI.sel = new Set(); G.save(); },
   // Schatztruhen, Händler, Questbelohnung, Meilensteine
   chestOpen: (v, el, all) => {
-    const r = G.openChests(G.char(), v, all || (v || '').startsWith('z:')); if (!r.n) return UI.toast(r.full ? 'Schaffe erst Platz in den Taschen.' : 'Keine Truhe da.');
+    // Meldungen und Klänge zum Inhalt erst zeigen, wenn die Truhe offen ist
+    const late = [], T = G.toast, X = G.sfx, best = G.acc.chests.filter(c => !v || (v.startsWith('z:') ? c.z === v.slice(2) : c.t === v)).map(c => c.t);
+    let r; G.toast = (...a) => late.push(() => G.toast(...a)); G.sfx = (...a) => late.push(() => G.sfx(...a));
+    try { r = G.openChests(G.char(), v, all || (v || '').startsWith('z:')); } finally { G.toast = T; G.sfx = X; }
+    if (!r.n) return UI.toast(r.full ? 'Schaffe erst Platz in den Taschen.' : 'Keine Truhe da.');
     const left = G.acc.chests.length, from = Object.keys(r.from);
     const sub = from.length === 1 ? `aus ${G.esc(G.chestPlace(from[0]))}` : `aus ${from.length} Orten`;
-    // Sammelstücke zuerst: neue in Gold, doppelte gehen an einen Sammler
-    const cur = r.curios.map(x => { const S = G.CURIO_SET_MAP[x.c.set]; return line(x.c.i, x.dup ? `<b>${G.esc(x.c.n)}</b><br><span class="small muted">Schon in der Sammlung, an einen Sammler verkauft</span>` : `<b class="gold">${G.esc(x.c.n)}</b><br><span class="small ${x.done ? 'good' : 'gold'}">${x.done ? `✓ ${S.n} vollständig: +${G.FAME.set} Ruhm` : `Neues Sammelstück · ${S.n} ${x.n}/${x.of}`}</span>`); }).join('');
+    // Neue Sammelstücke zuerst, doppelte in einer Zeile am Ende
+    const cur = r.curios.filter(x => !x.dup).map(x => { const S = G.CURIO_SET_MAP[x.c.set]; return line(x.c.i, `<b class="gold">${G.esc(x.c.n)}</b><br><span class="small ${x.done ? 'good' : 'gold'}">${x.done ? `✓ ${S.n} vollständig: +${G.FAME.set} Ruhm` : `Neues Sammelstück · ${S.n} ${x.n}/${x.of}`}</span>`); }).join('');
+    const dups = r.curios.filter(x => x.dup), dup = dups.length ? `<div class="srow"><span>${dups.length === 1 ? `${dups[0].c.i} ${G.esc(dups[0].c.n)}` : `${dups.length} doppelte Sammelstücke`}<br><span class="small muted">Schon in der Sammlung, im Gold enthalten</span></span><b>+${G.money(dups.reduce((n, x) => n + x.dup, 0))}</b></div>` : '';
     const ct = (v && G.CHESTS[v]) || (r.n === 1 && G.CHESTS[r.t]), more = v && G.acc.chests.some(c => (v.startsWith('z:') ? c.z === v.slice(2) : c.t === v));
-    UI.modal(`${mHead(ct ? ct.i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : ct ? ct.n : 'Truhe geöffnet', sub, '', { tc: ct ? 'q' + ct.q : '' })}
+    const show = () => { late.forEach(f => f()); UI.modal(`<div class="chres">${mHead(ct ? ct.i : '🧰', r.n > 1 ? `${r.n} Truhen geöffnet` : ct ? ct.n : 'Truhe geöffnet', sub, '', { tc: ct ? 'q' + ct.q : '' })}
       ${cur}
       ${r.items.sort((a, b) => b.it.q - a.it.q).map(({ it, s }) => `<div class="shoprow">${itemTile(it)}${itemText(G.char(), it, G.weights(G.char()), { r: `<span class="small nw ${s === 'angelegt' ? 'good' : 'muted'}">${s}</span>` })}</div>`).join('')}
-      <div class="srow"><span>Gold</span><b>+${G.money(r.gold)}</b></div>${Object.entries(r.mats).map(([k, n]) => `<div class="srow"><span>${G.esc(G.MATS[k].n)}</span><b>+${n}</b></div>`).join('')}
-      ${r.full ? '<div class="offnote">Taschen voll. Schaffe Platz für die übrigen Truhen.</div>' : ''}
-      <div class="btns">${left && !r.full ? `<button class="pri" data-act="${more ? 'chestOpen' : 'chestAll'}" data-v="${more ? v : ''}">${more ? 'Nächste öffnen' : 'Übrige öffnen'}</button>` : ''}<button data-act="close">Schließen</button></div>`);
+      <div class="srow"><span>Gold</span><b>+${G.money(r.gold)}</b></div>${Object.entries(r.mats).map(([k, n]) => `<div class="srow"><span>${G.esc(G.MATS[k].n)}</span><b>+${n}</b></div>`).join('')}${dup}
+      ${r.full ? '<div class="offnote">Taschen voll. Schaffe Platz für die übrigen Truhen.</div>' : ''}</div>
+      <div class="btns">${left && !r.full ? `<button class="pri" data-act="${more ? 'chestOpen' : 'chestAll'}" data-v="${more ? v : ''}">${more ? 'Nächste öffnen' : 'Übrige öffnen'}</button>` : ''}<button data-act="close">Schließen</button></div>`); };
+    const q = Math.max(1, ...r.items.map(x => x.it.q)), fresh = r.curios.some(x => !x.dup);
+    chestStage(r.n === 1 ? r.t : ['gold', 'silver', 'wood'].find(t => best.includes(t)), r.n, q >= 4 || !fresh ? `var(--q${q})` : 'var(--gold)', show, () => late.forEach(f => f()));
   },
+  chestSkip: () => UI.chestGo && UI.chestGo(),
   chestAll: () => ACT.chestOpen('', null, true),
   // Alle Dauerboni für alle Helden, nach Quelle
   permFx: () => {
@@ -396,7 +404,7 @@ const ACT = {
       <div class="small">${(tidy(p.lines).map(l => `<div>${l}</div>`).join('') + (p.aoe ? '<div class="muted">Trifft alle Gegner der Gruppe.</div>' : '')) || '<div class="muted">Keine direkte Wirkung</div>'}</div>` : ''}
       ${has && !a.pre && (G.isStrong(v) || G.isGuard(v)) ? `<div class="kvh">Wenn du sie selbst antippst</div><div class="small">${G.isStrong(v) ? '<div>✋ Wirkt um die Hälfte länger oder stärker.</div>' : ''}${G.isGuard(v) ? `<div>🛡️ Wehrt ${G.GUARD_SEC} Sek. lang Flächenschaden ab (80 % weniger) und bremst den Wutanfall eines Bosses.</div>` : ''}</div>` : ''}
       ${nr ? `<div class="offnote unit"><span>Nächster Rang${gain ? `: ${gain}` : ''}</span><button class="sm" data-act="train" data-v="${v}|m" ${G.acc.money < nr.cost ? 'disabled' : ''}>${G.money(nr.cost)}</button></div>` : ''}
-      ${has && st && st.n ? `<div class="kvh">Diese Sitzung</div>${tiles([[G.fmt(st.n), 'Treffer'], [G.fmt(st.sum / st.n), 'im Schnitt'], [Math.round(st.crit / st.n * 100) + ' %', 'kritisch'], [G.dec(abShare(a), 0) + ' %', 'Schadensanteil']], 'off')}` : ''}
+      ${has && st && st.n ? `<div class="kvh">Diese Sitzung</div>${tiles([[G.fmt(st.n), 'Treffer'], [G.fmt(st.sum / st.n), 'im Schnitt'], [Math.round(st.crit / st.n * 100) + ' %', 'kritisch'], [G.dec(abShare(a), 0) + ' %', 'Schadensanteil']], 'off')}` : ''}
       ${has && !pas ? `<div class="kvh">Wann benutzen?</div><select class="w100" data-act-change="abCond" data-v="${v}" aria-label="Wann benutzen">${[['', 'Immer, wenn es passt']].concat(Object.entries(G.CONDS).map(([k, c]) => [k, c.n])).map(([k, n]) => `<option value="${k}" ${(cur || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>` : ''}
       <div class="btns">${!has || pas || race ? '' : act ? `<button data-act="barRemove" data-v="${v}">Ins Zauberbuch legen</button>` : `<button class="pri" data-act="barAdd" data-v="${v}">${G.bar(ch).length < G.BAR_MAX ? 'Aktivieren' : 'Tauschen'}</button>`}<button data-act="close">Schließen</button></div>`);
   },
@@ -442,7 +450,7 @@ const ACT = {
     if (!tips.length) tips.push('⚔️ Bessere Ausrüstung, Talente für mehr Überlebensfähigkeit oder ein Gebiet mehr Erfahrung helfen.');
     const share = r.fin > 0 ? Math.round(r.aoeIn / r.fin * 100) : 0;
     UI.modal(`${mHead('📋', 'Rückblick', G.esc(r.n))}
-      ${tiles([[r.left + ' %', 'Boss übrig'], [secTxt(r.age), 'Kampfdauer'], [r.aoe ? `${r.ok}/${r.waves}` : '–', 'abgewehrt']], 'off')}
+      ${tiles([[r.left + ' %', 'Boss übrig'], [secTxt(r.age), 'Kampfdauer'], [r.aoe ? `${r.ok}/${r.waves}` : '–', 'abgewehrt']], 'off')}
       ${r.aoe && r.fin ? `<div class="small muted mt4 mb6">Flächenschaden war ${share} % des erlittenen Schadens.</div>` : ''}
       <div class="kvh">Das hilft</div>${tips.slice(0, 3).map(t => `<div class="small mt4 mb4">${t}</div>`).join('')}
       <div class="btns"><button class="pri" data-act="close">Verstanden</button></div>`);
@@ -540,6 +548,7 @@ const ACT = {
   ptG: v => { UI.ptG = +v; },
   equip: v => {
     const [id, s] = v.split('|'); const ch = G.char(), it = ch.inv.find(x => x.id === id);
+    if (it && G.legFull(ch, it, s)) { UI.toast(G.legOf(ch).some(p => p.id === it.leg) ? 'Diese Kraft trägst du schon.' : `Höchstens ${G.LEG_MAX} legendäre Kräfte zugleich: Lege zuerst eine ab.`); return; }
     if (it) { const up = G.upgradeSlot(ch, it); if (up && up[0] === s && up[2]) G.equipUp(ch, it, up); else G.equip(ch, it, s); }
     UI.close();
     // Letztes bessere Teil angelegt: wieder alles zeigen statt einer leeren Liste
@@ -573,7 +582,7 @@ const ACT = {
       const r = row('DPS', p.dps[0], p.dps[1], x => G.dec(x, 1)) + row('Gesundheit', p.hp[0], p.hp[1], G.fmt) + row('Rüstung', p.armor[0], p.armor[1], G.fmt);
       prev = `<div class="kvh">Mit einem weiteren Punkt</div>${r || '<div class="small muted">Wirkt nur in bestimmten Situationen, deshalb ändern sich deine Grundwerte nicht.</div>'}`;
     }
-    UI.modal(`${mHead(talIcon(t), t.n, `${tree.n}${t.fx.grant ? ' · neue Fähigkeit' : t.cap ? ' · Endtalent' : t.xor ? ' · entweder-oder' : G.isMechTal(t) ? ' · besonderer Effekt' : ''}`, `<span class="eqlv">${pips(rank, t.max)}<span class="small muted" style="font-size:12px;margin-top:3px">Rang ${rank}/${t.max}</span></span>`)}
+    UI.modal(`${mHead(talIcon(t), t.n, `${tree.n}${t.fx.grant ? ' · neue Fähigkeit' : t.cap ? ' · Endtalent' : t.xor ? ' · entweder-oder' : G.isMechTal(t) ? ' · besonderer Effekt' : ''}`, `<span class="eqlv">${pips(rank, t.max)}<span class="small muted mt2">Rang ${rank}/${t.max}</span></span>`)}
       <div class="talcmp">${rank ? `<div class="on"><span>${rank >= t.max ? 'Höchster Rang' : 'Jetzt'}</span>${talFx(t, rank)}</div>` : ''}${rank < t.max ? `<div><span>${rank ? 'Nächster Rang' : 'Rang 1'}</span>${talFx(t, rank + 1)}</div>` : ''}</div>
       ${q && !why ? `<div class="small muted mt6">🔗 Baut auf ${q.n} auf.</div>` : ''}${t.kids.map(k => `<div class="small muted mt6">🔗 Voll ausgebaut öffnet es <b>${G.TAL[k].n}</b>: ${talFx(G.TAL[k], 1)}</div>`).join('')}
       ${(t.xor || []).map(x => `<div class="small muted mt6">⚖️ Entweder dieses Talent oder <b>${G.TAL[x].n}</b>: ${talFx(G.TAL[x], 1)}</div>`).join('')}

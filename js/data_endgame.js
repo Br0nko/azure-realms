@@ -579,7 +579,7 @@
     // Meisterwerk: mit etwas Glück doppelte Wirkung dieser Stufe
     const mw = G.chance(G.MASTERWORK);
     it.upB = Math.round((it.upB + c.pct / 100 * (mw ? 2 : 1)) * 1000) / 1000;
-    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🥇 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
+    if (mw) { it.mw = (it.mw || 0) + 1; G.log(`🥇 Meisterwerk! ${G.esc(it.base ? it.base.n : it.n)} +${c.next} gewinnt doppelt (+${c.pct * 2} %).`, 'lvl', 'imp'); }
     G.lastMw = mw; G.stat('upg', 1);
     const b = it.base, f = 1 + it.upB;
     it.up = c.next;
@@ -658,6 +658,7 @@
   G.audioInit = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } };
   // Töne: [Höhe in Hz, Beginn, Dauer, Lautstärke, Wellenform, Höhe am Ende]
   const SFX = {
+    chest: [[150, 0.3, 0.06, 0.5, 'square'], [170, 0.48, 0.06, 0.5, 'square'], [320, 0.72, 0.05, 0.7, 'square'], [220, 0.76, 0.4, 0.8, 'triangle', 660]],
     lvl: [[392, 0, 0.3, 0.7, 'triangle'], [523, 0.1, 0.3, 0.8, 'triangle'], [659, 0.2, 0.3, 0.9, 'triangle'], [784, 0.32, 0.9, 1, 'triangle'], [1047, 0.32, 1.1, 0.8], [1319, 0.46, 1, 0.45]],
     lvl10: [[262, 0, 0.35, 0.8, 'triangle'], [392, 0.12, 0.35, 0.8, 'triangle'], [523, 0.24, 0.35, 0.9, 'triangle'], [659, 0.36, 0.35, 0.9, 'triangle'], [523, 0.52, 1.5, 0.8, 'triangle'], [784, 0.52, 1.5, 0.9, 'triangle'], [1047, 0.52, 1.7, 0.9], [1568, 0.7, 1.4, 0.4]],
     epic: [[880, 0], [1175, 0.08], [1568, 0.16, 0.7]],

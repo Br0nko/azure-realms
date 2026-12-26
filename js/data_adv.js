@@ -205,7 +205,7 @@
     else if (k === 'elite' || k === 'vault') C.pack = [G.makeMob(G.pick(ELITES), L + 1, { elite: 1, hp: 2.1 * f, dmg: 1.05 * fd, xp: 2.4, money: 2 * gm })];
     else {
       const n = k === 'horde' ? 4 : G.ri(2, 3), hp = (k === 'horde' ? 1.2 : V.dTrashHp) / n, dmg = (k === 'horde' ? 0.9 : V.dTrashDmg) / n; C.pack = [];
-      for (let i = 0; i < n; i++) { const m = G.makeMob(k === 'horde' ? 'Höhlenspinne' : G.pick(FOES), L, { elite: 1, hp: hp * f, dmg: dmg * fd, xp: 1.9 / n, money: 1.9 / n * gm, long: G.LONG.dun, ld: G.LONG.dunD, lw: 1 }); m.swing = 1.2 + i * 0.5; C.pack.push(m); }
+      for (let i = 0; i < n; i++) { const m = G.makeMob(k === 'horde' ? 'Höhlenspinne' : G.pick(FOES), L, { elite: 1, hp: hp * f, dmg: dmg * fd, xp: 1.9 / n, money: 1.9 / n * gm, long: G.LONG.heroH, ld: G.LONG.dunD, lw: 1 }); m.swing = 1.2 + i * 0.5; C.pack.push(m); }
     }
     C.pack.forEach(m => { m.delve = 1; m.xpm *= G.delveXp(r.d); }); C.mob = C.pack[0];
   };

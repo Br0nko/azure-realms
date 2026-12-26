@@ -84,7 +84,8 @@
   // ---------- Dungeons: Lohn für den ersten Abschluss (je Charakter und Leben) ----------
   G.FIRST_XP = 0.25; // Anteil an der Erfahrung einer ganzen Stufe
   G.firstXp = L => Math.round(G.xpNeed(Math.min(G.MAX_LEVEL - 1, L)) * G.FIRST_XP);
-  G.runLevel = (ch, d) => (d.raid ? G.MAX_LEVEL : G.clamp(ch.level, d.lv[0], d.lv[1]));
+  // Heroisch bringt jeden Dungeon auf Stufe 60
+  G.runLevel = (ch, d) => (d.raid || G.heroTier(ch, d.id) > 0 ? G.MAX_LEVEL : G.clamp(ch.level, d.lv[0], d.lv[1]));
   G.firstClear = (ch, r) => {
     const d = r.d, F = ch.dfirst || (ch.dfirst = {}); if (F[d.id]) return;
     const blue0 = G.orderOk && G.orderOk(ch, G.ORDER_Q[1]);
@@ -254,14 +255,15 @@
     const zMiss = G.CURIO_SETS.filter(S => S.z && !G.curioDone(S)).sort((a, b) => G.curioCount(b) - G.curioCount(a))[0];
     const mastN = G.MAST_Z.filter(z => G.mastDone(z.id)).length;
     const hx = Math.max(0, ...Object.values(ch.hmax || {})), T = G.tower(ch), D = G.delve(ch);
+    const leg = l => { const n = G.legMiss(ch, l); return n ? `🌠 ${n} legendäre ${n === 1 ? 'Kraft' : 'Kräfte'} noch nicht gefunden` : ''; };
     // Jeder Modus hat seine Rolle (r): wofür er sich lohnt
     const g = [
-      { id: 'path', i: '🏰', n: 'Dungeons auf Stufe 60', r: 'Erste Ausrüstung für den Raid', s: P.steps[0].ok ? '✓ alle geschafft' : `${cnt(P.steps[0])} geschafft`, ok: P.steps[0].ok, go: 'map|dungeon' },
-      { id: 'raid', i: '🐉', n: 'Raids', r: 'Set-Teile und die beste Ausrüstung', s: P.steps[1].ok ? '✓ beide bezwungen' : `${cnt(P.steps[1])} bezwungen`, ok: P.steps[1].ok, go: 'map|raid' },
+      { id: 'path', i: '🏰', n: 'Dungeons auf Stufe 60', r: 'Erste Ausrüstung für den Raid', s: P.steps[0].ok ? '✓ alle geschafft' : `${cnt(P.steps[0])} geschafft`, ok: P.steps[0].ok, go: 'map|dungeon', x: leg(G.DUNGEONS) },
+      { id: 'raid', i: '🐉', n: 'Raids', r: 'Set-Teile und die beste Ausrüstung', s: P.steps[1].ok ? '✓ beide bezwungen' : `${cnt(P.steps[1])} bezwungen`, ok: P.steps[1].ok, go: 'map|raid', x: leg(G.RAIDS) },
       { id: 'saga', i: '📖', n: 'Heldensagen', r: 'Relikte und Ruhm', s: sagaOpen ? `${sagaOpen} noch nie vollendet` : pathOpen > 0 ? `${pathOpen} Relikte noch offen` : epiOpen ? `${epiOpen} Epiloge offen` : '✓ alles erreicht', ok: !sagaOpen && !pathOpen && !epiOpen, go: 'map|saga', x: sagaLife ? `${sagaLife} in diesem Leben offen` : '' },
       { id: 'curio', i: '🏺', n: 'Sammlung', r: 'Ruhm', s: `${have}/${G.CURIO_N} Stücke, ${G.CURIO_SETS.length - setsOpen.length}/${G.CURIO_SETS.length} Sammlungen`, ok: !setsOpen.length, go: 'fame|curio', x: zMiss ? `Am nächsten dran: ${G.chestPlace(zMiss.z)} (${G.curioCount(zMiss)}/${zMiss.items.length})` : '' },
       { id: 'mast', i: '🗺️', n: 'Gebietsmeisterschaft', r: 'Ruhm und Vorteile im Gebiet', s: `${mastN}/${G.MAST_Z.length} Gebiete gemeistert`, ok: mastN >= G.MAST_Z.length, go: 'map|zone' },
-      { id: 'hero', i: '☠️', n: 'Heroische Stufen', r: 'Bessere Ausrüstung', s: hx ? `bis +${hx} frei` : 'nach dem ersten Abschluss', ok: false, go: 'map|dungeon' },
+      { id: 'hero', i: '☠️', n: 'Heroische Stufen', r: 'Bessere Ausrüstung, auch für Legendäre', s: hx ? `bis +${hx} frei` : '🔒 nach Sieg auf Stufe 60', ok: false, go: 'map|dungeon' },
       { id: 'delve', i: '⛏️', n: 'Tiefe Stollen', r: 'Rohstoffe und Edelsteine', s: D.best ? `Rekord Tiefe ${D.best}` : 'noch nicht betreten', ok: false, go: 'map|delve' },
       { id: 'tower', i: '🗼', n: 'Turm', r: `Ruhm: +${G.FAME.tower} je 10 Etagen`, s: T.best ? `Rekord Etage ${T.best}` : 'noch nicht betreten', ok: false, go: 'map|tower' },
       { id: 'reb', i: '✦', n: 'Wiedergeburt', r: 'Ahnenpunkte für den Ahnenbaum', s: `jetzt +${G.prestigePoints(ch)} ✦`, ok: false, go: 'fame|prestige' }

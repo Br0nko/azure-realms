@@ -94,6 +94,27 @@
   };
 
   const mod = k => ((G.S.mod[k] || 0) / 100);
+  // ---------- Legendäre Kräfte ----------
+  // Werkzeuge für G.POWERS (data_power.js). Ihr Schaden löst nichts Weiteres aus
+  const legSide = (x, name, v, kind) => { v = Math.round(v); if (!x || !(x.hp > 0) || !(v > 0)) return; x.hp -= v; trackSide(name, v); if (x === C.mob && kind !== 'side') G.float(v, kind === 'auto' ? 'auto' : 'leg', kind !== 'auto'); };
+  const X = {
+    now: () => C.clock || 0, hp: () => C.hp / G.S.hp, has: id => !!C.buffs[id], n: () => C.pack.filter(x => x.hp > 0).length, maxRes: () => G.maxRes(),
+    // Schaden, den der Held in so vielen Sekunden anrichtet
+    pow: sec => { const S = G.S; if (S.legDps === undefined) S.legDps = G.estDps(G.char(), S); return S.legDps * sec; },
+    hit: (name, v, kind) => legSide(C.mob, name, v, kind),
+    hitAll: (name, v) => { for (const x of C.pack) legSide(x, name, v); },
+    others: (name, v) => { for (const x of C.pack) if (x !== C.mob) legSide(x, name, v); },
+    heal: (p, name) => { if (C.hp <= 0) return; const v = Math.min(G.S.hp - C.hp, G.S.hp * p); if (v < 1) return; C.hp += v; G.log(name, 'heal', 'ab', { v: Math.round(v) }); G.float('+' + Math.round(v), 'heal', true); },
+    buff: (id, n, t, mods) => { const b = C.buffs[id]; if (b && b.n === n) { b.t = t; return; } C.buffs[id] = { n, t, mods }; G.recalc(); },
+    shield: (id, n, t, p) => { C.buffs[id] = { n, t, mods: {}, absorb: G.S.hp * p }; },
+    off: id => { if (C.buffs[id]) { delete C.buffs[id]; G.recalc(); } },
+    stun: (id, n, t) => { if (C.mob) C.mob.deb[id] = { n, t, mods: { stun: 1 } }; },
+    res: v => { C.res = Math.min(G.maxRes(), C.res + v); }, combo: () => { C.combo = 5; }, potion: () => { C.potCd = 0; },
+    cdr: s => { for (const id in C.cds) if (G.ABIL[id]) C.cds[id] = Math.max(0.01, C.cds[id] - s); },
+    say: t => G.float(t, 'leg', true)
+  };
+  function leg(ev, x) { const l = G.S && G.S.leg; if (l) for (const p of l) if (p.on && p.on[ev]) p.on[ev](X, x || {}, (C.pw = C.pw || {})[p.id] || (C.pw[p.id] = {})); }
+  G.legEv = leg;
   const debSum = k => { let s = 0; if (C.mob) for (const id in C.mob.deb) s += C.mob.deb[id].mods[k] || 0; return s; };
   const debHas = k => C.mob && Object.values(C.mob.deb).some(d => d.mods[k]);
 
@@ -169,7 +190,7 @@
   }
   function onCrit(dmg, ab) {
     G.sfx('crit');
-    const S = G.S;
+    const S = G.S; if (S.leg) leg('crit');
     const rs = mod('critResPct'); if (rs > 0) C.res = Math.min(G.maxRes(), C.res + G.maxRes() * rs);
     talHaste('t_crit', '⚡ Rausch', 6, 'critHastePct');
     const h = mod('critHealPct'); if (h > 0 && C.hp > 0) regain(dmg * h);
@@ -188,7 +209,9 @@
     if (!ab || C.buffs.clear) return;
     const ch = mod('clearCh'); if (ch > 0 && Math.random() < ch) C.buffs.clear = { n: '✨ Freizauber', t: 10, mods: {} };
   }
-  let extraLock = false, echoLock = false;
+  let extraLock = false, echoLock = false, castV = 0; // castV: Schaden der laufenden Fähigkeit
+  // Kräfte, die den Treffer selbst verändern
+  const legPre = (ab, shot) => { if (!G.S.leg || procLock) return 1; const x = { ab, shot, foe: C.mob, mul: 1 }; leg('pre', x); return x.mul; };
   function abName(ab) { return ab && G.ABIL[ab] ? G.ABIL[ab].n : 'Angriff'; }
   // Schadensstatistik der Sitzung (pro Fähigkeit bzw. Quelle)
   // Schaden ohne eigenen Treffer (über Zeit, Vergeltung …): im Log am Ende des Kampfes als Summe
@@ -205,7 +228,7 @@
   function deal(dmg, name, crit, school, cat) {
     const m = C.mob; if (!m) return;
     if (cx > 1 && !procLock && cat !== 'auto') { dmg = Math.round(dmg * cx); cxHit += dmg; }
-    m.hp -= dmg;
+    m.hp -= dmg; if (!procLock && cat !== 'auto') castV += dmg;
     track(name, dmg, crit);
     const ls = mod('leechPct'); if (ls > 0 && C.hp > 0) C.hp = Math.min(G.S.hp, C.hp + dmg * ls);
     // Talente: ein Teil des Schadens springt auf die anderen Gegner über
@@ -254,8 +277,9 @@
     if (crit) dmg *= 2 + mod('critDmg');
     const A = m.armor * (1 - Math.min(0.9, mod('armorPen')));
     dmg *= 1 - Math.min(0.75, A / (A + 400 + 85 * S.L));
-    dmg = Math.max(1, Math.round(dmg));
+    dmg = Math.max(1, Math.round(dmg * legPre(ab, !canDodge)));
     deal(dmg, name, crit, 'phys', cat);
+    if (G.S.leg && !procLock) leg('hit', { v: dmg, ab, shot: !canDodge });
     linger('venom', 'Klingengift', dmg * mod('venomPct'));
     if (crit) onCrit(dmg, ab);
     onAbilityHit(ab);
@@ -270,8 +294,9 @@
     const crit = rollCrit(S.scrit);
     let dmg = amount * dmgMult(school, ab) * hitLuck();
     if (crit) dmg *= 1.5 + mod('critDmg');
-    dmg = Math.max(1, Math.round(dmg));
+    dmg = Math.max(1, Math.round(dmg * legPre(ab)));
     deal(dmg, name, crit, school);
+    if (G.S.leg && !procLock) leg('hit', { v: dmg, ab });
     linger('after', 'Qual', dmg * mod('afterPct'));
     if (crit) onCrit(dmg, ab);
     onAbilityHit(ab);
@@ -358,7 +383,7 @@
     heal: (base, coef) => healSelf((base + G.S.sp * coef) * hb, abName(c.ab)),
     dot: (id, total, dur, school, o) => {
       if (!C.mob) return;
-      total *= dmgMult(school, c.ab) * (1 + mod('dotPct')) * cx * hb; if (cx > 1) cxHit += Math.round(total);
+      total *= dmgMult(school, c.ab) * (1 + mod('dotPct')) * cx * hb; if (cx > 1) cxHit += Math.round(total); castV += total;
       C.mob.dots[id] = { n: abName(c.ab), per: total / dur, t: dur, tick: 1, ls: (o && o.ls) || 0 };
     },
     hot: (id, total, dur) => {
@@ -617,9 +642,11 @@
     // Abklingzeit zuerst setzen, damit ein kritischer Treffer sie zurücksetzen kann
     if (a.cd) C.cds[a.id] = a.cd * (1 - Math.min(0.5, mod('cdrPct')));
     hb = strong ? G.HAND_X : 1;
-    const foe = C.mob, cs2 = hand && foe && (stagNow(foe) || (stag && stag === foe.stagN && !foe.stagUsed)); cx = cs2 ? G.STAG_X : 1; cxHit = 0;
+    const foe = C.mob, cs2 = hand && foe && (stagNow(foe) || (stag && stag === foe.stagN && !foe.stagUsed)); cx = cs2 ? G.STAG_X * (S.leg ? S.leg.reduce((x, p) => x * (p.stagX || 1), 1) : 1) : 1; cxHit = 0; castV = 0;
+    const cp = a.cp ? C.combo : 0;
     try { a.fx(c); } finally { hb = 1; cx = 1; freeNow = false; }
-    if (cs2 && cxHit > 0) { foe.stag = 0; foe.stagUsed = 1; G.sesAdd('counter', 1); G.stat('counter', 1); G.float('Gegenstoß!', 'heal', true); G.log(`💫 <b>Gegenstoß</b> mit ${a.n}: ${G.fmt(cxHit)} Schaden`, 'lvl', 'ab'); }
+    if (cs2 && cxHit > 0) { foe.stag = 0; foe.stagUsed = 1; G.sesAdd('counter', 1); G.stat('counter', 1); G.float('Gegenstoß!', 'heal', true); G.log(`💫 <b>Gegenstoß</b> mit ${a.n}: ${G.fmt(cxHit)} Schaden`, 'lvl', 'ab'); leg('counter'); }
+    if (S.leg && !a.pre) { if (C.mob) leg('cast', { a, v: castV, cp }); if (G.isGuard(a.id)) leg('guard'); }
     if (S.mod.ohAbility && a.r && C.mob) { const ow = G.offWeapon(ch); if (ow) weaponAttack(ow, 1, 0, false, null, 'Nebenhand', true, 'auto'); }
     if (hand) {
       C.handAt = { id: a.id, n: (C.handAt ? C.handAt.n : 0) + 1 };
@@ -754,10 +781,13 @@
   // Lange Kämpfe: Gegner halten mehr aus, damit Zeit zum Eingreifen bleibt. a, b: Verlängerung nach Stufe; dun, boss: Anteil für Dungeon-Gruppen und -Bosse.
   // d, dunD, heroD, bossD: Schaden als Hochzahl (positiv = schwächer, negativ = stärker), je für Gebiete, Dungeon-Gruppen, heroische Gruppen und Bosse
   // Dafür zählt jeder mehr (longW): Erfahrung, Gold, Beute und Ruf je Kampf. Quests verlangen entsprechend weniger Gegner
-  G.LONG = { a: 1.3, b: 1.7, w: 0.45, d: -0.8, dun: 0.8, boss: 0.6, dunD: -1.2, heroD: 0.7, bossD: 0.3 };
+  G.LONG = { a: 1.3, b: 1.7, leg: 0.8, w: 0.45, d: -0.8, dun: 1, hi: 0.3, heroH: 0.8, boss: 0.6, dunD: -1.2, heroD: 0.7, bossD: 0.3 };
   // Anteil der Verlängerung für Dungeon-Bosse: heroische Gegner halten schon von sich aus mehr aus
   G.longBoss = N => G.LONG.boss * Math.max(0, 1 - (N || 0) / 5);
-  G.longF = L => G.LONG.a + G.LONG.b * G.clamp((L - 3) / 27, 0, 1);
+  // leg: Ausgleich für die legendären Kräfte, die es ab etwa Stufe 20 gibt
+  G.longF = L => G.LONG.a + G.LONG.b * G.clamp((L - 3) / 27, 0, 1) + G.LONG.leg * G.clamp((L - 20) / 15, 0, 1);
+  // Dungeon-Gruppen: ab Stufe 45 zusätzlich zäher, weil Helden dort am schnellsten stärker werden
+  G.dunHi = L => 1 + G.LONG.hi * G.clamp((L - 45) / 10, 0, 1);
   G.longW = L => Math.pow(G.longF(L), G.LONG.w);
   // o.long: Anteil der Verlängerung (1 = gewöhnlicher Gegner, Elite weniger, Bosse gar nicht)
   G.makeMob = (n, L, o) => {
@@ -798,7 +828,7 @@
         const n = d.raid ? 3 : G.ri(2, 3), hp = (d.raid ? V.rTrashHp * P.hp : V.dTrashHp) / n, dmg = (d.raid ? V.rTrashDmg * P.dmg : V.dTrashDmg) / n;
         C.pack = [];
         for (let i = 0; i < n; i++) {
-          const mob = G.makeMob(G.pick(d.trash), r.L, { elite: 1, hp, dmg, xp: 1.9 / n, money: 1.9 / n * (1 + 0.1 * r.N), long: G.LONG.dun, ld: r.N ? G.LONG.heroD : G.LONG.dunD, lw: 1, hero });
+          const mob = G.makeMob(G.pick(d.trash), r.L, { elite: 1, hp: hp * (d.raid || r.N ? 1 : G.dunHi(r.L)), dmg, xp: 1.9 / n, money: 1.9 / n * (1 + 0.1 * r.N), long: r.N ? G.LONG.heroH : G.LONG.dun, ld: r.N ? G.LONG.heroD : G.LONG.dunD, lw: 1, hero });
           mob.swing = 1.2 + i * 0.6;
           C.pack.push(mob);
         }
@@ -866,7 +896,7 @@
     const d = G.DUNGEON_MAP[id], ch = G.char();
     const steps = [];
     d.bosses.forEach((b, i) => { for (let k = 0; k < d.packs; k++) steps.push({ type: 'trash' }); steps.push({ type: 'boss', b: i }); });
-    const L = d.raid ? 60 : G.clamp(ch.level, d.lv[0], d.lv[1]);
+    const L = G.runLevel(ch, d);
     C.run = { d, steps, i: 0, L, N: G.heroTier(ch, id), sum: { xp: 0, gold: 0, dur: 0, items: [], t0: Date.now() } };
     if (!silent) G.log(`🏰 Du betrittst ${d.n}${C.run.N ? ` (Heroisch +${C.run.N})` : ''}.`, 'sys');
   };
@@ -894,7 +924,7 @@
       if (bm.saga) G.sagaLost(ch, bm);
       if (bm.questBoss) { const s = ch.q[ch.loc.id]; if (s) { s.l = (s.l || 0) + 1; s.w = 15 * s.l; } G.UI && !G.quiet && G.UI.toast(`Besiegt. ${tip}`); }
     }
-    C.want = null; C.callBoss = 0;
+    C.want = null; C.callBoss = 0; leg('lost');
     if (C.qx) G.questFail(ch, 'Du wurdest besiegt.');
     C.mob = null; C.pack = [];
     G.sfx && G.sfx('death');
@@ -1002,7 +1032,7 @@
         if (C.carry) { if (C.carry.L >= ch.level - 10) Object.assign(m.dots, C.carry.dots); C.carry = null; }
         // Vor einem Boss mit Flächenschaden ist die Volksfähigkeit immer bereit
         if (m.mech && m.mech.aoe && G.racial(ch)) delete C.cds[G.racial(ch)];
-        fightOpen(m);
+        fightOpen(m); leg('foe');
       }
       return;
     }
@@ -1010,7 +1040,7 @@
     // --- Kampf ---
     const m = C.mob;
     if (!m) { C.phase = 'travel'; C.t = 1; return; }
-    m.age += dt;
+    m.age += dt; C.clock = (C.clock || 0) + dt; if (S.leg) leg('tick', { dt });
     // Nur was dieser Held wirklich einsetzt, die Liste gilt für den ganzen Kampf
     if (C.showM !== m) { C.showM = m; C.showL = G.rotationOrder(ch).filter(id => SHOW.has(id)); }
     for (const id of C.showL) C.rdy[id] = C.cds[id] > 0 ? 0 : (C.rdy[id] || 0) + dt;
@@ -1039,7 +1069,7 @@
           if (petOn && !C.pet.dead) C.pet.hp -= Math.round(C.pet.max * m.mech.aoe * (par ? 1 - G.GUARD_DR : 1));
           if (par) G.log(`🛡️ Flächenschaden abgewehrt (statt ${G.fmt(full)})`, 'heal', 'mob', { v: -v });
           else G.log('💥 Flächenschaden', v > 0 ? 'hurt' : 'miss', 'mob', { v: v > 0 ? v : 'absorbiert' });
-          if (par) { G.float('Abgewehrt', 'heal', true); G.sfx('guard'); }
+          if (par) { G.float('Abgewehrt', 'heal', true); G.sfx('guard'); leg('parry'); }
           if (v > 0) G.float('-' + v, 'hurt'); else if (!par) G.float('Absorbiert', 'pmiss');
         }
       }
@@ -1142,6 +1172,7 @@
   function guardEnd() { const b = C.buffs[C.guardAb]; if (b && b.mods.dmgTakenPct <= -60) b.t = Math.min(b.t, 2); }
   // Talente: statt zu sterben, einmal alle 3 Min. mit etwas Leben stehen bleiben
   function cheat() {
+    if (G.S.leg) { const x = {}; leg('lethal', x); if (x.saved) { C.hp = Math.round(G.S.hp * x.saved); G.log('🐻 Du weigerst dich zu fallen.', 'heal', 'imp'); G.float('Unbeugsam!', 'heal', true); return true; } }
     const v = mod('cheatPct'); if (!(v > 0) || C.cds.cheat > 0) return false;
     C.cds.cheat = 180; C.hp = Math.round(G.S.hp * v);
     G.log('🕯️ Du entgehst knapp einer Niederlage.', 'heal', 'imp'); G.sesAdd('cheat', 1);
@@ -1149,10 +1180,12 @@
   }
 
   function absorb(dmg) {
+    const full = dmg;
     for (const id in C.buffs) {
       const b = C.buffs[id];
       if (b.absorb > 0 && dmg > 0) { const a = Math.min(b.absorb, dmg); b.absorb -= a; dmg -= a; }
     }
+    if (full > dmg && G.S.leg) leg('absorb', { v: full - dmg });
     return dmg;
   }
 
@@ -1226,12 +1259,13 @@
       const kh = mod('killHealPct'); if (kh > 0 && C.hp > 0) C.hp = Math.min(G.S.hp, C.hp + G.S.hp * kh);
       talHaste('t_kill', '⚡ Siegesschwung', 8, 'killHastePct');
       const kr = mod('killResPct'); if (kr > 0) C.res = Math.min(G.maxRes(), C.res + G.maxRes() * kr);
+      leg('kill', { m });
       G.onKill(ch, m);
       C.ses.kills++;
       if (ch.loc.id !== loc || C.phase !== 'fight') { fightClose(C.pack.length ? 'left' : 'won'); return true; } // weitergereist
     }
     if (C.pack.length) {
-      if (!C.mob || C.mob.hp <= 0) { C.mob = C.pack[0]; C.combo = 0; }
+      if (!C.mob || C.mob.hp <= 0) { C.mob = C.pack[0]; C.combo = 0; leg('foe'); }
       return true;
     }
     endFight(ch);
@@ -1304,7 +1338,7 @@
     if (C.potCd > 0) return `Der nächste Trank ist in ${Math.ceil(C.potCd)} Sek. bereit.`;
     if (id === 'pkraft') {
       C.buffs.pkraft = { n: '💪 Krafttrank', t: G.POT.sec, mods: { dmgPct: G.POT.dmg } }; G.recalc();
-      G.log(`💪 Krafttrank: ${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`, 'sys');
+      G.log(`💪 Krafttrank: ${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`, 'sys');
     } else {
       const mana = G.resType() === 'mana';
       if (C.hp >= G.S.hp && !(mana && C.res < G.S.mana)) return 'Dein Held ist noch bei vollen Kräften.';

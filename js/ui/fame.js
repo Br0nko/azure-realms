@@ -1,6 +1,6 @@
 // Fenster Ruhm: Wiedergeburt, Ruhm (mit Ruf und Erfolgen), Sammlung
 function viewFame(ch) {
-  const tabs = [['glory', '🌟 Ruhm' + (G.fameChOpen() ? '<span class="dot"></span>' : '')], ['curio', '🏺 Sammlung'], ['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL && G.endGoals(ch).rec.id === 'reb' ? '<span class="dot"></span>' : '')]];
+  const tabs = [['glory', '🌟 Ruhm' + (G.fameChOpen() ? '<span class="dot"></span>' : '')], ['curio', '🏺 Sammlung' + (G.legWait(ch) ? '<span class="dot"></span>' : '')], ['prestige', '✦ Wiedergeburt' + (ch.level >= G.MAX_LEVEL && G.endGoals(ch).rec.id === 'reb' ? '<span class="dot"></span>' : '')]];
   if (!{ prestige: 1, glory: 1, curio: 1 }[UI.sub.fame]) UI.sub.fame = 'glory';
   return subTabs('fame', tabs) + { prestige: viewPrestige, glory: viewGlory, curio: viewCurio }[UI.sub.fame](ch);
 }
@@ -9,7 +9,7 @@ function viewGlory(ch) {
   const pts = G.famePts(), lv = G.fameLv(), per = G.FAME.per, into = Math.max(0, pts - lv * per), nx = G.fameNext(), src = G.fameSources(), got = G.FAME_M.filter(m => lv >= m.lv).length, chOpen = G.fameChOpen();
   const bar = (n, c) => `<div class="fill"><div style="width:${pct(n, c)}%"></div></div>`;
   const prog = `<div class="panel">${h3(`Ruhm-Stufe ${lv}`, `${into}/${per} bis Stufe ${lv + 1}`)}${bar(into, per)}
-    <div class="small">Jede Stufe: <span class="gold">+1 % Erfahrung und Gold</span> für alle Helden.</div>
+    <div class="small">Jede Stufe: <span class="gold">+1 % Erfahrung und Gold</span> für alle Helden.</div>
     ${nx ? `<div class="small">Nächster Meilenstein auf Stufe ${nx.lv}: <b class="gold">${nx.n}</b>, ${G.fameMsDesc(nx)}</div>` : '<div class="small good">Alle Meilensteine erreicht.</div>'}
     <div class="btns">${chOpen ? '<button class="sm pri" data-act="sheet" data-v="Meilensteine">Meilenstein wählen</button>' : ''}<button class="sm" data-act="permFx">✦ Alle Dauerboni</button></div></div>`;
   const srcP = `<div class="panel">${h3('Woher Ruhm kommt', `${pts} von ${G.fameMax()}`)}${src.map(s => `<div class="curow" data-act="goSub" data-v="${s.go}">${line(s.i, `<b>${s.n}</b> <span class="${s.p >= s.max ? 'good' : 'muted'}">${s.p}/${s.max}</span><br><span class="small muted">${s.d}</span>`, '<span class="chev">›</span>')}</div>`).join('')}</div>`;
@@ -33,13 +33,16 @@ function viewGlory(ch) {
 // Sammlung: Stücke aus Truhen, jedes Stück und jede volle Sammlung gibt Ruhm
 function viewCurio() {
   const have = Object.keys(G.curios()).filter(id => G.CURIO[id]).length, full = G.CURIO_SETS.filter(G.curioDone).length, F = G.FAME;
-  const top = `<div class="panel">${h3('Sammlung', `${have} von ${G.CURIO_N} Stücken`)}${fillBar(have, G.CURIO_N)}
-    <div class="small"><span class="gold">🌟 +${have * F.curio + full * F.set} Ruhm</span> <span class="muted">· +${F.curio} je Stück, +${F.set} je volle Sammlung</span></div></div>`;
-  const rows = G.CURIO_SETS.map(S => {
+  // Eine Kachel je Sammlung: Ort, Zähler und die Stücke selbst (fehlende bleiben leer)
+  const card = S => {
     const k = G.curioCount(S), n = S.items.length, ok = k >= n, where = S.z ? G.chestPlace(S.z) : S.id === 'heimat' ? 'Startgebiete' : 'Dungeons und Raids';
-    return `<div class="curow" data-act="curioSet" data-v="${S.id}">${line(S.i, `<b>${S.n}</b> <span class="${ok ? 'good' : 'muted'}">${k}/${n}</span><br><span class="small ${ok ? 'good' : 'gold'}">${ok ? '✓ ' : ''}🌟 +${G.FAME.set} Ruhm</span> <span class="small muted">· 📍 ${where}</span>`, '<span class="chev">›</span>')}</div>`;
-  }).join('');
-  return top + `<div class="panel">${h3('Sammlungen', `${full} von ${G.CURIO_SETS.length} vollständig`)}${rows}</div>` + help([
+    return `<button class="cuset ${ok ? 'done' : ''} ${n > 4 ? 'two' : ''}" data-act="curioSet" data-v="${S.id}"><span class="cuh"><b>${G.esc(where)}</b><span class="${ok ? 'good' : 'muted'}">${ok ? '✓ ' : ''}${k}/${n}</span></span><span class="cui">${S.items.map(c => G.curioHas(c.id) ? `<i class="has">${c.i}</i>` : '<i></i>').join('')}</span></button>`;
+  };
+  const sets = `<div class="panel">${h3('Sammelstücke', `${have} von ${G.CURIO_N}`)}${fillBar(have, G.CURIO_N)}
+    <div class="small"><span class="gold">🌟 +${have * F.curio + full * F.set} Ruhm</span> <span class="muted">· +${F.curio} je Stück, +${F.set} je volle Sammlung (${full} von ${G.CURIO_SETS.length})</span></div>
+    <div class="cugrid mt8">${G.CURIO_SETS.map(card).join('')}</div></div>`;
+  return legPanel(G.char()) + sets + help([
+    ['Buch der Legenden', `Jede legendäre Kraft gehört zu einem bestimmten Boss. Jeder Sieg über ihn ohne Fund erhöht die Chance beim nächsten Mal. Höchstens ${G.LEG_MAX} Kräfte wirken zugleich. Auch gefundene Legendäre fallen wieder, mit anderen Nebenwerten: Du wählst, welche du behältst. Heroische Stufen (+${G.LEG_HERO} je Stufe) und Raids (bis +${G.LEG_RAID}) erhöhen auf Stufe ${G.MAX_LEVEL} dauerhaft das Itemlevel dieser Kraft. Was du einmal gefunden hast, steht für immer im Buch: Ab Stufe ${G.LEG_LVL} schmiedet es die Werkstatt für jeden passenden Helden neu, auch nach einer Wiedergeburt.`],
     ['Woher', 'Sammelstücke stecken in Truhen. Jede Truhe stammt aus dem Gebiet oder Dungeon, in dem du sie findest, und enthält nur Stücke von dort.'],
     ['Truhen', 'Holztruhen enthalten selten ein Stück, Silbertruhen oft, Goldtruhen fast immer. Fehlende Stücke kommen bevorzugt. Doppelte kauft ein Sammler gegen Gold.'],
     ['Dungeons', 'Nach einem vollständigen Durchgang steht manchmal eine Truhe im Schatzraum, mit Beute des Dungeons und seiner Trophäe. Auf höheren heroischen Stufen öfter, im Raid immer.'],
@@ -50,7 +53,7 @@ function viewCurio() {
 const PT_ICON = { xp: '📖', gold: '🪙', rest: '🍞', gather: '🧺', drop: '🍀', power: '⚔️', vigor: '❤️', offline: '🌙', stats: '💪', bags: '🎒', start: '🚀', craft: '⚒️', ride: '🐎', tower: '🗼', offline2: '💤', bags2: '👜', power2: '🌋' };
 const PT_GROUP = [['Kampf', ['power', 'vigor', 'stats', 'power2', 'tower']], ['Fortschritt', ['xp', 'start', 'rest', 'ride', 'offline', 'offline2']], ['Beute & Besitz', ['gold', 'drop', 'gather', 'craft', 'bags', 'bags2']]];
 // Was bei der Wiedergeburt bleibt und was verloren geht (Ansicht und Bestätigung)
-const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank samt Inhalt</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm und Relikte</span><span>Dein Bild in der Ahnenhalle</span></div>
+const rebirthLists = () => `<div class="rebx"><div><b class="good">✓ Bleibt</b><span>Gold und Materialien</span><span>Bank samt Inhalt</span><span>Reittier</span><span>Paragon und Turm-Rekord</span><span>Ruf, Erfolge, Vermächtnis</span><span>Truhen und Sammlung</span><span>Ruhm, Relikte, Buch der Legenden</span><span>Dein Bild in der Ahnenhalle</span></div>
     <div><b class="bad">✕ Wird zurückgesetzt</b><span>Stufe und alle Talente</span><span>Angelegte Ausrüstung</span><span>Taschen samt Inhalt</span><span>Quests und Sagen</span><span>Offene Belohnungen</span><span>Ränge beim Lehrer</span></div></div>`;
 function rebirthNext(ch) {
   const n = (ch.prestige || 0) + 1;
@@ -125,7 +128,7 @@ function repHtml(ch) {
     return `<div class="panel repcard ${cur === r.id ? 'cur' : ''}"><div class="rephead"><span class="eqic">${r.i}</span><span class="eqtx"><b>${r.n}</b><br><span class="small muted">${r.d}</span></span><span class="eqlv"><b class="rr${x.r}">${x.n}</b>${cur === r.id ? '<span class="pill gold">sammelst du gerade</span>' : `<button class="linkbtn" data-act="goSub" data-v="map|${go[0]}">Zu den ${go[1]} ›</button>`}</span></div>
       <div class="seg4">${seg}</div>
       <div class="unit small muted"><span>${x.r < 4 ? `Noch ${G.fmt(x.need - x.cur)} bis ${R[x.r + 1][1]}` : 'Höchster Rang erreicht'}</span><span>${x.r < 4 ? `${G.fmt(x.cur)} / ${G.fmt(x.need)}` : ''}</span></div>
-      <div class="perks">${perk(2, G.fxDesc(r.fx))}${perk(3, `Bestellungen −${G.REP_OFF[3]} % Gold · 🌟 +${G.FAME.rep3} Ruhm`)}${perk(4, `Bestellungen −${G.REP_OFF[4]} % Gold · 🌟 +${G.FAME.rep4 - G.FAME.rep3} Ruhm`)}</div>
+      <div class="perks">${perk(2, G.fxDesc(r.fx))}${perk(3, `Bestellungen −${G.REP_OFF[3]} % Gold · 🌟 +${G.FAME.rep3} Ruhm`)}${perk(4, `Bestellungen −${G.REP_OFF[4]} % Gold · 🌟 +${G.FAME.rep4 - G.FAME.rep3} Ruhm`)}</div>
       <div class="small muted">Gilt für: ${r.slots.map(k => G.CAT_N[k]).join(', ')}</div>
       <button class="sm wide" data-act="goSub" data-v="shop|work">⚒️ Zur Werkstatt ›</button></div>`;
   });

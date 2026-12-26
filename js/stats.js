@@ -74,6 +74,9 @@
     for (const k in cons) flat[k] = (flat[k] || 0) + cons[k];
     if (ch.food && ch.food.fx && ch.food.until > Date.now()) add(ch.food.fx, 1);
     if (buffs) for (const id in buffs) if (buffs[id].mods) add(buffs[id].mods, 1);
+    // Legendäre Kräfte (höchstens zwei); feste Werte sofort, alles andere im Kampf
+    let leg = G.legOf ? G.legOf(ch) : null; if (leg && !leg.length) leg = null;
+    if (leg) for (const p of leg) if (p.fx) add(p.fx, 1);
 
     // Talente, die an der Bewaffnung hängen
     const mainW = ch.eq.main, offW = ch.eq.off;
@@ -106,7 +109,7 @@
     const hpRegen = (prim.spi / 15) * (1 + (mod.regenPct || 0) / 100);
     return {
       L, prim, ap, rap, hp, mana, crit, scrit, dodge, armor, sp: Math.round(flat.sp + prim.spi * (mod.spiSp || 0) / 100 + hp * (mod.hpSp || 0) / 100 + (cls.caster && !form ? Math.max(0, int - 20) * G.INT_SP : 0)), hit: flat.hit + (mod.hitAdd || 0),
-      haste: flat.haste + (mod.hastePct || 0), hasteGear: flat.haste, regen, hpRegen, mod, form
+      haste: flat.haste + (mod.hastePct || 0), hasteGear: flat.haste, regen, hpRegen, mod, form, leg
     };
   };
 

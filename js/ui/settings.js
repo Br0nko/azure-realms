@@ -56,7 +56,7 @@ function setShow() {
   const nd = perm === 'none' ? 'Dein Browser unterstützt keine Benachrichtigungen.' : perm === 'denied' ? '<span class="bad">Im Browser blockiert. Erlaube sie dort für diese Seite.</span>' : 'Nur wenn das Spiel im Hintergrund läuft: Stufenaufstieg, epische Beute, volle Taschen, Erfolge.';
   return [['Anzeige', `<div class="panel">${h3('Anzeige und Ton')}
       ${setSw('floats', '💥', 'Schwebende Schadenszahlen', 'Zeigt Treffer und Heilung über den Kämpfern.')}
-      ${setSw('anim', '🤺', 'Bewegungen im Kampf', 'Kleine Stöße bei Treffern, Aufblitzen bei kritischen Treffern, Auftritt der Bosse.')}
+      ${setSw('anim', '🤺', 'Bewegungen', 'Kleine Stöße bei Treffern, Aufblitzen bei kritischen Treffern, Auftritt der Bosse, Öffnen der Truhen.')}
       ${setSw('sound', '🔊', 'Soundeffekte', 'Kritische Treffer, Siege, Beute, Bosse, Stufenaufstieg.')}
       ${setRow('🎚️', 'Lautstärke', `<span id="volt">${s.volume} %</span>`, `<input type="range" min="0" max="100" step="10" value="${s.volume}" data-act-change="volume" data-vol="1" aria-label="Lautstärke" ${s.sound ? '' : 'disabled'}>`, 0, !s.sound)}</div>`],
     ['Hinweise', `<div class="panel">${h3('Hinweise und Hilfe')}

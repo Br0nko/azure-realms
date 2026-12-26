@@ -56,12 +56,13 @@ function viewGear(ch) {
       ['Werte', statsPanel(ch, S, cls, G.RACES[ch.race], G.dec(S.armor / (S.armor + 400 + 85 * ch.level) * 100, 1)), 'im Einzelnen'],
       ['Waffen', `<div class="panel">${h3('Waffen und Schmuck', `${filled}/${total} Plätze belegt`)}${rowsEq(['main', 'off', 'ranged', 'neck', 'ring1', 'ring2', 'trinket1', 'trinket2'])}</div>`],
       ['Rüstung', `<div class="panel">${h3('Rüstung')}${rowsEq(['head', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet'])}</div>`],
-      G.relicList().length && ['Relikte', relicPanel(ch), `${G.relicsOn(ch).length} von ${G.relicSlots()} getragen`],
+      (G.relicList().length || legHas(ch)) && ['Kräfte', legWorn(ch) + (G.relicList().length ? relicPanel(ch) : ''), `${G.legOf(ch).length + G.relicsOn(ch).length} aktiv`],
       style && (pets ? ['Begleiter', style, G.hasPet(ch) ? `Stufe ${G.petL(ch).lvl}` : `🔒 ab Stufe ${cls.petLvl}`] : ['Gestalt', style, ch.feralForm === 'bear' ? 'Bär' : 'Katze']),
       ['Statistik', statPanel(ch), 'Zahlen und Rekorde']
     ])}${help([
       ['Zeichen', 'Zahl = Itemlevel · ▲ Besseres in den Taschen · goldene Werte zählen für dich · ✦ verzaubert · ● ○ Sockel · +1 aufgewertet · ◆ Set · ⚡ Effekt · 🔒 geschützt'],
       ['Werte', 'Unter „Werte“ steht, woher jeder Wert kommt, dazu deine Sets mit ihren Boni. ★ zählt für deine Spielweise besonders.'],
+      ['Kräfte', `Legendäre Kräfte stecken in Ausrüstung, höchstens ${G.LEG_MAX} wirken zugleich. Relikte schenken dir die Heldensagen, sie brauchen keinen Ausrüstungsplatz.`],
       ['Verteidigung', 'Fasst zusammen, wie viel Schaden dein Held in einem längeren Kampf aushält: Gesundheit, Rüstung, Ausweichen, weniger erlittener Schaden und Heilung.'],
       ['Aufwerten', 'Alle Teile auf einmal wertest du beim Händler in der Werkstatt auf, ein einzelnes direkt am Gegenstand unter „Verbessern“.'],
       ['Eigene Ausrüstung', 'Jede Spezialisierung kann sich ihre Ausrüstung merken (Held → Talente → Spezialisierungen). Gemerkte Teile werden nie verkauft.'],
@@ -167,13 +168,13 @@ function statPanel(ch) {
     rate && hrs >= 1 ? R('Siege pro Stunde', G.fmt(N('kills') / hrs)) : '',
     run ? R('Längste Siegesserie', G.fmt(run), !all && s.run ? `gerade ${G.fmt(s.run)} ohne Niederlage` : '') : '',
     hit ? R('Größter Treffer', G.fmt(hit.v), hit.n) : '',
-    N('waves') ? R('Flächenschaden abgewehrt', `${G.fmt(N('wavesOk'))} von ${G.fmt(N('waves'))}`, `${Math.round(N('wavesOk') / N('waves') * 100)} %`) : '',
+    N('waves') ? R('Flächenschaden abgewehrt', `${G.fmt(N('wavesOk'))} von ${G.fmt(N('waves'))}`, `${Math.round(N('wavesOk') / N('waves') * 100)} %`) : '',
     num('Gegenstöße', 'counter'), num('Elite-Gegner', 'elite'), num('Seltene Gegner', 'rares'), num('Erzfeinde bezwungen', 'nem')
   ].join('');
-  const dmg = ab.slice(0, 5).map(([n, v]) => R(n, `${Math.round(v / abSum * 100)} %`)).join('');
+  const dmg = ab.slice(0, 5).map(([n, v]) => R(n, `${Math.round(v / abSum * 100)} %`)).join('');
   // Beute: jedes gefundene Ausrüstungsteil nach Qualität, egal was danach damit geschah
   const QN = ['Grau', 'Weiß', 'Grün', 'Blau', 'Episch', 'Legendär'], lt = QN.map((_, q) => (s.loot || [])[q] || 0), n = lt.reduce((a, b) => a + b, 0);
-  const share = x => { const p = x / n * 100; return p > 0 && p < 1 ? 'unter 1 %' : Math.round(p) + ' %'; };
+  const share = x => { const p = x / n * 100; return p > 0 && p < 1 ? 'unter 1 %' : Math.round(p) + ' %'; };
   const loot = n ? `<div class="lootbar">${lt.map((x, q) => (x ? `<div style="flex:${x};background:var(--q${q})"></div>` : '')).join('')}</div>${QN.map((t, q) => (lt[q] || q > 1 ? `<div class="srow"><span class="q${q}">${t}</span><span><span class="small muted">${lt[q] ? share(lt[q]) : ''}</span> <b>${G.fmt(lt[q])}</b></span></div>` : '')).join('')}
       ${s.best ? R('Bester Fund', `Itemlevel ${s.best.ilvl}`, `<span class="q${s.best.q}">${G.esc(s.best.n)}</span>`) : ''}${num('Verbesserungen angelegt', 'ups')}${num('Zerlegt', 'salv')}` : '<div class="small muted">Noch keine Ausrüstung gefunden.</div>';
   const gold = [R('Aus Kämpfen, Quests und Truhen', G.money(N('gold'))), N('sold') > 0 ? R('Aus Verkäufen', G.money(N('sold'))) : '', rate && hrs >= 1 ? R('Pro Stunde', G.money(Math.round((N('gold') + Math.max(0, N('sold'))) / hrs / 100) * 100)) : '', num('In der Werkstatt gefertigt', 'crafted'), num('Aufwertungen', 'upg')].join('');
@@ -200,7 +201,7 @@ function setRows(ch) {
   }).join('');
 }
 function statsPanel(ch, S, cls, race, red) {
-  const P = (v, d = 1) => G.dec(v, d) + ' %', L = ch.level, w = G.weights(ch);
+  const P = (v, d = 1) => G.dec(v, d) + ' %', L = ch.level, w = G.weights(ch);
   const caster = cls.caster && !S.form, mana = !!cls.mana && !S.form;
   // Wichtige Werte für diese Klasse/Spezialisierung (nach Gewichtung)
   const topW = Math.max(...G.PRIMS.map(k => w[k] || 0));

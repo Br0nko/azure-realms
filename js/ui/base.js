@@ -10,7 +10,7 @@ const qn = it => `<span class="q${it.q}">${G.esc(it.n)}</span>`;
 // Werte eines Teils nach Wichtigkeit für die Klasse: [Zahl, Name, wichtig]
 const itemStats = (it, wgt) => Object.entries(it.st || {}).filter(([, v]) => v > 0)
   .sort((a, b) => b[1] * (wgt[b[0]] || 0.1) - a[1] * (wgt[a[0]] || 0.1))
-  .map(([k, v]) => { const n = G.STAT_N[k] || k, p = /^%\s/.test(n); return [`+${p ? G.dec(v, v % 1 ? 1 : 0) + ' %' : G.fmt(v)}`, p ? n.slice(2).replace('kritische Trefferchance', 'krit. Treffer') : n, (wgt[k] || 0) >= 1.5]; });
+  .map(([k, v]) => { const n = G.STAT_N[k] || k, p = /^%\s/.test(n); return [`+${p ? G.dec(v, v % 1 ? 1 : 0) + ' %' : G.fmt(v)}`, p ? n.slice(2).replace('kritische Trefferchance', 'krit. Treffer') : n, (wgt[k] || 0) >= 1.5]; });
 const itemDps = it => G.dec((it.min + it.max) / 2 / it.spd, 1);
 // Wertezeile: was nicht mehr ganz hineinpasst, fällt weg (o.all zeigt alles); Gold = wichtig für die Klasse
 const itemStatLine = (it, wgt, all) => {
@@ -23,7 +23,7 @@ const itemLv = it => (it.ilvl && it.k !== 'junk' && it.k !== 'bag' ? `<i class="
 const itemTile = (it, up) => `<span class="eqic itile qb${it.q}">${G.itemIcon(it)}${itemLv(it)}${up ? '<i class="iu">▲</i>' : ''}</span>`;
 // Kurzzeichen: Set, Effekt, Verzauberung, Sockel, Aufwertung, Schutz
 const itemMarks = it => {
-  const m = [it.set ? '<i class="gold" title="Set-Teil">◆</i>' : '', it.up ? `<i class="gold" title="Aufgewertet">+${it.up}</i>` : '',
+  const m = [it.leg ? '<i class="q5" title="Legendäre Kraft">🌠</i>' : '', it.set ? '<i class="gold" title="Set-Teil">◆</i>' : '', it.up ? `<i class="gold" title="Aufgewertet">+${it.up}</i>` : '',
     it.proc || (it.ench && it.ench.proc) ? '<i title="Besonderer Effekt">⚡</i>' : '', it.ench ? '<i class="good" title="Verzaubert">✦</i>' : '',
     it.sock ? `<i title="Sockel">${it.sock.map(g => (g ? '●' : '○')).join('')}</i>` : '', it.lock ? '<i title="Geschützt">🔒</i>' : ''].join('');
   return m ? `<span class="imk">${m}</span>` : '';
@@ -141,7 +141,7 @@ UI.init = () => {
   document.addEventListener('click', e => {
     // Das Loslassen nach dem Halten ist kein Tippen
     if (Date.now() - lpAt < 700) { if (e.target.id === 'modal' || e.target.closest('.abar .ab, .belt button')) return; }
-    if (e.target.id === 'modal') { UI.close(); if (UI.sheet) UI.render(true); return; }
+    if (e.target.id === 'modal') { if (UI.chestGo && document.querySelector('#modal .chstage')) return UI.chestGo(); UI.close(); if (UI.sheet) UI.render(true); return; }
     const el = e.target.closest('[data-act]');
     if (e.target.closest('.secs summary')) return;
     if (!el || el.disabled) return;
@@ -156,7 +156,7 @@ UI.init = () => {
   document.addEventListener('input', e => {
     if (e.target.id === 'ccname') { UI.cc.name = e.target.value; return; }
     if (e.target.id === 'spname') { const s = G.specs(G.char())[+e.target.dataset.spec], n = e.target.value.trim(); if (n) s.n = n; else delete s.n; G.dirty(); return; }
-    if (e.target.dataset && e.target.dataset.vol) { $('volt').textContent = e.target.value + ' %'; return; }
+    if (e.target.dataset && e.target.dataset.vol) { $('volt').textContent = e.target.value + ' %'; return; }
     const k = e.target.dataset && e.target.dataset.q; if (!k) return;
     UI[k] = e.target.value;
     const words = UI[k].toLowerCase().split(/\s+/).filter(Boolean).map(G.esc);

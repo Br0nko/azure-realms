@@ -6,7 +6,7 @@
   const xpRaw = L => 100 * Math.pow(L, 1.8) + 200;
   const xpBase = (L, up) => Math.floor(xpRaw(L) * (1 + up * G.clamp((L - 12) / 13, 0, 1)));
   // Bedarf je Stufe: ab 12 ansteigend bis zum 6-Fachen (Stufe 30 bis 42), danach etwas flacher; der Anfang bleibt flott.
-  // Ziel (v104, mit längeren Kämpfen, siehe G.LONG): etwa 9 Stunden am Gerät für einen normalen Spieler mit Pausen und Erholung, gemessen mit _sim
+  // Ziel (v105, mit längeren Kämpfen und legendären Kräften, siehe G.LONG): etwa 8,5 Stunden am Gerät für einen normalen Spieler mit Pausen und Erholung, gemessen mit _sim
   G.xpNeed = L => Math.floor(xpRaw(L) * (1 + 5 * G.clamp((L - 12) / 18, 0, 1) * (1 - 0.3 * G.clamp((L - 42) / 17, 0, 1))));
   G.xpNeedOld = L => xpBase(L, 1.15); // bis v100, nur zum Umrechnen alter Spielstände
   G.mobXp = (pL, mL) => {
@@ -137,11 +137,11 @@
   G.lootOdds = L => {
     const t = G.clamp((L - 1) / 59, 0, 1);
     return {
-      junk: 0.45 - 0.13 * t,                                   // Grau: 45 % → 32 %
-      white: 0.13 - 0.08 * t,                                  // Weiß: 13 % → 5 %
-      green: 0.02 + 0.05 * t,                                  // Grün: 2 % → 7 %
-      blue: L < 10 ? 0 : 0.0006 + 0.0084 * t * t,              // Blau: ab Stufe 10, bis 0,9 %
-      epic: L < 50 ? 0 : 0.00005 + 0.00025 * (L - 50) / 10     // Lila: ab Stufe 50, höchstens 0,03 %
+      junk: 0.45 - 0.13 * t,                                   // Grau: 45 % → 32 %
+      white: 0.13 - 0.08 * t,                                  // Weiß: 13 % → 5 %
+      green: 0.02 + 0.05 * t,                                  // Grün: 2 % → 7 %
+      blue: L < 10 ? 0 : 0.0006 + 0.0084 * t * t,              // Blau: ab Stufe 10, bis 0,9 %
+      epic: L < 50 ? 0 : 0.00005 + 0.00025 * (L - 50) / 10     // Lila: ab Stufe 50, höchstens 0,03 %
     };
   };
   G.rollLoot = (ch, m, sum) => {
@@ -187,10 +187,7 @@
     G.instDrop(ch, d, ilvl, sum);
     if (raid && G.chance(0.1)) G.dropMeta();
     if (!raid && G.chance(0.3)) G.gainItem(ch, G.genItem({ ilvl: L + hN, q: 2, cls: ch.cls }), sum);
-    if (raid && bossIdx === d.bosses.length - 1 && G.chance(0.03 * (1 + mod('dropPct')))) {
-      const it = G.genItem({ ilvl: 80 + pr + hN, q: 5, cls: ch.cls }); G.gainItem(ch, it, sum);
-      G.log('🌟 Legendäre Beute! Davon werden die Barden singen.', 'lvl');
-    }
+    G.legRoll(ch, d, bossIdx, N);
   };
   // Gegner besiegt
   G.onKill = (ch, m) => {
@@ -511,7 +508,7 @@
     if (x !== 1) for (const k in st) st[k] = G.PCT_ST[k] ? Math.max(0.1, Math.round(st[k] * x * 10) / 10) : Math.max(1, Math.round(st[k] * x));
     return st;
   };
-  G.enchDesc = st => Object.entries(st || {}).map(([k, v]) => `+${G.PCT_ST[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : G.fmt(v)} ${(G.STAT_N[k] || k).replace(/^%\s/, '')}`).join(', ');
+  G.enchDesc = st => Object.entries(st || {}).map(([k, v]) => `+${G.PCT_ST[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : G.fmt(v)} ${(G.STAT_N[k] || k).replace(/^%\s/, '')}`).join(', ');
   G.enchFits = (ch, it, r) => !!(it && r.slot) && G.slotsFor(ch, it).includes(r.slot);
   G.enchCost = r => ({ gold: G.workGold(1500 * r.t * r.t * (r.st === 'proc' ? 1.5 : 1) * (r.core ? 3 : 1)), ess: 3 * r.t * (r.core ? 3 : 1), core: r.core || 0 });
   // Je Art die beste Stufe, die der Held schon tragen darf (Glut-Verzauberungen ab Stufe 60)

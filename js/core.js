@@ -101,6 +101,7 @@ window.G = window.G || {};
     ['mats', 'ptree', 'rep', 'ach', 'rares', 'settings', 'stats'].forEach(k => obj(a, k, {}));
     if (a.chests !== undefined) { obj(a, 'chests', []); a.chests = a.chests.filter(c => c && (!G.CHESTS || G.CHESTS[c.t]) && c.L > 0); }
     if (a.legacy !== undefined) obj(a, 'legacy', {});
+    if (a.leg !== undefined) { obj(a, 'leg', {}); obj(a.leg, 'got', {}); obj(a.leg, 'miss', {}); obj(a.leg, 'find', []); obj(a.leg, 'best', {}); }
     if (a.trader && !Array.isArray(a.trader.off)) a.trader = null;
     obj(a, 'bank', []); obj(a, 'chars', []);
     for (const k in a.mats) if (typeof a.mats[k] !== 'number' || !isFinite(a.mats[k]) || a.mats[k] < 0) { delete a.mats[k]; fix('mats.' + k); }

@@ -16,8 +16,8 @@ function shopAusbau(ch) {
   }).join('') || '<div class="small muted">Größere Taschen gibt es hier nicht.</div>';
   const mi = (ch.mount || 0) + 1, mt = G.MOUNTS[mi], cur = G.MOUNTS[ch.mount || 0], cut = m => Math.round((1 - m.f) * 100);
   const mounts = mt
-    ? line(mi === 2 ? '🦄' : '🐎', `<b>${mt.n}</b>${ch.level < mt.lvl ? ` <span class="pill">🔒 ab Stufe ${mt.lvl}</span>` : ''}<br><span class="small muted">${cut(mt)} % kürzere Wege${mi > 1 ? ` statt ${cut(cur)} %` : ''}</span>${saveBar(money, mt.price)}`, priceBtn('buyMount', mi, mt.price, ch.level >= mt.lvl, true))
-    : line('🦄', `<b>${cur.n}</b><br><span class="small muted">${cut(cur)} % kürzere Wege</span>`, '<span class="good">✓ Besitzt du</span>', 'own');
+    ? line(mi === 2 ? '🦄' : '🐎', `<b>${mt.n}</b>${ch.level < mt.lvl ? ` <span class="pill">🔒 ab Stufe ${mt.lvl}</span>` : ''}<br><span class="small muted">${cut(mt)} % kürzere Wege${mi > 1 ? ` statt ${cut(cur)} %` : ''}</span>${saveBar(money, mt.price)}`, priceBtn('buyMount', mi, mt.price, ch.level >= mt.lvl, true))
+    : line('🦄', `<b>${cur.n}</b><br><span class="small muted">${cut(cur)} % kürzere Wege</span>`, '<span class="good">✓ Besitzt du</span>', 'own');
   return `<div class="panel">${h3('Reittier und Taschen', `${cap} Plätze`)}${mounts}<div class="mt6"></div>${bags}${shop}</div>`;
 }
 
@@ -28,7 +28,7 @@ const stTxt = st => Object.entries(st).filter(([k]) => k !== (G.oilUser(G.char()
 const supTxt = (ch, s) => {
   if (s.k === 'flask') return `2 Std.: ${stTxt(G.FLASK_ST)}, zusätzlich zum Gericht. Kostet auch ${s.core} 🔥 Glutkern.`;
   if (s.k === 'food') { const x = G.dishFx(ch, s.id); return `${stTxt(x.st)}${x.fx ? `, ${G.fxDesc(x.fx)}` : ''}`; }
-  return s.id === 'pheal' ? `Sofort ${G.POT.heal} % Gesundheit${G.CLASSES[ch.cls].res === 'mana' ? ' und Mana' : ''}` : `${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`;
+  return s.id === 'pheal' ? `Sofort ${G.POT.heal} % Gesundheit${G.CLASSES[ch.cls].res === 'mana' ? ' und Mana' : ''}` : `${G.POT.sec} Sek. lang +${G.POT.dmg} % Schaden`;
 };
 // Liste aller Vorräte; use = mit Knöpfen zum Benutzen (Beutel), sonst nur Kauf (Händler)
 function supRows(ch, shop) {
@@ -65,7 +65,7 @@ function shopOrder(ch) {
   }).join('');
   return `<div class="panel">${h3('Bestellung', G.CAT_N[cat])}${chips}
     <div class="srow"><span class="small muted">Du trägst</span><span class="small tar">${cur ? `${G.esc(cur.n)} <span class="muted">Itemlevel ${cur.ilvl}</span>` : '<span class="muted">nichts</span>'}</span></div>${rows}
-    ${full ? '<div class="small bad mt4">Taschen voll. Schaffe zum Bestellen erst Platz.</div>' : rp && rp.off ? `<div class="small muted mt4">${rp.r.n}: ${rp.off} % weniger Gold</div>` : ''}</div>`;
+    ${full ? '<div class="small bad mt4">Taschen voll. Schaffe zum Bestellen erst Platz.</div>' : rp && rp.off ? `<div class="small muted mt4">${rp.r.n}: ${rp.off} % weniger Gold</div>` : ''}</div>`;
 }
 
 // Aufwerten: alle angelegten Teile je eine Stufe, Gesamtpreis vorher sichtbar
@@ -106,10 +106,10 @@ function viewShop(ch) {
     const W = [['up', 'Aufwerten', upAllPanel], ['order', 'Bestellung', shopOrder], ['gems', 'Edelsteine', shopGems]], wide = innerWidth >= 700, on = W.find(w => w[0] === UI.workTab) || W[0];
     const pick = wide ? '' : `<div class="seg setseg mb8">${W.map(w => `<button class="${w === on ? 'on' : ''}" data-act="workTab" data-v="${w[0]}">${w[1]}</button>`).join('')}</div>`;
     return head + shopStore(ch) + pick + secs('shopwork', (wide ? W : [on]).map(w => [w[1], w[2](ch)]), { scroll: 1, cols: 3 }) + help([
-      ['Bestellung', 'Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Es kommt in deine Taschen. Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
+      ['Bestellung', 'Die Werkstatt fertigt ein Teil auf deiner Stufe, das zu deiner Klasse passt. Es kommt in deine Taschen. Wähle einen Platz, die Zahl ist das Itemlevel deines schwächsten Teils dort. Grün geht immer. Blau gibt es, sobald du einen Dungeon deiner Stufe einmal geschafft hast. Episch auf Stufe 60 nach dem ersten Raid-Sieg, mit Glutkernen. Ruf bei der passenden Fraktion senkt den Goldpreis um 20 oder 40 %.'],
       ['Rohstoffe', 'Fallen von Gegnern, öfter von Elite-Gegnern, dazu aus Truhen, Tiefen Stollen und Begegnungen. Je höher die Gegner, desto mehr.'],
       ['Essenz', 'Entsteht beim Zerlegen von Ausrüstung ab Grün. Das passiert mit überflüssiger Beute von selbst (Einstellungen → Beute) oder mit einem Tipp im Inventar.'],
-      ['Aufwerten', `Hebt alle angelegten Teile um eine Stufe, das günstigste zuerst. Mit 10 % Chance gelingt ein Meisterwerk und die Stufe zählt doppelt. Rohstoffe, ab +6 auch Essenz, machen es günstiger. Auf Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}; ab +11 braucht es viel Gold, Rohstoffe und Essenz.`],
+      ['Aufwerten', `Hebt alle angelegten Teile um eine Stufe, das günstigste zuerst. Mit 10 % Chance gelingt ein Meisterwerk und die Stufe zählt doppelt. Rohstoffe, ab +6 auch Essenz, machen es günstiger. Auf Stufe ${G.MAX_LEVEL} geht es bis +${G.UPGRADE_MASTER}; ab +11 braucht es viel Gold, Rohstoffe und Essenz.`],
       ['Einzeln', 'Tippe ein Teil an und wähle „Verbessern“. Dort gibt es auch Verzauberung, Sockel und Rüstungsbesatz.'],
       ['Edelsteine', 'Ab Stufe 20. Du setzt sie selbst ein: Teil antippen, „Verbessern“, dann „Sockel“.']
     ]);

@@ -8,8 +8,8 @@ function viewMap(ch) {
   const goalD = L >= G.MAX_LEVEL ? G.endPath(ch).next : G.nextDungeon(ch);
   const best = G.bestZone(ch), bl = (ch.bounty && ch.bounty.list) || [];
   const row = (type, d) => {
-    const cur = ch.loc.id === d.id, mid = (d.lv[0] + d.lv[1]) / 2, lc = lvClass(mid - L, L);
-    const lvTxt = d.lv[0] === d.lv[1] ? d.lv[0] : d.lv[0] + '–' + d.lv[1];
+    const cur = ch.loc.id === d.id, hero60 = type === 'dungeon' && G.heroTier(ch, d.id) > 0, mid = hero60 ? G.MAX_LEVEL : (d.lv[0] + d.lv[1]) / 2, lc = lvClass(mid - L, L);
+    const lvTxt = hero60 ? G.MAX_LEVEL : d.lv[0] === d.lv[1] ? d.lv[0] : d.lv[0] + '–' + d.lv[1];
     const locked = type !== 'zone' && L < d.lv[0] - 2;
     const badges = [cur ? '<span class="pill gold">📍 Du bist hier</span>' : '', !cur && (type === 'zone' ? best && best.id === d.id : goalD && goalD.id === d.id) ? '<span class="pill gold">★ Empfohlen</span>' : ''];
     const lines = [];
@@ -33,18 +33,19 @@ function viewMap(ch) {
       const is = G.isetDrop(d.id), isn = is ? Object.keys(G.isetOwned(ch, is.id)).length : 0;
       const tr = G.curiosAt(d.id)[0], trh = tr && G.curioHas(tr.id);
       lines.push(`<span class="small muted">${cl ? `✓ ${cl}× geschafft` : 'Noch nicht geschafft'}${G.SET_SRC[d.id] !== undefined ? ' · <span class="gold">◆ Set-Teile</span>' : ''}${is ? ` · <span class="${isn >= is.size ? 'good' : 'gold'}">◇ Dungeon-Set ${isn}/${is.size}</span>` : ''}${tr && cl ? ` · <span class="${trh ? 'good' : ''}" title="Trophäe aus der Truhe im Schatzraum">🏺 ${trh ? '✓' : '0/1'}</span>` : ''}</span>`);
-
+      const hunt = G.legAt(ch, d.id);
       // Offener erster Abschluss ersetzt die Zeile „Noch nicht geschafft“
       // Set-Teile und Rüstzeug bleiben in ihrer eigenen Zeile, die Belohnung steht kurz neben dem Knopf
       if (!d.raid && !locked && !(ch.dfirst || {})[d.id]) {
         if (!cl) { lines.pop(); const ex = [G.SET_SRC[d.id] !== undefined ? '<span class="gold">◆ Set-Teile</span>' : '', is ? `<span class="${isn >= is.size ? 'good' : 'gold'}">◇ Dungeon-Set ${isn}/${is.size}</span>` : ''].filter(Boolean).join(' · '); if (ex) lines.push(`<span class="small muted">${ex}</span>`); }
         lines.push(`<span class="small gold">🎁 Erstes Mal: +${G.fmt(G.firstXp(G.runLevel(ch, d)))} EP, blaues Teil</span>`);
       }
+      if (hunt.length && !locked) lines.push(`<span class="small ${hunt.some(p => !G.legBook().got[p.id]) ? 'q5' : 'muted'}">🌠 ${hunt.some(p => !G.legBook().got[p.id]) ? 'Legendär bei' : 'Neue Fassung bei'} ${hunt.map(p => `<span class="nw">${G.esc(d.bosses[p.src[1]])}: ${Math.round(G.legChance(p) * 100)} %</span>`).join(', ')}</span>`);
       if (locked) badges.push(`<span class="pill">🔒 ab Stufe ${d.lv[0] - 2}</span>`);
       if (L >= G.MAX_LEVEL) {
         const N = ch.htier[d.id] || 0, mx = ch.hmax[d.id] || 0;
         // Ohne ersten Abschluss gibt es nichts einzustellen
-        if (!mx) lines.push('<span class="small muted">🔒 Heroisch nach 1. Sieg</span>');
+        if (!mx) lines.push('<span class="small muted">🔒 Heroisch nach Sieg auf Stufe 60</span>');
         else lines.push(`<span class="hero"><button class="sm" data-act="hero" data-v="${d.id}|-1" ${N <= 0 ? 'disabled' : ''} aria-label="Stufe senken">−</button><b class="${N ? 'gold' : ''}">${N ? 'Heroisch +' + N : 'Normal'}</b><button class="sm" data-act="hero" data-v="${d.id}|1" ${N >= mx ? 'disabled' : ''} aria-label="Stufe erhöhen">+</button><span class="small muted">bis +${mx} frei</span></span>`);
       }
     }
@@ -108,7 +109,7 @@ function viewMap(ch) {
   const dunP = ['Dungeons', `<div class="panel">${h3('Dungeons', `passend für Stufe ${L}`)}<div class="zgrid">${dMain.map(d => row('dungeon', d)).join('') || '<div class="small muted">Auf deiner Stufe gibt es noch keinen.</div>'}</div></div>`], rp = extra.filter(s => s[0] === 'Raids'), rest = extra.filter(s => s[0] !== 'Raids');
   return head + secs('dungeon', [...rest, ...(raidMain && goalD && !goalD.raid ? [otherD, dunP, ...rp] : [...rp, otherD, dunP])]) + `${help([
       ['Dungeons', 'Der erste Sieg in jedem Dungeon bringt viel Erfahrung und ein blaues Teil deiner Wahl. Drinnen warten Elite-Gruppen und Bosse mit Wutanfall und Flächenschaden, fang ihn mit einer Schutz- oder Volksfähigkeit ab. Fällst du, geht es hinter dem letzten Boss weiter. Jeder Dungeon hütet sein eigenes Dungeon-Set.'],
-      L >= G.MAX_LEVEL && ['Heroisch', `Jede Stufe: härtere Gegner, +${G.HERO_ILVL} Itemlevel, mehr Gold und öfter epische Beute. Ein Sieg öffnet die nächste Stufe, neue Rekorde bringen Ahnenpunkte.`],
+      L >= G.MAX_LEVEL && ['Heroisch', `Heroisch kämpfst du in jedem Dungeon gegen Gegner der Stufe ${G.MAX_LEVEL}. Jede Stufe: härtere Gegner, +${G.HERO_ILVL} Itemlevel, mehr Gold und öfter epische Beute. Ein Sieg öffnet die nächste Stufe, neue Rekorde bringen Ahnenpunkte.`],
       ...dv.help, raidP && raidHelp
     ])}`;
 }

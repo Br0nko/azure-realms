@@ -183,6 +183,7 @@
       s += dps * (ranged ? (w.rdps || 0) : (w.mdps || 0)) * (slot === 'off' ? 0.5 : 1) * (it.slot === '2h' ? 0.8 : 1);
     }
     if (it.set) s *= 1.15;
+    if (it.leg) s *= 1.3;
     if (it.uniq) s *= 1.25; // einzigartige Wirkung aus einer Saga
     const pr = [it.proc, it.ench && it.ench.proc].filter(Boolean);
     if (pr.length && it.k === 'weapon') s += pr.length * it.ilvl * 0.35;
@@ -217,11 +218,11 @@
   };
   G.gearVals = (ch, eq) => {
     const c2 = eq ? Object.assign({}, ch, { eq }) : ch, S = G.calcStats(c2, null), sp = G.spec(ch), L = ch.level;
-    const off = G.estDps(c2, S);
+    const LW = G.legWorth(c2), off = G.estDps(c2, S) * LW[0];
     // Waffenart der Spielweise (G.STYLE): zählt nur im Gesamtwert, der gemessene Schaden steckt schon in off
     const st = L >= G.TAL_LVL && sp >= 0 && (G.STYLE[ch.cls] || [])[sp], mw = c2.eq.main, ow = c2.eq.off;
     const wrong = st === '2h' ? !(mw && mw.slot === '2h') : st === 'shield' ? !(ow && ow.t === 'shield') : false;
-    const def = G.estDef(c2, S, off);
+    const def = G.estDef(c2, S, off) * LW[1];
     // Was nur im Gesamtwert zählt: freie Sockel, angefangene eigene Sets, Gold und Ähnliches
     let more = wrong ? (st === '2h' ? 0.95 : 0.85) : 1;
     for (const s of G.SLOTS) {
@@ -248,11 +249,11 @@
   // Veränderung in Prozent, wenn der Held das Teil an diesem Platz trägt
   G.gearGain = (ch, it, s, p0) => (G.gearPower(ch, G.eqWith(ch, it, s)) / (p0 || G.gearPower(ch)) - 1) * 100;
   // Anzeige einer Veränderung: +3,2 % grün, −1 % rot, ±0 blass
-  G.pctTxt = v => (Math.abs(v) < 0.05 ? '±0' : `${v > 0 ? '+' : '−'}${G.dec(Math.abs(v), Math.abs(v) < 10 ? 1 : 0)} %`);
+  G.pctTxt = v => (Math.abs(v) < 0.05 ? '±0' : `${v > 0 ? '+' : '−'}${G.dec(Math.abs(v), Math.abs(v) < 10 ? 1 : 0)} %`);
   G.pctCls = v => (Math.abs(v) < 0.05 ? 'muted' : v > 0 ? 'good' : 'bad');
   // Kleinste Veränderung, die als besser gilt (Prozent)
   G.UP_MIN = 0.2;
-  const openSlots = (ch, it) => { const m = ch.eq.main; return G.slotsFor(ch, it).filter(s => s !== 'off' || ((!m || m.slot !== '2h') && (it.slot !== '1h' || (m && m.slot === '1h')))); };
+  const openSlots = (ch, it) => { const m = ch.eq.main; return G.slotsFor(ch, it).filter(s => s !== 'off' || ((!m || m.slot !== '2h') && (it.slot !== '1h' || (m && m.slot === '1h')))).filter(s => !G.legFull(ch, it, s)); };
   // Gibt [Platz, Verbesserung in Prozent] zurück, wenn das Teil den Helden stärker macht
   G.upgradeSlot = (ch, it) => {
     if (!G.canEquip(ch, it)) return null;
@@ -494,7 +495,7 @@
     const L = {}, st = it.st || {}, add = (k, n, v, t, hi) => { if (v) L[k] = { n, v, t, hi }; };
     if (it.min) { add('dps', 'Waffenschaden/Sek.', (it.min + it.max) / 2 / it.spd, itemDps(it), 1); add('spd', 'Angriffstempo', it.spd, G.dec(it.spd, 1) + ' Sek.'); }
     const a = (it.armor || 0) + (st.armor || 0); add('armor', 'Rüstung', a, G.fmt(a));
-    STAT_ORDER.concat(Object.keys(st).filter(k => !STAT_ORDER.includes(k) && k !== 'armor')).forEach(k => add(k, cap(statName(k)), st[k], PCT[k] ? G.dec(st[k], st[k] % 1 ? 1 : 0) + ' %' : G.fmt(st[k] || 0), (w[k] || 0) >= 1.5));
+    STAT_ORDER.concat(Object.keys(st).filter(k => !STAT_ORDER.includes(k) && k !== 'armor')).forEach(k => add(k, cap(statName(k)), st[k], PCT[k] ? G.dec(st[k], st[k] % 1 ? 1 : 0) + ' %' : G.fmt(st[k] || 0), (w[k] || 0) >= 1.5));
     return L;
   };
   // Wert, der der Klasse nichts bringt (etwa Zaubermacht beim Schurken)
@@ -516,13 +517,14 @@
   // ---------- Vergleich: angelegtes Teil neben dem angetippten ----------
   // Besonderheiten eines Teils in Kurzform; mit ch ausführlich für die Einzelansicht (Set-Boni stehen dort eigens)
   const perks = (it, ch) => {
-    const L = [];
+    const L = [], lp = it.leg && G.POWER_MAP[it.leg];
+    if (lp) L.push(`<span class="q5">🌠 ${lp.d}</span>${ch ? `<div class="small lore">„${lp.lore}“</div>${G.legFull(ch, it, G.slotsFor(ch, it).find(s => ch.eq[s] === it) || G.slotsFor(ch, it)[0]) ? `<div class="small bad">Du trägst schon ${G.LEG_MAX} legendäre Kräfte.</div>` : ''}` : ''}`);
     if (it.proc) L.push(`⚡ ${G.procDesc(it.proc)}`);
     if (it.ench) L.push(`✦ ${G.esc(it.ench.n)}${it.ench.proc ? ': ' + G.procDesc(it.ench.proc) : ch && G.enchDesc ? ': ' + G.enchDesc(it.ench.st) : ''}`);
     if (it.kit) L.push(`🧵 ${G.esc(it.kit.n)}${ch && G.enchDesc ? ': ' + G.enchDesc(it.kit.st) : ''}`);
     if (it.mw && ch) L.push(`<span class="gold">🥇 Meisterwerk${it.mw > 1 ? ` ×${it.mw}` : ''}</span>`);
     const free = (it.sock || []).filter(g => !g).length;
-    (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `👁️ ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
+    (it.sock || []).filter(Boolean).forEach(g => L.push(G.isMeta(g.id) ? `👁️ ${G.esc(G.MATS[g.id].n)}: ${G.fxDesc(G.META[g.id].fx)}${metaNote(ch, it)}` : `● ${ch ? G.esc(G.MATS[g.id].n) + ': ' : ''}${Object.entries(g.st).map(([k, v]) => `+${PCT[k] ? G.dec(v, v % 1 ? 1 : 0) + ' %' : v} ${statName(k)}`).join(', ')}`));
     if (free) L.push(`<span class="muted">○ ${free > 1 ? free + ' leere' : 'Leerer'} Sockel</span>`);
     if (it.uniq && G.SAGA_MAP && G.SAGA_MAP[it.uniq]) L.push(`<span class="gold">📖 Einzigartig${ch ? `: Lohn der Saga „${G.esc(G.SAGA_MAP[it.uniq].n)}“` : ''}</span>`);
     if (it.fx) L.push(G.fxDesc(it.fx));
@@ -553,8 +555,8 @@
       const P = part, d1 = v => G.dec(v, 1), cast = G.CLASSES[ch.cls].caster && !S0.form && !(ch.cls === 'shaman' && G.spec(ch) === 1), M = k => [S0.mod[k] || 0, S1.mod[k] || 0], A = [], V = [];
       P(A, 'DPS', v0.off, v1.off, d1);
       if (cast) P(A, 'Zaubermacht', S0.sp, S1.sp, G.fmt); else if (G.CLASSES[ch.cls].ranged) P(A, 'Angriffskraft', S0.rap, S1.rap, G.fmt); else P(A, 'Angriffskraft', S0.ap, S1.ap, G.fmt);
-      P(A, 'Kritisch', cast ? S0.scrit : S0.crit, cast ? S1.scrit : S1.crit, d1, ' %'); P(A, 'Treffer', S0.hit, S1.hit, d1, ' %'); P(A, 'Tempo', S0.haste, S1.haste, d1, ' %');
-      P(V, 'Gesundheit', S0.hp, S1.hp, G.fmt); P(V, 'Rüstung', S0.armor, S1.armor, G.fmt); P(V, 'Ausweichen', S0.dodge, S1.dodge, d1, ' %'); P(V, 'Lebensentzug', ...M('leechPct'), d1, ' %');
+      P(A, 'Kritisch', cast ? S0.scrit : S0.crit, cast ? S1.scrit : S1.crit, d1, ' %'); P(A, 'Treffer', S0.hit, S1.hit, d1, ' %'); P(A, 'Tempo', S0.haste, S1.haste, d1, ' %');
+      P(V, 'Gesundheit', S0.hp, S1.hp, G.fmt); P(V, 'Rüstung', S0.armor, S1.armor, G.fmt); P(V, 'Ausweichen', S0.dodge, S1.dodge, d1, ' %'); P(V, 'Lebensentzug', ...M('leechPct'), d1, ' %');
       const extra = [];
       // Waffenart getrennt vom Rest, damit jeder Hinweis nur einmal erscheint
       const wk = v => (v.wrong === '2h' ? 0.95 : v.wrong ? 0.85 : 1), rest = ((v1.more / wk(v1)) / (v0.more / wk(v0)) - 1) * 100;

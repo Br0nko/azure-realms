@@ -1,6 +1,6 @@
 # Azure Realms – Vision und Gestaltungsmuster
 
-Freigegeben am 21.12.2026 (Variante A „Abenteuer zum Mitspielen“), ergänzt am 22. und 24.12.2026.
+Freigegeben am 21.12.2026 (Variante A „Abenteuer zum Mitspielen“), ergänzt am 22., 24. und 26.12.2026.
 
 ## Vision
 
@@ -15,7 +15,7 @@ Freigegeben am 21.12.2026 (Variante A „Abenteuer zum Mitspielen“), ergänzt 
 ### Design-Grundsätze
 1. **Dabei sein zählt.** Fortschritt nur in aktiver Spielzeit; Eingreifen wird belohnt. Bosse ab Stufe 60 verlangen Abwehr oder bessere Ausrüstung. In Raids macht jede nicht abgewehrte Welle die nächste stärker. Auf eine Abwehr folgt der Gegenstoß. Auch gewöhnliche Kämpfe kosten spürbar Gesundheit, Dungeon-Bosse dauern deutlich länger als Gebietskämpfe. Ausrüstung anlegen, Edelsteine einsetzen, Truhen öffnen, Belohnungen wählen, Gerichte essen und Tränke trinken macht nur der Spieler; von selbst reisen kann der Held erst nach der ersten Wiedergeburt.
 2. **Ein Blick, ein nächster Schritt.** Jeder Bildschirm beantwortet „Was mache ich jetzt?“.
-3. **Belohnungen, die man spürt.** Lieber selten und deutlich als oft und kaum merklich.
+3. **Belohnungen, die man spürt.** Lieber selten und deutlich als oft und kaum merklich. Herzstück ist die Jagd nach legendären Kräften: Gegenstände, die die Spielweise ändern, jeder bei einem festen Boss. Jeder Sieg ohne Fund erhöht die Chance, höchstens zwei Kräfte wirken zugleich, und das Buch der Legenden bleibt für immer. Gefundenes fällt wieder, mit anderen Nebenwerten und höherem Itemlevel aus schweren Kämpfen; ein Fund macht nie etwas schlechter.
 4. **Alles zahlt auf den Helden ein.** Kein System steht allein.
 5. **Eine Welt, keine Tabelle.** Orte, Namen und kurze Erzähltexte vorn, Zahlen dienen der Entscheidung. Niederlagen und vergangene Leben werden zu Geschichten (Erzfeind, Ahnenhalle).
 
@@ -31,12 +31,12 @@ Kein Idle zum Wegsehen, kein Mehrspieler (Handel, Auktionshaus, Gilde, Gruppen),
 | Grün #3ddc4a | gut, erfüllt, besser; Qualität „Ungewöhnlich“ | `--good` = `--q2` |
 | Rot #ff5a4a | Gefahr, schlechter, Niederlage, Problem | `--bad` |
 | Blau #6ab4ff | nur „jetzt abwehren“ (nicht das Blau der Seltenheit) | `--guard` |
-| Gegnerstufe | grau leicht, gelb passend, orange schwer | `--lv-low`, `--lv-mid`, `--lv-high` |
+| Gegnerstufe | grau leicht, gelb passend, lachsrot schwer (klar anders als das Orange der Legendären) | `--lv-low`, `--lv-mid`, `--lv-high` |
 | Klassen und Münzen | nur für Klassennamen und Gold/Silber/Kupfer | |
 | Lila #b99cff | nur Erfahrung (Balken `--xp`) | `--xpc` |
 | Türkis #4fc3c8 | Talente, die die Spielweise ändern | `--mech` |
 | Orange | nur Schaden (Text) | `--dmgc` |
-| Qualitäten q0–q5 | nur Seltenheit von Gegenständen und Relikten | `--q0`…`--q5` |
+| Qualitäten q0–q5 | nur Seltenheit von Gegenständen und Relikten; Orange (q5) auch für alles rund um legendäre Kräfte | `--q0`…`--q5` |
 | Grau `--muted` | Nebentext, gesperrt, nutzlos | |
 | Ressourcen | Gesundheit/Mana/Wut/Energie nur in Balken | `--hp` usw. |
 
@@ -51,14 +51,14 @@ Kein Idle zum Wegsehen, kein Mehrspieler (Handel, Auktionshaus, Gilde, Gruppen),
 - Abstände 4 / 6 / 8 / 12 px, als Klassen `.mt4` … `.mb8` statt `style="margin…"`.
 - Ecken: 3 px (Balken), 6 px (Knöpfe, Felder), 8 px (Kästen), 10–12 px (Fenster), rund (Punkte).
 - Knöpfe mindestens 32 px hoch.
-- Rahmen 1 px `--line`; Gold-Rahmen nur für „empfohlen/aktiv/hier“.
+- Rahmen 1 px `--line`; Gold-Rahmen nur für „empfohlen/aktiv/hier“. Orange Rahmen nur für legendäre Funde, die auf den Spieler warten oder gerade aufgedeckt werden. 2 px nur für „jetzt antippen“ und große Symbole.
 
 ### Symbole
-- Ein Symbol = ein Begriff: 🌟 Ruhm, ✦ Wiedergeburt, ⭐ Seltener Gegner, 🔷 Paragon, 💠 alle Attribute, ★ Empfohlen, 🏅 Erfolg, 🏺 Sammlung, 🔮 Relikt, 🎯 Kopfgeld/Ziel, 👿 Erzfeind, 💫 Gegner wankt, 📖 Wissen/Sagen, 👁️ Meister-Edelstein, 🍲 Proviant (Gerichte: 🍲 Schaden, 🍖 Aushalten, 🥧 Beute), 🧪 Heiltrank, 💪 Krafttrank, ⚗️ Fläschchen, ⛏️ Rohstoffe, ✨ Essenz, 🔥 Glutkern, 🧰 Truhen, 🧹 Dinge erledigen, ⏸️ Pause, ▶️ Weiter, ⏩ Erholung (Vorrat 💤), 🏵️ Prüfung, 🎁 Belohnung, ☠️ Heroisch, 🥇 Meisterwerk, 📜 Quest, 🗒️ Log und Ereignisse, 🏞️ Gebiete, 🎒 Taschen, 🤖 Automatik. Eigene Symbole von Fähigkeiten, Talenten, Gegnern und Sammelstücken zählen nicht dazu.
+- Ein Symbol = ein Begriff: 🌟 Ruhm, ✦ Wiedergeburt, ⭐ Seltener Gegner, 🔷 Paragon, 💠 alle Attribute, ★ Empfohlen, 🏅 Erfolg, 🏺 Sammlung, 🔮 Relikt, 🌠 Legendäre Kraft, 🎯 Kopfgeld/Ziel, 👿 Erzfeind, 💫 Gegner wankt, 📖 Wissen/Sagen, 👁️ Meister-Edelstein, 🍲 Proviant (Gerichte: 🍲 Schaden, 🍖 Aushalten, 🥧 Beute), 🧪 Heiltrank, 💪 Krafttrank, ⚗️ Fläschchen, ⛏️ Rohstoffe, ✨ Essenz, 🔥 Glutkern, 🧰 Truhen, 🧹 Dinge erledigen, ⏸️ Pause, ▶️ Weiter, ⏩ Erholung (Vorrat 💤), 🏵️ Prüfung, 🎁 Belohnung, ☠️ Heroisch, 🥇 Meisterwerk, 📜 Quest, 🗒️ Log und Ereignisse, 🏞️ Gebiete, 🎒 Taschen, 🤖 Automatik. Eigene Symbole von Fähigkeiten, Talenten, Gegnern und Sammelstücken zählen nicht dazu.
 - Symbol immer mit Wort, außer in festen Leisten mit Erklärung bei langem Druck.
 
 ### Effekte
-- Bewegung nur bei Ereignissen: Schadenszahlen, Stufenaufstieg, Toast. Keine Dauer-Animationen; Ausnahme bei Gefahr: Rand bei wenig Gesundheit und Leuchten am Boss. Auch „jetzt antippen“ darf pulsieren, solange das Zeitfenster offen ist.
+- Bewegung nur bei Ereignissen: Schadenszahlen, Stufenaufstieg, Toast, Lichtstrahl eines legendären Funds, Öffnen einer Truhe (höchstens 1,5 Sek., Antippen überspringt). Legendäres deckt der Spieler selbst auf: Licht, Seltenheit, Name und Kraft. Keine Dauer-Animationen; Ausnahme bei Gefahr: Rand bei wenig Gesundheit und Leuchten am Boss. Auch „jetzt antippen“ darf pulsieren, solange das Zeitfenster offen ist.
 - Leuchten nur für „jetzt antippen“: Blau heißt abwehren, Gold heißt zuschlagen (Gegenstoß, starke Fähigkeit bereit), Grün heißt Trank nehmen.
 
 ### Wiederkehrende Bausteine (js/ui/base.js)

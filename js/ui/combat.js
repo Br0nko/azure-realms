@@ -133,6 +133,7 @@ G.nextGoal = ch => {
   const enc = G.C && G.C.enc, dr = G.delveRun(ch);
   if (dr && dr.pick) return { t: 'Wähle einen Segen, um weiterzugehen', act: 'delveOpen', v: '', cls: 'now', i: '✨' };
   if (enc) return { t: `<b>${enc.n}</b> · noch ${Math.max(1, Math.ceil(enc.t))} Sek.`, act: 'encOpen', v: '', cls: 'now', i: enc.i };
+  if (G.legWait(ch)) return { t: '<b>Etwas Legendäres wartet:</b> jetzt aufdecken', act: 'legOpen', v: '', cls: 'now leg', i: '🌠' };
   const rv = G.C && G.C.review;
   if (rv && !rv.seen && Date.now() - rv.t < 120000) return { t: `Rückblick: Niederlage gegen ${G.esc(rv.n)}`, act: 'review', v: '', cls: 'now', i: '📋' };
   const tip = UI.hint(ch);
@@ -171,7 +172,7 @@ G.nextGoal = ch => {
   if (mt && L >= mt.lvl && money >= mt.price) return { t: `${mt.n} jetzt kaufbar!`, act: 'goSub', v: 'shop|buy' };
   // Dungeons: der erste Abschluss ist der beste Weg zu Erfahrung und Ausrüstung
   const run = ch.loc.type === 'dungeon', nd = G.nextDungeon(ch);
-  if (nd && ch.loc.id !== nd.id) return { t: `Neuer Dungeon: ${nd.n} <span class="nw">(+${G.fmt(G.firstXp(G.runLevel(ch, nd)))} EP)</span>`, act: 'goSub', v: 'map|dungeon', i: '🏰' };
+  if (nd && ch.loc.id !== nd.id) return { t: `Neuer Dungeon: ${nd.n} ${G.legMiss(ch, [nd]) ? '<span class="q5 nw">🌠 Legendäres möglich</span>' : `<span class="nw">(+${G.fmt(G.firstXp(G.runLevel(ch, nd)))} EP)</span>`}`, act: 'goSub', v: 'map|dungeon', i: '🏰' };
   if (run && L < G.MAX_LEVEL && (ch.dfirst || {})[ch.loc.id]) { const bz = G.bestZone(ch); return { t: `Dungeon geschafft: weiter nach ${G.esc(bz.n)}`, act: 'travel', v: 'zone:' + bz.id }; }
   if (L >= G.DELVE.lvl && !G.delve(ch).runs && !dr && ch.loc.type === 'zone') return { t: 'Neu auf der Karte: die Tiefen Stollen', act: 'goSub', v: 'map|delve' };
   const empty = ['neck', 'back', 'ring1', 'ring2', 'trinket1', 'trinket2'].concat(G.ARMOR_SLOTS).filter(s => !ch.eq[s]);
@@ -188,7 +189,7 @@ G.nextGoal = ch => {
     return { t: `Stufe ${G.MAX_LEVEL} erreichen, noch ${G.MAX_LEVEL - L} Stufe${G.MAX_LEVEL - L > 1 ? 'n' : ''}`, act: 'tab', v: 'map' };
   }
   const P = G.endPath(ch), no = `<span class="muted">Schritt ${P.at + 1} von 3:</span> `;
-  if (P.next) return { t: no + P.next.n, act: 'goSub', v: P.steps[P.at].go, i: P.steps[P.at].i };
+  if (P.next) return { t: no + P.next.n + (G.legMiss(ch, [P.next]) ? ' <span class="q5 nw">🌠 Legendäres möglich</span>' : ''), act: 'goSub', v: P.steps[P.at].go, i: P.steps[P.at].i };
   const E = G.endGoals(ch);
   return { t: `<b>Ziele auf 60</b> <span class="muted">· Empfohlen: ${G.esc(E.rec.n)}</span>`, act: 'goals60', v: '', i: '🎯' };
 };
@@ -215,7 +216,7 @@ function bossShow(m) {
   if (!vs) return;
   const big = x => x && (x.boss || x.questBoss || x.nem) && !x.tower;
   if (big(m) && m.age < 2) show(mobIcon(m), m.n, m.nem ? `Dein Erzfeind · ${G.esc(m.of)}` : `Stufe ${m.L} · Boss`, '');
-  else if (!m && big(was) && was.hp <= 0) show('🏆', was.n, 'besiegt', 'won');
+  else if (!m && big(was) && was.hp <= 0) { const lit = G.C.beam && Date.now() - G.C.beam < 3000; G.C.beam = 0; show(lit ? '🌠' : '🏆', was.n, lit ? 'hinterlässt etwas Legendäres' : 'besiegt', lit ? 'won lit' : 'won'); }
 }
 // Schwebende Kampfzahlen: steigen neben dem Porträt auf, ohne Namen und Balken zu verdecken
 function drainFloats() {
@@ -381,7 +382,7 @@ function updateCombat(ch) {
     $('mlvl').className = 'csub ' + lvClass(d, ch.level); setH('mlvl', `Stufe ${m.L}${m.boss || m.questBoss ? ' · Boss' : m.rare ? ' · Selten' : m.nem ? ' · Erzfeind' : m.elite ? ' · Elite' : ''}${m.phase2 ? ' · <span class="bad">⚠️ Phase 2</span>' : ''}`);
     // Bosse und Seltene: Prozent zuerst, weil Wutanfall und Phasen daran hängen
     const big = m.boss || m.questBoss || m.rare || m.nem, hp = Math.max(0, m.hp);
-    $('mhp').style.width = $('mhg').style.width = pct(m.hp, m.max) + '%'; $('mhpt').textContent = big ? `${Math.ceil(pct(hp, m.max))} % · ${G.fmt(hp)}` : `${G.fmt(hp)} / ${G.fmt(m.max)}`;
+    $('mhp').style.width = $('mhg').style.width = pct(m.hp, m.max) + '%'; $('mhpt').textContent = big ? `${Math.ceil(pct(hp, m.max))} % · ${G.fmt(hp)}` : `${G.fmt(hp)} / ${G.fmt(m.max)}`;
     $('mtick').style.display = m.mech && m.mech.phase && !m.phase2 ? 'block' : 'none';
     setH('mdebs', efxRow(foeEffects(m)));
   } else {
